@@ -6,12 +6,23 @@ APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p shots
 adb install -r "$APK"
 adb shell settings put system font_scale 1.0
-for s in home takeoff formula project prices; do
+
+shot() {
   adb shell am force-stop $PKG
-  adb shell am start -W -n $PKG/.MainActivity --es shot "$s"
+  adb shell am start -W -n $PKG/.MainActivity --es shot "$1" > /dev/null
   sleep 4
-  adb exec-out screencap -p > "shots/$s.png"
-  echo "captured $s"
-done
+  adb exec-out screencap -p > "shots/$2.png"
+  echo "captured $2"
+}
+
+shot home home
+shot takeoff room
+adb shell input swipe 360 1200 360 420 400
+sleep 2
+adb exec-out screencap -p > shots/takeoff.png
+echo captured takeoff
+shot formula formula
+shot project project
+shot prices prices
 adb shell am force-stop $PKG
 ls -l shots

@@ -74,9 +74,9 @@ fun HomeScreen(
                 .drawBehind {
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Mint.copy(alpha = 0.16f), Color.Transparent),
+                            colors = listOf(Mint.copy(alpha = 0.10f), Color.Transparent),
                             center = Offset(size.width * 0.5f, -size.height * 0.1f),
-                            radius = size.width * 0.95f
+                            radius = size.width * 0.75f
                         )
                     )
                 }
