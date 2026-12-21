@@ -70,6 +70,13 @@ fun DrawScreen(
     var realLongestCm by remember { mutableStateOf(0) }
     var scaled by remember { mutableStateOf<List<Pt>>(emptyList()) }
 
+    fun rebuild(scale: Double) {
+        if (snapped.size < 3) return
+        val minX = snapped.minOf { it.x }
+        val minY = snapped.minOf { it.y }
+        scaled = snapped.map { Pt((it.x - minX) * scale, (it.y - minY) * scale) }
+    }
+
     androidx.compose.runtime.LaunchedEffect(canvasSize, demo) {
         if (demo && stroke.isEmpty() && canvasSize.width > 0) {
             val w = canvasSize.width.toFloat()
@@ -95,12 +102,6 @@ fun DrawScreen(
         }
     }
 
-    fun rebuild(scale: Double) {
-        if (snapped.size < 3) return
-        val minX = snapped.minOf { it.x }
-        val minY = snapped.minOf { it.y }
-        scaled = snapped.map { Pt((it.x - minX) * scale, (it.y - minY) * scale) }
-    }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
