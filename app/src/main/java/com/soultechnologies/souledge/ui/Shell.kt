@@ -33,6 +33,7 @@ fun SoulEdgeShell(
     }
     var dest by remember { mutableStateOf(initial) }
     var stack by remember { mutableStateOf(listOf<Dest>()) }
+    var drawRoom by remember { mutableStateOf(0) }
 
     fun go(d: Dest) {
         stack = stack + dest
@@ -69,7 +70,31 @@ fun SoulEdgeShell(
                     index = d.index,
                     onBack = { back() },
                     onProject = { go(Dest.Project) },
+                    onDraw = {
+                        drawRoom = d.index
+                        go(Dest.Draw)
+                    },
                     autoSheet = autoSheet
+                )
+                Dest.Draw -> DrawScreen(
+                    onCancel = { back() },
+                    onDone = { poly ->
+                        val project = state.working
+                        val room = project?.rooms?.getOrNull(drawRoom)
+                        if (project != null && room != null) {
+                            val w = poly.maxOf { it.xCm }
+                            val h = poly.maxOf { it.yCm }
+                            state.updateRoom(
+                                drawRoom,
+                                room.copy(
+                                    outline = poly,
+                                    lengthCm = Math.round(w).toInt(),
+                                    widthCm = Math.round(h).toInt()
+                                )
+                            )
+                        }
+                        back()
+                    }
                 )
                 Dest.Project -> ProjectScreen(
                     state = state,

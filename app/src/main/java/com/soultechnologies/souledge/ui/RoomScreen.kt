@@ -72,6 +72,7 @@ fun RoomScreen(
     index: Int,
     onBack: () -> Unit,
     onProject: () -> Unit,
+    onDraw: () -> Unit = {},
     autoSheet: Boolean = false
 ) {
     val project = state.working ?: return
@@ -196,8 +197,12 @@ fun RoomScreen(
                                     "${Fmt.n1(takeoff.hangerPoints)} hanger points · omega every ${room.omegaSpacingCm} cm"
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextLow
+                                color = TextLow,
+                                modifier = Modifier.weight(1f)
                             )
+                            Pill(text = tr("ارسم بإيدك", "Draw it"), selected = room.outline != null) {
+                                onDraw()
+                            }
                         }
                     }
                 }

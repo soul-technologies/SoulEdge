@@ -142,6 +142,14 @@ object Calc {
         return 2.0 * (l + other)
     }
 
+    /** Width of the room in cm, from the drawn outline when there is one. */
+    fun spanCm(room: Room): Double =
+        room.outline?.takeIf { it.size >= 3 }?.maxOf { it.xCm } ?: room.lengthCm.toDouble()
+
+    /** Depth of the room in cm, from the drawn outline when there is one. */
+    fun depthCm(room: Room): Double = room.outline?.takeIf { it.size >= 3 }?.maxOf { it.yCm }
+        ?: (if (room.type.isCeiling) room.widthCm else room.heightCm).toDouble()
+
     private fun pieces(exact: Double, pack: Double): Int =
         if (pack <= 0.0) 0 else ceil(exact / pack - 1e-9).toInt()
 
@@ -462,7 +470,7 @@ object Calc {
                 )
             }
         } else {
-            val trackM = 2.0 * (room.lengthCm / 100.0 + room.heightCm / 100.0)
+            val trackM = 2.0 * (spanCm(room) / 100.0 + depthCm(room) / 100.0)
             add(
                 key = "track",
                 nameAr = "ناعم U (تراك)",
@@ -551,8 +559,8 @@ object Calc {
         )
 
         // ---------- مسامير تيك ----------
-        val runs = if (room.type.isCeiling) max(1, ceil(room.widthCm / room.omegaSpacingCm.toDouble()).toInt()) else 0
-        val studs = if (room.type.isCeiling) 0 else max(1, (Math.floor(room.lengthCm / room.studSpacingCm.toDouble()) + 1).toInt())
+        val runs = if (room.type.isCeiling) max(1, ceil(depthCm(room) / room.omegaSpacingCm.toDouble()).toInt()) else 0
+        val studs = if (room.type.isCeiling) 0 else max(1, (Math.floor(spanCm(room) / room.studSpacingCm.toDouble()) + 1).toInt())
         val tekRaw = (runs * 14 + studs * 4).toDouble()
         val tekSteps = if (room.type.isCeiling) listOf(
             Step("خطوط الأوميجا", "Omega runs", "$runs", "خط", "runs"),
