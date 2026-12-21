@@ -98,7 +98,17 @@ fun RoomScreen(
 
     LaunchedEffect(animateToken) {
         build.snapTo(0f)
-        build.animateTo(1f, tween(durationMillis = if (slowMotion) 6000 else 1150, easing = FastOutSlowInEasing))
+        if (slowMotion) {
+            // Screenshot build only: loop the build slowly so a screen recorder
+            // always catches it mid-draw.
+            while (true) {
+                build.snapTo(0f)
+                build.animateTo(1f, tween(durationMillis = 6000, easing = FastOutSlowInEasing))
+                kotlinx.coroutines.delay(500)
+            }
+        } else {
+            build.animateTo(1f, tween(durationMillis = 1150, easing = FastOutSlowInEasing))
+        }
     }
 
     LaunchedEffect(autoSheet) {
