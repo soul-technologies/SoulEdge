@@ -29,6 +29,7 @@ fun SoulEdgeShell(
         startRoom >= 0 -> Dest.Room(startRoom)
         shot == "project" -> Dest.Project
         shot == "prices" -> Dest.Prices
+        shot == "draw" -> Dest.Draw
         else -> Dest.Home
     }
     var dest by remember { mutableStateOf(initial) }
@@ -77,6 +78,7 @@ fun SoulEdgeShell(
                     autoSheet = autoSheet
                 )
                 Dest.Draw -> DrawScreen(
+                    demo = shot == "draw",
                     onCancel = { back() },
                     onDone = { poly ->
                         val project = state.working

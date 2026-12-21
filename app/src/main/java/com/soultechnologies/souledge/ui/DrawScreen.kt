@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.core.Fmt
@@ -60,12 +61,39 @@ private data class Edge(val horizontal: Boolean, val lengthCm: Double)
 @Composable
 fun DrawScreen(
     onCancel: () -> Unit,
-    onDone: (List<Pt>) -> Unit
+    onDone: (List<Pt>) -> Unit,
+    demo: Boolean = false
 ) {
+    var canvasSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var stroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var snapped by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var realLongestCm by remember { mutableStateOf(0) }
     var scaled by remember { mutableStateOf<List<Pt>>(emptyList()) }
+
+    androidx.compose.runtime.LaunchedEffect(canvasSize, demo) {
+        if (demo && stroke.isEmpty() && canvasSize.width > 0) {
+            val w = canvasSize.width.toFloat()
+            val h = canvasSize.height.toFloat()
+            val x0 = w * 0.18f
+            val y0 = h * 0.22f
+            val x1 = w * 0.84f
+            val y1 = h * 0.80f
+            val wobbly = ArrayList<Offset>()
+            var x = x0
+            while (x < x1) { wobbly.add(Offset(x, y0 + (if ((x / 40).toInt() % 2 == 0) 2f else -3f))); x += 9f }
+            var y = y0
+            while (y < y1) { wobbly.add(Offset(x1 + (if ((y / 40).toInt() % 2 == 0) -2f else 3f), y)); y += 9f }
+            x = x1
+            while (x > x0) { wobbly.add(Offset(x, y1 + (if ((x / 40).toInt() % 2 == 0) 3f else -2f))); x -= 9f }
+            y = y1
+            while (y > y0) { wobbly.add(Offset(x0 + (if ((y / 40).toInt() % 2 == 0) -3f else 2f), y)); y -= 9f }
+            stroke = wobbly
+            snapped = snapToRightAngles(wobbly)
+            realLongestCm = 500
+            val longest = longestEdge(snapped)
+            if (longest > 0) rebuild(500.0 / longest)
+        }
+    }
 
     fun rebuild(scale: Double) {
         if (snapped.size < 3) return
@@ -92,6 +120,7 @@ fun DrawScreen(
                 .clip(RoundedCornerShape(20.dp))
                 .background(Surface1)
                 .border(1.dp, Line, RoundedCornerShape(20.dp))
+                .onSizeChanged { canvasSize = it }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { p ->

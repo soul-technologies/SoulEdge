@@ -21,8 +21,12 @@ adb shell input swipe 360 1200 360 420 400
 sleep 2
 adb exec-out screencap -p > shots/takeoff.png
 echo captured takeoff
+adb shell input swipe 360 1200 360 500 400
+sleep 2
+adb exec-out screencap -p > shots/decisions.png
+echo captured decisions
 shot formula formula
+shot draw draw
 shot project project
-shot prices prices
 adb shell am force-stop $PKG
 ls -l shots
