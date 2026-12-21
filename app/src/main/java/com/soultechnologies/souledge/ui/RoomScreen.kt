@@ -741,15 +741,19 @@ private fun DecisionCard(d: com.soultechnologies.souledge.core.Decision, onApply
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MonoText(
-                    if (LocalLang.current == Lang.AR) d.currentAr else d.currentEn,
-                    size = 13,
-                    color = TextMid
-                )
-                Text("  ->  ", style = MaterialTheme.typography.labelMedium, color = TextLow)
-                MonoText(
                     if (LocalLang.current == Lang.AR) d.alternativeAr else d.alternativeEn,
                     size = 13,
                     color = TextHi
+                )
+                Text(
+                    tr("  بدل  ", "  instead of  "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextLow
+                )
+                MonoText(
+                    if (LocalLang.current == Lang.AR) d.currentAr else d.currentEn,
+                    size = 13,
+                    color = TextMid
                 )
                 Spacer(Modifier.weight(1f))
                 if (!d.priced) {
@@ -759,9 +763,9 @@ private fun DecisionCard(d: com.soultechnologies.souledge.core.Decision, onApply
                         color = Warn
                     )
                 } else {
-                    val sign = if (d.deltaMoney >= 0) "+" else "-"
                     Text(
-                        sign + Fmt.egp(Math.abs(d.deltaMoney)) + " " + tr("ج.م", "EGP"),
+                        (if (d.deltaMoney >= 0) tr("يزود ", "adds ") else tr("يوفر ", "saves ")) +
+                            Fmt.egp(Math.abs(d.deltaMoney)) + " " + tr("ج.م", "EGP"),
                         style = MaterialTheme.typography.labelLarge.copy(fontFamily = Mono),
                         color = if (d.deltaMoney >= 0) Warn else Mint
                     )
