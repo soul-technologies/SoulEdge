@@ -215,6 +215,39 @@ fun RoomScreen(
             }
 
             item {
+                Text(
+                    tr("القرار قبل الشراء", "Decide before you buy"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi
+                )
+                Spacer(Modifier.height(8.dp))
+                val decisions = remember(room, state.prices) {
+                    com.soultechnologies.souledge.core.Decisions.forRoom(room, state.prices)
+                }
+                decisions.forEach { d ->
+                    DecisionCard(d) {
+                        when (d.id) {
+                            "omega" -> update(
+                                room.copy(omegaSpacingCm = if (room.omegaSpacingCm == 60) 50 else 60)
+                            )
+                            "suspension" -> update(
+                                room.copy(
+                                    suspension = if (room.suspension == Suspension.JANSH) Suspension.TISH_SET
+                                    else Suspension.JANSH
+                                )
+                            )
+                            "thickness" -> update(
+                                room.copy(boardThicknessMm = if (room.boardThicknessMm <= 10.0) 12.5 else 9.5)
+                            )
+                            "layers" -> update(room.copy(layers = if (room.layers == 1) 2 else 1))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         tr("قائمة المشتريات", "Buy list"),
@@ -675,6 +708,72 @@ private fun BottomBar(cost: Double, margin: Int, onClick: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DecisionCard(d: com.soultechnologies.souledge.core.Decision, onApply: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (LocalLang.current == Lang.AR) d.titleAr else d.titleEn,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextHi,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(color = Mint.copy(alpha = 0.12f), shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        if (LocalLang.current == Lang.AR) d.recommendedAr else d.recommendedEn,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Mint
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MonoText(
+                    if (LocalLang.current == Lang.AR) d.currentAr else d.currentEn,
+                    size = 13,
+                    color = TextMid
+                )
+                Text("  ->  ", style = MaterialTheme.typography.labelMedium, color = TextLow)
+                MonoText(
+                    if (LocalLang.current == Lang.AR) d.alternativeAr else d.alternativeEn,
+                    size = 13,
+                    color = TextHi
+                )
+                Spacer(Modifier.weight(1f))
+                if (!d.priced) {
+                    Text(
+                        tr("دخل السعر", "add the price"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Warn
+                    )
+                } else {
+                    val sign = if (d.deltaMoney >= 0) "+" else "-"
+                    Text(
+                        sign + Fmt.egp(Math.abs(d.deltaMoney)) + " " + tr("ج.م", "EGP"),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = Mono),
+                        color = if (d.deltaMoney >= 0) Warn else Mint
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (LocalLang.current == Lang.AR) d.consequenceAr else d.consequenceEn,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMid
+            )
+            Spacer(Modifier.height(10.dp))
+            Pill(text = tr("طبّق", "Apply"), selected = false) { onApply() }
         }
     }
 }
