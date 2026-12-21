@@ -1,0 +1,609 @@
+package com.soultechnologies.souledge.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.Fmt
+import com.soultechnologies.souledge.core.MaterialKeys
+import com.soultechnologies.souledge.core.Opening
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Suspension
+import com.soultechnologies.souledge.core.Takeoff
+import com.soultechnologies.souledge.core.TakeoffLine
+import com.soultechnologies.souledge.core.WorkType
+import com.soultechnologies.souledge.ui.theme.Bad
+import com.soultechnologies.souledge.ui.theme.Blue
+import com.soultechnologies.souledge.ui.theme.Ink
+import com.soultechnologies.souledge.ui.theme.Line
+import com.soultechnologies.souledge.ui.theme.Mint
+import com.soultechnologies.souledge.ui.theme.Surface1
+import com.soultechnologies.souledge.ui.theme.Surface2
+import com.soultechnologies.souledge.ui.theme.TextHi
+import com.soultechnologies.souledge.ui.theme.TextLow
+import com.soultechnologies.souledge.ui.theme.TextMid
+import com.soultechnologies.souledge.ui.theme.Warn
+
+@Composable
+fun RoomScreen(
+    state: AppState,
+    index: Int,
+    onBack: () -> Unit,
+    onProject: () -> Unit,
+    autoSheet: Boolean = false
+) {
+    val project = state.working ?: return
+    val room = project.rooms.getOrNull(index) ?: return
+    val takeoff = remember(room) { Calc.takeoff(room) }
+    var expanded by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<TakeoffLine?>(null) }
+    var opened by remember { mutableStateOf(false) }
+
+    fun update(r: Room) = state.updateRoom(index, r)
+
+    LaunchedEffect(autoSheet) {
+        if (autoSheet && !opened) {
+            opened = true
+            sheet = takeoff.lines.firstOrNull { it.key == "omega" } ?: takeoff.lines.firstOrNull()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(
+            title = room.name.ifBlank { typeName(room.type) },
+            subtitle = tr("${project.name} · ${typeName(room.type)}", "${project.name} · ${typeNameEn(room.type)}"),
+            onBack = onBack,
+            action = {
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onProject() },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            tr("المشروع", "Job"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Mint
+                        )
+                    }
+                }
+            }
+        )
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WorkType.values().forEach { t ->
+                        Pill(
+                            text = if (LocalLang.current == Lang.AR) typeName(t) else typeNameEn(t),
+                            selected = room.type == t,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            update(
+                                room.copy(
+                                    type = t,
+                                    wastePercent = Room.defaultWaste(t)
+                                )
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                DimensionsCard(
+                    room = room,
+                    expanded = expanded,
+                    onToggle = { expanded = !expanded },
+                    onChange = { update(it) }
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Surface1,
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                tr("الرسمة", "Plan"),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextMid,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LegendDot(tr("أوميجا", "Omega"), Mint)
+                            Spacer(Modifier.width(10.dp))
+                            LegendDot(tr("سي", "CD"), Blue)
+                            Spacer(Modifier.width(10.dp))
+                            LegendDot(tr("تعليق", "Hangers"), Mint)
+                        }
+                        PlanView(room = room, height = 196.dp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                tr(
+                                    "${Fmt.n1(takeoff.hangerPoints)} نقطة تعليق · أوميجا كل ${room.omegaSpacingCm} سم",
+                                    "${Fmt.n1(takeoff.hangerPoints)} hanger points · omega every ${room.omegaSpacingCm} cm"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextLow
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                HeroRow(takeoff = takeoff, cost = takeoff.cost(state.prices))
+                Spacer(Modifier.height(18.dp))
+            }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("قائمة المشتريات", "Buy list"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextHi,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        color = Mint.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            tr("هدر ${room.wastePercent}%", "${room.wastePercent}% waste"),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Mint
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+
+            items(takeoff.lines, key = { it.key }) { line ->
+                ResultRow(
+                    line = line,
+                    price = state.prices.price(line.priceKey),
+                    hasPrice = state.prices.has(line.priceKey)
+                ) { sheet = line }
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+
+        BottomBar(
+            cost = takeoff.cost(state.prices),
+            margin = project.marginPercent,
+            onClick = onProject
+        )
+    }
+
+    val current = sheet
+    if (current != null) {
+        FormulaSheet(
+            line = current,
+            price = state.prices.price(current.priceKey),
+            onPrice = { v -> state.setPrices(state.prices.with(current.priceKey, v)) },
+            onDismiss = { sheet = null }
+        )
+    }
+}
+
+fun typeName(t: WorkType): String = when (t) {
+    WorkType.FLAT_CEILING -> "سقف فلات"
+    WorkType.LIGHT_COVE -> "بيت نور"
+    WorkType.LINING_WALL -> "حيطة تبطين"
+    WorkType.PARTITION -> "قاطع"
+}
+
+fun typeNameEn(t: WorkType): String = when (t) {
+    WorkType.FLAT_CEILING -> "Flat ceiling"
+    WorkType.LIGHT_COVE -> "Light cove"
+    WorkType.LINING_WALL -> "Lining wall"
+    WorkType.PARTITION -> "Partition"
+}
+
+@Composable
+private fun LegendDot(label: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextLow)
+    }
+}
+
+@Composable
+private fun DimensionsCard(
+    room: Room,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onChange: (Room) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onToggle() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Tune, null, tint = Mint, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (room.type.isCeiling) {
+                            tr(
+                                "${Fmt.n2(room.lengthCm / 100.0)} × ${Fmt.n2(room.widthCm / 100.0)} م",
+                                "${Fmt.n2(room.lengthCm / 100.0)} × ${Fmt.n2(room.widthCm / 100.0)} m"
+                            )
+                        } else {
+                            tr(
+                                "${Fmt.n2(room.lengthCm / 100.0)} م × ارتفاع ${Fmt.n2(room.heightCm / 100.0)} م",
+                                "${Fmt.n2(room.lengthCm / 100.0)} m × ${Fmt.n2(room.heightCm / 100.0)} m high"
+                            )
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextHi
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        tr(
+                            "أوميجا ${room.omegaSpacingCm} · سي ${room.cdSpacingCm} · " +
+                                (if (room.type.isCeiling) "سقوط ${room.dropCm}" else "خشن ${room.studSpacingCm}"),
+                            "omega ${room.omegaSpacingCm} · cd ${room.cdSpacingCm} · " +
+                                (if (room.type.isCeiling) "drop ${room.dropCm}" else "stud ${room.studSpacingCm}")
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextLow
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    null,
+                    tint = TextMid,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            if (expanded) {
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(
+                        label = tr("الطول", "Length"),
+                        value = room.lengthCm,
+                        suffix = "سم",
+                        modifier = Modifier.weight(1f)
+                    ) { onChange(room.copy(lengthCm = it)) }
+                    NumField(
+                        label = if (room.type.isCeiling) tr("العرض", "Width") else tr("الارتفاع", "Height"),
+                        value = if (room.type.isCeiling) room.widthCm else room.heightCm,
+                        suffix = "سم",
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (room.type.isCeiling) onChange(room.copy(widthCm = it))
+                        else onChange(room.copy(heightCm = it))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (room.type.isCeiling) {
+                        NumField(
+                            label = tr("السقوط", "Drop"),
+                            value = room.dropCm,
+                            suffix = "سم",
+                            modifier = Modifier.weight(1f)
+                        ) { onChange(room.copy(dropCm = it)) }
+                        NumField(
+                            label = tr("هدر", "Waste"),
+                            value = room.wastePercent,
+                            suffix = "%",
+                            modifier = Modifier.weight(1f)
+                        ) { onChange(room.copy(wastePercent = it)) }
+                    } else {
+                        NumField(
+                            label = tr("الارتفاع", "Height"),
+                            value = room.heightCm,
+                            suffix = "سم",
+                            modifier = Modifier.weight(1f)
+                        ) { onChange(room.copy(heightCm = it)) }
+                        NumField(
+                            label = tr("هدر", "Waste"),
+                            value = room.wastePercent,
+                            suffix = "%",
+                            modifier = Modifier.weight(1f)
+                        ) { onChange(room.copy(wastePercent = it)) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                OptionRow(
+                    label = tr("مقاس اللوح", "Board size"),
+                    options = listOf(
+                        BoardSize.B120x300.name to "120×300",
+                        BoardSize.B120x240.name to "120×240"
+                    ),
+                    selected = room.boardSize.name
+                ) { onChange(room.copy(boardSize = BoardSize.valueOf(it))) }
+                Spacer(Modifier.height(12.dp))
+                OptionRow(
+                    label = tr("الأوميجا كل", "Omega spacing"),
+                    options = listOf("40" to "40 سم", "50" to "50 سم", "60" to "60 سم"),
+                    selected = room.omegaSpacingCm.toString()
+                ) { onChange(room.copy(omegaSpacingCm = it.toInt())) }
+                Spacer(Modifier.height(12.dp))
+                OptionRow(
+                    label = tr("السي CD كل", "CD spacing"),
+                    options = listOf("60" to "60 سم", "80" to "80 سم", "100" to "100 سم"),
+                    selected = room.cdSpacingCm.toString()
+                ) { onChange(room.copy(cdSpacingCm = it.toInt())) }
+                Spacer(Modifier.height(12.dp))
+                if (room.type.isCeiling) {
+                    OptionRow(
+                        label = tr("نظام التعليق", "Suspension"),
+                        options = listOf(
+                            Suspension.JANSH.name to tr("جنش", "Jansh"),
+                            Suspension.TISH_SET.name to tr("تيش + أكمون", "Tish set")
+                        ),
+                        selected = room.suspension.name
+                    ) { onChange(room.copy(suspension = Suspension.valueOf(it))) }
+                } else {
+                    OptionRow(
+                        label = tr("الخشن C كل", "Stud spacing"),
+                        options = listOf("40" to "40 سم", "50" to "50 سم", "60" to "60 سم"),
+                        selected = room.studSpacingCm.toString()
+                    ) { onChange(room.copy(studSpacingCm = it.toInt())) }
+                }
+                Spacer(Modifier.height(12.dp))
+                OptionRow(
+                    label = tr("عدد الطبقات", "Layers"),
+                    options = listOf("1" to tr("طبقة", "1 layer"), "2" to tr("طبقتين", "2 layers")),
+                    selected = room.layers.toString()
+                ) { onChange(room.copy(layers = it.toInt())) }
+
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("الفتحات", "Openings"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMid,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pill(text = tr("+ باب", "+ Door"), selected = false) {
+                        onChange(
+                            room.copy(
+                                openings = room.openings + Opening(
+                                    id = "o" + System.currentTimeMillis(),
+                                    widthCm = 90,
+                                    heightCm = 210,
+                                    door = true
+                                )
+                            )
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Pill(text = tr("+ شباك", "+ Window"), selected = false) {
+                        onChange(
+                            room.copy(
+                                openings = room.openings + Opening(
+                                    id = "o" + System.currentTimeMillis(),
+                                    widthCm = 120,
+                                    heightCm = 120,
+                                    door = false
+                                )
+                            )
+                        )
+                    }
+                }
+                room.openings.forEach { op ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (op.door) tr("باب", "Door") else tr("شباك", "Window"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextHi,
+                            modifier = Modifier.width(54.dp)
+                        )
+                        MonoText("${op.widthCm}×${op.heightCm}", size = 13, color = TextMid)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            tr("امسح", "remove"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Bad,
+                            modifier = Modifier.clickable {
+                                onChange(room.copy(openings = room.openings.filterNot { it.id == op.id }))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroRow(takeoff: Takeoff, cost: Double) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatBlock(
+                label = tr("المساحة", "Area"),
+                value = Fmt.n2(takeoff.areaM2),
+                unit = "م²",
+                modifier = Modifier.weight(1f)
+            )
+            Box(Modifier.width(1.dp).height(36.dp).background(Line))
+            StatBlock(
+                label = tr("التكلفة", "Cost"),
+                value = if (cost > 0) Fmt.egp(cost) else "—",
+                unit = if (cost > 0) "ج.م" else "",
+                color = Mint,
+                modifier = Modifier.weight(1f).padding(start = 14.dp)
+            )
+            Box(Modifier.width(1.dp).height(36.dp).background(Line))
+            StatBlock(
+                label = tr("الألواح", "Boards"),
+                value = (takeoff.line("boards")?.salePieces ?: 0).toString(),
+                unit = tr("لوح", "pcs"),
+                modifier = Modifier.weight(1f).padding(start = 14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    line: TakeoffLine,
+    price: Double,
+    hasPrice: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 4.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (LocalLang.current == Lang.AR) line.nameAr else line.nameEn,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextHi
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "${line.salePieces} × " +
+                    (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn),
+                style = MaterialTheme.typography.labelSmall,
+                color = Mint
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            MonoText(
+                Fmt.n2(line.exact) + " " + (if (LocalLang.current == Lang.AR) line.unitAr else line.unitEn),
+                size = 15,
+                color = TextHi
+            )
+            Spacer(Modifier.height(2.dp))
+            MonoText(
+                if (hasPrice) Fmt.egp(line.salePieces * price) else "—",
+                size = 12,
+                color = if (hasPrice) TextLow else Warn
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Line.copy(alpha = 0.5f)))
+}
+
+@Composable
+private fun BottomBar(cost: Double, margin: Int, onClick: () -> Unit) {
+    Surface(
+        color = Surface1,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr("تكلفة المواد", "Material cost"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    MonoText(
+                        if (cost > 0) Fmt.egp(cost) else "-",
+                        size = 22,
+                        color = TextHi,
+                        weight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onClick() },
+                color = Mint,
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 22.dp).fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        tr("المشروع", "The job"),
+                        color = androidx.compose.ui.graphics.Color(0xFF07130C),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+    }
+}

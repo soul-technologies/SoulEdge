@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- plan outline -->
+    <path
+        android:pathData="M32,38 L76,38 L76,70 L32,70 Z"
+        android:strokeColor="#3DDC84"
+        android:strokeWidth="4.5"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <!-- omega lines -->
+    <path android:pathData="M44,38 L44,70" android:strokeColor="#3DDC84" android:strokeWidth="2.5" android:strokeAlpha="0.55" />
+    <path android:pathData="M56,38 L56,70" android:strokeColor="#3DDC84" android:strokeWidth="2.5" android:strokeAlpha="0.55" />
+    <path android:pathData="M68,38 L68,70" android:strokeColor="#3DDC84" android:strokeWidth="2.5" android:strokeAlpha="0.55" />
+    <!-- hanger points -->
+    <path android:pathData="M50,52 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#3DDC84" />
+    <path android:pathData="M62,60 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#3DDC84" />
+</vector>

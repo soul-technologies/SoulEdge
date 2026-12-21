@@ -1,0 +1,81 @@
+package com.soultechnologies.souledge
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.soultechnologies.souledge.core.Prices
+import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.data.Store
+import com.soultechnologies.souledge.ui.Lang
+
+sealed interface Dest {
+    data object Home : Dest
+    data class Room(val index: Int) : Dest
+    data object Project : Dest
+    data object Prices : Dest
+    data object About : Dest
+    data object Draw : Dest
+    data object Quote : Dest
+}
+
+class AppState(val store: Store) {
+    var prices by mutableStateOf(store.loadPrices())
+    var projects by mutableStateOf(store.loadProjects())
+    var lang by mutableStateOf(if (store.loadLang() == "en") Lang.EN else Lang.AR)
+    var working by mutableStateOf<Project?>(null)
+
+    fun setLang(l: Lang) {
+        lang = l
+        store.saveLang(if (l == Lang.EN) "en" else "ar")
+    }
+
+    fun setPrices(p: Prices) {
+        prices = p
+        store.savePrices(p)
+    }
+
+    fun setProject(p: Project) {
+        working = p
+        val list = projects.toMutableList()
+        val i = list.indexOfFirst { it.id == p.id }
+        if (i >= 0) list[i] = p else list.add(0, p)
+        projects = list
+        store.saveProjects(list)
+    }
+
+    fun updateRoom(index: Int, room: Room) {
+        val p = working ?: return
+        val rooms = p.rooms.toMutableList()
+        if (index in rooms.indices) rooms[index] = room
+        setProject(p.copy(rooms = rooms))
+    }
+
+    fun addRoom() {
+        val p = working ?: return
+        val n = p.rooms.size + 1
+        val room = Room(id = "room-$n", name = "غرفة $n")
+        setProject(p.copy(rooms = p.rooms + room))
+    }
+
+    fun removeRoom(index: Int) {
+        val p = working ?: return
+        val rooms = p.rooms.toMutableList()
+        if (index in rooms.indices) rooms.removeAt(index)
+        setProject(p.copy(rooms = rooms))
+    }
+
+    fun newProject(name: String = "مشروع جديد"): Project {
+        val p = Project(
+            id = "p-" + System.currentTimeMillis(),
+            name = name,
+            rooms = listOf(Room(id = "room-1", name = "غرفة 1"))
+        )
+        setProject(p)
+        return p
+    }
+
+    fun openProject(p: Project) {
+        working = p
+    }
+}

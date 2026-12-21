@@ -1,0 +1,96 @@
+package com.soultechnologies.souledge.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.ui.theme.Ink
+
+/** Navigation shell: one back stack, RTL when the language is Arabic. */
+@Composable
+fun SoulEdgeShell(
+    state: AppState,
+    shot: String? = null,
+    startRoom: Int = -1,
+    autoSheet: Boolean = false
+) {
+    val initial: Dest = when {
+        shot == null -> Dest.Home
+        startRoom >= 0 -> Dest.Room(startRoom)
+        shot == "project" -> Dest.Project
+        shot == "prices" -> Dest.Prices
+        else -> Dest.Home
+    }
+    var dest by remember { mutableStateOf(initial) }
+    var stack by remember { mutableStateOf(listOf<Dest>()) }
+
+    fun go(d: Dest) {
+        stack = stack + dest
+        dest = d
+    }
+
+    fun back() {
+        dest = stack.lastOrNull() ?: Dest.Home
+        stack = stack.dropLast(1)
+    }
+
+    BackHandler(enabled = dest != Dest.Home) { back() }
+
+    val dir = if (state.lang == Lang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    CompositionLocalProvider(LocalLang provides state.lang, LocalLayoutDirection provides dir) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Ink)) {
+            when (val d = dest) {
+                Dest.Home -> HomeScreen(
+                    state = state,
+                    onNewProject = {
+                        state.newProject()
+                        go(Dest.Room(0))
+                    },
+                    onOpenProject = { p ->
+                        state.openProject(p)
+                        go(Dest.Project)
+                    },
+                    onPrices = { go(Dest.Prices) },
+                    onAbout = { go(Dest.About) }
+                )
+                is Dest.Room -> RoomScreen(
+                    state = state,
+                    index = d.index,
+                    onBack = { back() },
+                    onProject = { go(Dest.Project) },
+                    autoSheet = autoSheet
+                )
+                Dest.Project -> ProjectScreen(
+                    state = state,
+                    onBack = { back() },
+                    onOpenRoom = { go(Dest.Room(it)) }
+                )
+                Dest.Prices -> PricesScreen(state = state, onBack = { back() })
+                Dest.About -> AboutScreen(onBack = { back() })
+                else -> HomeScreen(
+                    state = state,
+                    onNewProject = {
+                        state.newProject()
+                        go(Dest.Room(0))
+                    },
+                    onOpenProject = { p ->
+                        state.openProject(p)
+                        go(Dest.Project)
+                    },
+                    onPrices = { go(Dest.Prices) },
+                    onAbout = { go(Dest.About) }
+                )
+            }
+        }
+    }
+}

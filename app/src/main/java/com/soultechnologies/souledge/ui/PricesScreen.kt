@@ -1,0 +1,173 @@
+package com.soultechnologies.souledge.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.core.MaterialInfo
+import com.soultechnologies.souledge.core.Materials
+import com.soultechnologies.souledge.ui.theme.Ink
+import com.soultechnologies.souledge.ui.theme.Mint
+import com.soultechnologies.souledge.ui.theme.Surface1
+import com.soultechnologies.souledge.ui.theme.Surface2
+import com.soultechnologies.souledge.ui.theme.TextHi
+import com.soultechnologies.souledge.ui.theme.TextLow
+import com.soultechnologies.souledge.ui.theme.TextMid
+
+@Composable
+fun PricesScreen(state: AppState, onBack: () -> Unit) {
+    val prices = state.prices
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(
+            title = tr("أسعارك", "Your prices"),
+            subtitle = tr("تدخلها مرة واحدة، وكل شغل بعدها بيتحسب لوحده", "Enter once; every job after that is costed"),
+            onBack = onBack
+        )
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)
+        ) {
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Surface1, RoundedCornerShape(18.dp))
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        tr("نسبة الربح", "Margin"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMid
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 15, 20, 25, 30, 40).forEach { m ->
+                            Pill(text = "$m%", selected = prices.marginPercent == m) {
+                                state.setPrices(prices.copy(marginPercent = m))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            items(Materials.all, key = { it.key }) { m: MaterialInfo ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (LocalLang.current == Lang.AR) m.nameAr else m.nameEn,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextHi
+                        )
+                        Text(
+                            (if (LocalLang.current == Lang.AR) m.unitAr else m.unitEn) +
+                                " · " + (if (LocalLang.current == Lang.AR) m.groupAr else m.groupEn),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextLow
+                        )
+                    }
+                    Column(Modifier.padding(start = 10.dp)) {
+                        PriceField(value = prices.price(m.key)) { v ->
+                            state.setPrices(prices.with(m.key, v))
+                        }
+                    }
+                }
+            }
+            item {
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    tr(
+                        "الحبايد محسوبة على شريط 3 م. لو بتشتري 4 م عدّلها من صفحة الغرفة.",
+                        "Profiles are priced per 3 m length by default. If you buy 4 m, change it on the room screen."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(title = "SoulEdge", subtitle = tr("الإصدار 1.0", "Version 1.0"), onBack = onBack)
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Surface1, RoundedCornerShape(20.dp))
+                    .padding(18.dp)
+            ) {
+                Text(
+                    tr("حاسبة مقاسات الجبس بورد", "Gypsum board takeoff"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = TextHi
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr(
+                        "بتطلعلك كل الخامات اللي هتشتريها بالترتيب، بالكمية المحسوبة والوحدة اللي بتتباع بيها.",
+                        "Every material you need, in buying order, with the calculated quantity and the sale unit."
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMid
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            FactCard(
+                tr("مسافة الأوميجا", "Omega spacing"),
+                tr(
+                    "كناوف بتقول 40–50 سم. السوق المصري بيعمل 60 سم، ومع الوقت السقف بيهبط. اختر 50 سم للشغل اللي هتسلمه.",
+                    "Knauf specifies 40-50 cm. The Egyptian market often runs 60 cm, and the ceiling sags. Pick 50 cm for work you will hand over."
+                )
+            )
+            Spacer(Modifier.height(10.dp))
+            FactCard(
+                tr("نظام التعليق", "Suspension"),
+                tr(
+                    "الجنش قطعة واحدة لكل نقطة. التيش نظام مختلف: أكمون + تيش + عصفورة + 2 صامولة لكل نقطة. متخلطهمش.",
+                    "Jansh is one piece per point. A tish set is different parts: anchor + rod + clevis + 2 nuts per point. Never mix them."
+                )
+            )
+            Spacer(Modifier.height(22.dp))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("AHMED ADEL", color = TextHi, style = MaterialTheme.typography.titleSmall)
+                Text("Soul Technologies", color = TextLow, style = MaterialTheme.typography.labelSmall)
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun FactCard(title: String, body: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Surface2, RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = Mint)
+        Spacer(Modifier.height(6.dp))
+        Text(body, style = MaterialTheme.typography.bodySmall, color = TextMid)
+    }
+}

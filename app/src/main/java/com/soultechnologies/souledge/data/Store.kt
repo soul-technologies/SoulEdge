@@ -1,0 +1,208 @@
+package com.soultechnologies.souledge.data
+
+import android.content.Context
+import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.Opening
+import com.soultechnologies.souledge.core.Packs
+import com.soultechnologies.souledge.core.Prices
+import com.soultechnologies.souledge.core.ProfileLengths
+import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Suspension
+import com.soultechnologies.souledge.core.WorkType
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Small JSON store on top of SharedPreferences. Two keys: the prices the contractor
+ * types once, and his saved jobs. No database, nothing to migrate.
+ */
+class Store(context: Context) {
+
+    private val prefs = context.getSharedPreferences("souledge", Context.MODE_PRIVATE)
+
+    fun loadPrices(): Prices {
+        val raw = prefs.getString(KEY_PRICES, null) ?: return Prices()
+        return try {
+            val o = JSONObject(raw)
+            val map = mutableMapOf<String, Double>()
+            val m = o.optJSONObject("map") ?: JSONObject()
+            m.keys().forEach { k -> map[k] = m.optDouble(k, 0.0) }
+            Prices(map = map, marginPercent = o.optInt("margin", 25))
+        } catch (e: Exception) {
+            Prices()
+        }
+    }
+
+    fun savePrices(prices: Prices) {
+        val m = JSONObject()
+        prices.map.forEach { (k, v) -> m.put(k, v) }
+        val o = JSONObject().put("map", m).put("margin", prices.marginPercent)
+        prefs.edit().putString(KEY_PRICES, o.toString()).apply()
+    }
+
+    fun loadProjects(): List<Project> {
+        val raw = prefs.getString(KEY_PROJECTS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i -> projectFromJson(arr.getJSONObject(i)) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveProjects(projects: List<Project>) {
+        val arr = JSONArray()
+        projects.forEach { arr.put(projectToJson(it)) }
+        prefs.edit().putString(KEY_PROJECTS, arr.toString()).apply()
+    }
+
+    fun loadLang(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"
+
+    fun saveLang(lang: String) {
+        prefs.edit().putString(KEY_LANG, lang).apply()
+    }
+
+    // ---------- json ----------
+
+    private fun projectToJson(p: Project): JSONObject {
+        val rooms = JSONArray()
+        p.rooms.forEach { rooms.put(roomToJson(it)) }
+        return JSONObject()
+            .put("id", p.id)
+            .put("name", p.name)
+            .put("customer", p.customer)
+            .put("date", p.dateMs)
+            .put("margin", p.marginPercent)
+            .put("paid", p.paid)
+            .put("rooms", rooms)
+    }
+
+    private fun projectFromJson(o: JSONObject): Project {
+        val roomsArr = o.optJSONArray("rooms") ?: JSONArray()
+        val rooms = (0 until roomsArr.length()).map { roomFromJson(roomsArr.getJSONObject(it)) }
+        return Project(
+            id = o.optString("id"),
+            name = o.optString("name"),
+            customer = o.optString("customer"),
+            dateMs = o.optLong("date", System.currentTimeMillis()),
+            rooms = rooms,
+            marginPercent = o.optInt("margin", 25),
+            paid = o.optDouble("paid", 0.0)
+        )
+    }
+
+    private fun roomToJson(r: Room): JSONObject {
+        val openings = JSONArray()
+        r.openings.forEach {
+            openings.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("w", it.widthCm)
+                    .put("h", it.heightCm)
+                    .put("count", it.count)
+                    .put("door", it.door)
+            )
+        }
+        val outline = r.outline?.let { pts ->
+            val a = JSONArray()
+            pts.forEach { a.put(JSONArray().put(it.xCm).put(it.yCm)) }
+            a
+        }
+        return JSONObject()
+            .put("id", r.id)
+            .put("name", r.name)
+            .put("type", r.type.name)
+            .put("length", r.lengthCm)
+            .put("width", r.widthCm)
+            .put("height", r.heightCm)
+            .put("drop", r.dropCm)
+            .put("board", r.boardSize.name)
+            .put("thickness", r.boardThicknessMm)
+            .put("omega", r.omegaSpacingCm)
+            .put("cd", r.cdSpacingCm)
+            .put("stud", r.studSpacingCm)
+            .put("hanger", r.hangerSpacingCm)
+            .put("suspension", r.suspension.name)
+            .put("waste", r.wastePercent)
+            .put("layers", r.layers)
+            .put("openings", openings)
+            .put("omegaLen", r.profileLengths.omegaM)
+            .put("cdLen", r.profileLengths.cdM)
+            .put("angleLen", r.profileLengths.angleM)
+            .put("trackLen", r.profileLengths.trackM)
+            .put("studLen", r.profileLengths.studM)
+            .put("gsBox", r.packs.gypsumScrewBox)
+            .put("tekBox", r.packs.tekScrewBox)
+            .put("tapeRoll", r.packs.tapeRollM)
+            .put("compoundBag", r.packs.compoundBagKg)
+            .put("insulRoll", r.packs.insulationRollM2)
+            .put("coveBand", r.coveBandCm)
+            .put("batania", r.bataniaPerM)
+            .apply { if (outline != null) put("outline", outline) }
+    }
+
+    private fun roomFromJson(o: JSONObject): Room {
+        val openingsArr = o.optJSONArray("openings") ?: JSONArray()
+        val openings = (0 until openingsArr.length()).map {
+            val j = openingsArr.getJSONObject(it)
+            Opening(
+                id = j.optString("id"),
+                widthCm = j.optInt("w", 90),
+                heightCm = j.optInt("h", 210),
+                count = j.optInt("count", 1),
+                door = j.optBoolean("door", true)
+            )
+        }
+        val outlineArr = o.optJSONArray("outline")
+        val outline = outlineArr?.let { a ->
+            (0 until a.length()).map { i ->
+                val pair = a.getJSONArray(i)
+                Pt(pair.getDouble(0), pair.getDouble(1))
+            }
+        }
+        return Room(
+            id = o.optString("id", "room-1"),
+            name = o.optString("name"),
+            type = runCatching { WorkType.valueOf(o.optString("type")) }.getOrDefault(WorkType.FLAT_CEILING),
+            lengthCm = o.optInt("length", 400),
+            widthCm = o.optInt("width", 500),
+            heightCm = o.optInt("height", 300),
+            dropCm = o.optInt("drop", 15),
+            boardSize = runCatching { BoardSize.valueOf(o.optString("board")) }.getOrDefault(BoardSize.B120x300),
+            boardThicknessMm = o.optDouble("thickness", 12.5),
+            omegaSpacingCm = o.optInt("omega", 50),
+            cdSpacingCm = o.optInt("cd", 100),
+            studSpacingCm = o.optInt("stud", 60),
+            hangerSpacingCm = o.optInt("hanger", 80),
+            suspension = runCatching { Suspension.valueOf(o.optString("suspension")) }.getOrDefault(Suspension.JANSH),
+            wastePercent = o.optInt("waste", 10),
+            layers = o.optInt("layers", 1),
+            openings = openings,
+            profileLengths = ProfileLengths(
+                omegaM = o.optDouble("omegaLen", 3.0),
+                cdM = o.optDouble("cdLen", 3.0),
+                angleM = o.optDouble("angleLen", 3.0),
+                trackM = o.optDouble("trackLen", 3.0),
+                studM = o.optDouble("studLen", 3.0)
+            ),
+            packs = Packs(
+                gypsumScrewBox = o.optDouble("gsBox", 1000.0),
+                tekScrewBox = o.optDouble("tekBox", 500.0),
+                tapeRollM = o.optDouble("tapeRoll", 50.0),
+                compoundBagKg = o.optDouble("compoundBag", 25.0),
+                insulationRollM2 = o.optDouble("insulRoll", 10.0)
+            ),
+            outline = outline,
+            coveBandCm = o.optInt("coveBand", 30),
+            bataniaPerM = o.optDouble("batania", 1.0)
+        )
+    }
+
+    companion object {
+        private const val KEY_PRICES = "prices"
+        private const val KEY_PROJECTS = "projects"
+        private const val KEY_LANG = "lang"
+    }
+}
