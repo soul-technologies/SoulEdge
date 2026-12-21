@@ -15,6 +15,16 @@ shot() {
   echo "captured $2"
 }
 
+motion() {
+  adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity --es shot takeoff > /dev/null
+  for i in 1 2 3 4 5 6; do
+    adb exec-out screencap -p > "shots/motion-$i.png"
+  done
+  echo captured motion frames
+}
+
+motion
 shot home home
 shot takeoff room
 adb shell input swipe 360 1200 360 420 400
