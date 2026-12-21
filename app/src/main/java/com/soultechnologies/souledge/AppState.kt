@@ -3,9 +3,11 @@ package com.soultechnologies.souledge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.WorkType
 import com.soultechnologies.souledge.data.Store
 import com.soultechnologies.souledge.ui.Lang
 
@@ -17,6 +19,8 @@ sealed interface Dest {
     data object About : Dest
     data object Draw : Dest
     data object Quote : Dest
+    data object Editor : Dest
+    data object ThreeD : Dest
 }
 
 class AppState(val store: Store) {
@@ -59,11 +63,38 @@ class AppState(val store: Store) {
         setProject(p.copy(rooms = rooms))
     }
 
-    fun addRoom() {
+    /** Adds one shape to the project, set down clear of everything already there. */
+    fun addRoom(type: WorkType = WorkType.FLAT_CEILING) {
         val p = working ?: return
         val n = p.rooms.size + 1
-        val room = Room(id = "room-$n", name = "غرفة $n")
+        val base = Room(id = "room-" + System.currentTimeMillis(), name = "شكل $n", type = type)
+        val fresh = base.copy(wastePercent = Room.defaultWaste(type))
+        val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
+        val room = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
         setProject(p.copy(rooms = p.rooms + room))
+    }
+
+    /** Copies a shape and puts the copy beside it. */
+    fun duplicateRoom(index: Int) {
+        val p = working ?: return
+        val copy = Layout.duplicated(p.rooms, index) ?: return
+        val rooms = p.rooms.toMutableList()
+        rooms.add(index + 1, copy)
+        setProject(p.copy(rooms = rooms))
+    }
+
+    /** Moves a shape on the plan; the numbers follow the takeoff, not the position. */
+    fun moveRoom(index: Int, dxCm: Double, dyCm: Double) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        updateRoom(index, Layout.moved(room, dxCm, dyCm))
+    }
+
+    /** Shapes saved before the editor all sit on top of each other; spread them out once. */
+    fun arrangeIfStacked() {
+        val p = working ?: return
+        val laid = Layout.arrange(p.rooms)
+        if (laid != p.rooms) setProject(p.copy(rooms = laid))
     }
 
     fun removeRoom(index: Int) {
@@ -77,7 +108,7 @@ class AppState(val store: Store) {
         val p = Project(
             id = "p-" + System.currentTimeMillis(),
             name = name,
-            rooms = listOf(Room(id = "room-1", name = "غرفة 1"))
+            rooms = listOf(Room(id = "room-1", name = "شكل 1"))
         )
         setProject(p)
         return p

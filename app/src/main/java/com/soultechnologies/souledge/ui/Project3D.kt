@@ -1,0 +1,449 @@
+package com.soultechnologies.souledge.ui
+
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.view.MotionEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.soultechnologies.souledge.core.Layout
+import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.ui.theme.Ink
+import com.soultechnologies.souledge.ui.theme.Mint
+import com.soultechnologies.souledge.ui.theme.Surface2
+import com.soultechnologies.souledge.ui.theme.TextHi
+import com.soultechnologies.souledge.ui.theme.TextLow
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+/**
+ * The project lifted into 3D: every ceiling flat at its own height, every wall
+ * and partition standing up. It is a view, not an editor - a finger turns it.
+ *
+ * Nothing here computes a quantity. It draws the shapes the editor holds, with
+ * their real lengths, widths and heights.
+ */
+@Composable
+fun Project3DView(
+    project: Project,
+    modifier: Modifier = Modifier,
+    initialYaw: Float = 40f,
+    initialPitch: Float = 28f,
+    resetKey: Int = 0
+) {
+    val renderer = remember { SceneRenderer() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val view = remember {
+        GLSurfaceView(ctx).apply {
+            setEGLContextClientVersion(2)
+            setRenderer(renderer)
+            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        }
+    }
+    LaunchedEffect(project) {
+        renderer.setScene(SceneBuilder.build(project))
+        view.requestRender()
+    }
+    LaunchedEffect(resetKey) {
+        renderer.yaw = initialYaw
+        renderer.pitch = initialPitch
+        view.requestRender()
+    }
+    androidx.compose.runtime.DisposableEffect(view) {
+        val listener = android.view.View.OnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.tag = floatArrayOf(e.x, e.y)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val last = v.tag as? FloatArray
+                    if (last != null) {
+                        renderer.yaw += (e.x - last[0]) * 0.35f
+                        renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
+                        v.tag = floatArrayOf(e.x, e.y)
+                    }
+                    (v as? GLSurfaceView)?.requestRender()
+                    true
+                }
+                else -> true
+            }
+        }
+        view.setOnTouchListener(listener)
+        onDispose { view.setOnTouchListener(null) }
+    }
+    AndroidView(factory = { view }, modifier = modifier, update = { it.requestRender() })
+}
+
+
+/** One triangle list, built once per project: position + colour, nothing else. */
+class Scene(
+    val data: FloatArray,
+    val centerX: Float,
+    val centerY: Float,
+    val centerZ: Float,
+    val radius: Float
+)
+
+object SceneBuilder {
+
+    private const val SLAB_CM = 12.0
+
+    fun build(project: Project): Scene {
+        val out = ArrayList<Float>(4096)
+        val rooms = project.rooms
+        val b = Layout.bounds(rooms)
+        val floorZ = 0.0
+
+        // A dark floor under everything, so the model reads as standing on something.
+        val pad = 60.0
+        val floor = listOf(
+            Pt(b.minX - pad, b.minY - pad),
+            Pt(b.maxX + pad, b.minY - pad),
+            Pt(b.maxX + pad, b.maxY + pad),
+            Pt(b.minX - pad, b.maxY + pad)
+        )
+        addFace(out, floor, floorZ, 0.10f, 0.11f, 0.13f)
+
+        var topZ = 0.0
+        rooms.forEach { room ->
+            val poly = Layout.footprint(room)
+            val h = room.heightCm.toDouble()
+            if (h > topZ) topZ = h
+            val c = shapeColor(room.type)
+            val r = c.red
+            val g = c.green
+            val bl = c.blue
+            if (room.type.isCeiling) {
+                // A flat slab at the height he set, thin enough to see the plan under it.
+                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
+                addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f)
+                addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f)
+            } else {
+                // A wall or a partition stands on the floor at its real height.
+                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f)
+                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
+            }
+        }
+
+        val arr = FloatArray(out.size)
+        for (i in out.indices) arr[i] = out[i]
+        val radius = max(max(b.wCm, b.hCm), max(topZ, 100.0)) * 0.75
+        return Scene(
+            data = arr,
+            centerX = b.centerX.toFloat(),
+            centerY = b.centerY.toFloat(),
+            centerZ = (topZ * 0.5).toFloat(),
+            radius = radius.toFloat()
+        )
+    }
+
+    /** A flat polygon facing up, as triangles. */
+    private fun addFace(out: ArrayList<Float>, poly: List<Pt>, z: Double, r: Float, g: Float, b: Float) {
+        val tris = Layout.triangulate(poly)
+        tris.forEach { t ->
+            vertex(out, t[0], z, r, g, b)
+            vertex(out, t[1], z, r, g, b)
+            vertex(out, t[2], z, r, g, b)
+        }
+    }
+
+    /** The vertical faces around a polygon, from z0 to z1. */
+    private fun addBand(
+        out: ArrayList<Float>,
+        poly: List<Pt>,
+        z0: Double,
+        z1: Double,
+        r: Float,
+        g: Float,
+        b: Float
+    ) {
+        if (poly.size < 2) return
+        for (i in poly.indices) {
+            val a = poly[i]
+            val c = poly[(i + 1) % poly.size]
+            val dx = c.xCm - a.xCm
+            val dy = c.yCm - a.yCm
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-6) continue
+            // Light from the top left: a face turned away from it is a little darker.
+            val nx = (dy / len).toFloat()
+            val ny = (-dx / len).toFloat()
+            val lit = (0.62f + 0.38f * (nx * -0.5f + ny * -0.7f + 0.5f)).coerceIn(0.45f, 1f)
+            val rr = r * lit
+            val gg = g * lit
+            val bb = b * lit
+            vertex(out, Pt(a.xCm, a.yCm), z0, rr, gg, bb)
+            vertex(out, Pt(c.xCm, c.yCm), z0, rr, gg, bb)
+            vertex(out, Pt(c.xCm, c.yCm), z1, rr, gg, bb)
+            vertex(out, Pt(a.xCm, a.yCm), z0, rr, gg, bb)
+            vertex(out, Pt(c.xCm, c.yCm), z1, rr, gg, bb)
+            vertex(out, Pt(a.xCm, a.yCm), z1, rr, gg, bb)
+        }
+    }
+
+    private fun vertex(out: ArrayList<Float>, p: Pt, z: Double, r: Float, g: Float, b: Float) {
+        out.add(p.xCm.toFloat())
+        out.add(p.yCm.toFloat())
+        out.add(z.toFloat())
+        out.add(r)
+        out.add(g)
+        out.add(b)
+    }
+
+}
+
+/** Draws one [Scene] with OpenGL ES 2.0 and nothing else. */
+class SceneRenderer : GLSurfaceView.Renderer {
+
+    @Volatile
+    var yaw: Float = 40f
+
+    @Volatile
+    var pitch: Float = 28f
+
+    @Volatile
+    private var scene: Scene? = null
+
+    private var program = 0
+    private var aPos = 0
+    private var aCol = 0
+    private var uMvp = 0
+    private var buffer: FloatBuffer? = null
+    private var count = 0
+    private var width = 1
+    private var height = 1
+
+    fun setScene(s: Scene) {
+        scene = s
+        buffer = null
+    }
+
+    override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
+        val vs = """
+            uniform mat4 uMvp;
+            attribute vec3 aPos;
+            attribute vec3 aCol;
+            varying vec3 vCol;
+            void main() {
+                vCol = aCol;
+                gl_Position = uMvp * vec4(aPos, 1.0);
+            }
+        """.trimIndent()
+        val fs = """
+            precision mediump float;
+            varying vec3 vCol;
+            void main() {
+                gl_FragColor = vec4(vCol, 1.0);
+            }
+        """.trimIndent()
+        val v = compile(GLES20.GL_VERTEX_SHADER, vs)
+        val f = compile(GLES20.GL_FRAGMENT_SHADER, fs)
+        program = GLES20.glCreateProgram()
+        GLES20.glAttachShader(program, v)
+        GLES20.glAttachShader(program, f)
+        GLES20.glLinkProgram(program)
+        aPos = GLES20.glGetAttribLocation(program, "aPos")
+        aCol = GLES20.glGetAttribLocation(program, "aCol")
+        uMvp = GLES20.glGetUniformLocation(program, "uMvp")
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glClearColor(0.055f, 0.059f, 0.071f, 1f)
+    }
+
+    private fun compile(type: Int, src: String): Int {
+        val s = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(s, src)
+        GLES20.glCompileShader(s)
+        return s
+    }
+
+    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, w: Int, h: Int) {
+        width = max(1, w)
+        height = max(1, h)
+        GLES20.glViewport(0, 0, width, height)
+    }
+
+    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        val s = scene ?: return
+        if (program == 0) return
+        if (buffer == null) {
+            val fb = ByteBuffer.allocateDirect(s.data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            fb.put(s.data)
+            fb.position(0)
+            buffer = fb
+            count = s.data.size / 6
+        }
+        val yawR = Math.toRadians(yaw.toDouble())
+        val pitchR = Math.toRadians(pitch.toDouble())
+        val dist = s.radius * 3.4f
+        val ex = s.centerX + (dist * cos(pitchR) * cos(yawR)).toFloat()
+        val ey = s.centerY + (dist * cos(pitchR) * sin(yawR)).toFloat()
+        val ez = s.centerZ + (dist * sin(pitchR)).toFloat()
+        val view = lookAt(ex, ey, ez, s.centerX, s.centerY, s.centerZ)
+        val proj = perspective(42f, width.toFloat() / height.toFloat(), max(10f, dist * 0.05f), dist * 6f)
+        val mvp = multiply(proj, view)
+
+        GLES20.glUseProgram(program)
+        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
+        val fb = buffer ?: return
+        fb.position(0)
+        GLES20.glEnableVertexAttribArray(aPos)
+        GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 24, fb)
+        fb.position(3)
+        GLES20.glEnableVertexAttribArray(aCol)
+        GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_FLOAT, false, 24, fb)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+        GLES20.glDisableVertexAttribArray(aPos)
+        GLES20.glDisableVertexAttribArray(aCol)
+    }
+
+    private fun perspective(fovY: Float, aspect: Float, near: Float, far: Float): FloatArray {
+        val f = 1.0f / tan(Math.toRadians(fovY / 2.0).toFloat())
+        val m = FloatArray(16)
+        m[0] = f / aspect
+        m[5] = f
+        m[10] = (far + near) / (near - far)
+        m[11] = -1f
+        m[14] = 2f * far * near / (near - far)
+        return m
+    }
+
+    private fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float): FloatArray {
+        var fx = cx - ex
+        var fy = cy - ey
+        var fz = cz - ez
+        val fl = sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-4f)
+        fx /= fl
+        fy /= fl
+        fz /= fl
+        // Up is Z: the plan lies on the floor and height goes up.
+        var ux = 0f
+        var uy = 0f
+        var uz = 1f
+        var sx = fy * uz - fz * uy
+        var sy = fz * ux - fx * uz
+        var sz = fx * uy - fy * ux
+        val sl = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1e-4f)
+        sx /= sl
+        sy /= sl
+        sz /= sl
+        ux = sy * fz - sz * fy
+        uy = sz * fx - sx * fz
+        uz = sx * fy - sy * fx
+        val m = FloatArray(16)
+        m[0] = sx
+        m[4] = sy
+        m[8] = sz
+        m[1] = ux
+        m[5] = uy
+        m[9] = uz
+        m[2] = -fx
+        m[6] = -fy
+        m[10] = -fz
+        m[12] = -(sx * ex + sy * ey + sz * ez)
+        m[13] = -(ux * ex + uy * ey + uz * ez)
+        m[14] = (fx * ex + fy * ey + fz * ez)
+        m[15] = 1f
+        return m
+    }
+
+    private fun multiply(a: FloatArray, b: FloatArray): FloatArray {
+        val r = FloatArray(16)
+        for (c in 0 until 4) {
+            for (row in 0 until 4) {
+                var sum = 0f
+                for (k in 0 until 4) sum += a[k * 4 + row] * b[c * 4 + k]
+                r[c * 4 + row] = sum
+            }
+        }
+        return r
+    }
+}
+
+/** The 3D screen: the model, a hint, and the two things he can do with it. */
+@Composable
+fun Project3DScreen(
+    project: Project,
+    onBack: () -> Unit,
+    initialYaw: Float = 40f,
+    initialPitch: Float = 28f
+) {
+    var resetKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(
+            title = tr("المشروع 3D", "Project in 3D"),
+            subtitle = tr("${project.rooms.size} شكل · لف بالصبع", "${project.rooms.size} shapes · turn with a finger"),
+            onBack = onBack,
+            action = {
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { resetKey++ },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("زاوية تانية", "Reset view"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = TextHi,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        )
+        Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(20.dp))) {
+            Project3DView(
+                project = project,
+                modifier = Modifier.fillMaxSize(),
+                initialYaw = initialYaw,
+                initialPitch = initialPitch,
+                resetKey = resetKey
+            )
+            Text(
+                tr("ده مشهد للمشروع زي ما هو مرسوم. مش بترسم هنا.", "This is the project as drawn. You do not draw here."),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Text(
+                tr("اقلب الموبايل بالصبع تشوف المشروع من أي ناحية", "Turn with one finger to look from any side"),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFA0A7B4)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}

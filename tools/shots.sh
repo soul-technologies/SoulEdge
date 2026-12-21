@@ -54,6 +54,9 @@ shot formula formula
 shot draw draw
 shot project project
 shot curve curve
+shot editor editor
+shot 3d 3d
+shot 3d2 3d2
 shot quote quote
 shot prices prices
 shot about about

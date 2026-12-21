@@ -81,7 +81,10 @@ data class Room(
     /** Light cove: بطنية pieces per linear metre. The research found no coefficient, so this is the user's number. */
     val bataniaPerM: Double = 1.0,
     /** A curved run: the length along the arc, when he measures it, instead of the chord. */
-    val arcLengthCm: Int = 0
+    val arcLengthCm: Int = 0,
+    /** Where this shape sits on the project plan, top left corner in cm. The editor moves it. */
+    val xCm: Int = 0,
+    val yCm: Int = 0
 ) {
     val faces: Int get() = type.faces
 

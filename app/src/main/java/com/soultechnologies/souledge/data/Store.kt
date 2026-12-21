@@ -154,6 +154,8 @@ class Store(context: Context) {
             .put("coveBand", r.coveBandCm)
             .put("batania", r.bataniaPerM)
             .put("arcLen", r.arcLengthCm)
+            .put("x", r.xCm)
+            .put("y", r.yCm)
             .apply { if (outline != null) put("outline", outline) }
     }
 
@@ -211,7 +213,9 @@ class Store(context: Context) {
             outline = outline,
             coveBandCm = o.optInt("coveBand", 30),
             bataniaPerM = o.optDouble("batania", 1.0),
-            arcLengthCm = o.optInt("arcLen", 0)
+            arcLengthCm = o.optInt("arcLen", 0),
+            xCm = o.optInt("x", 0),
+            yCm = o.optInt("y", 0)
         )
     }
 

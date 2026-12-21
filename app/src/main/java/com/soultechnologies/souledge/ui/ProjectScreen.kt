@@ -50,7 +50,8 @@ fun ProjectScreen(
     state: AppState,
     onBack: () -> Unit,
     onOpenRoom: (Int) -> Unit,
-    onQuote: () -> Unit = {}
+    onQuote: () -> Unit = {},
+    onEditor: () -> Unit = {}
 ) {
     val project = state.working ?: return
     val lines = project.lines()
@@ -111,6 +112,24 @@ fun ProjectScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onEditor() },
+                    color = Surface2,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            tr("محرر المشروع والرسم", "Project editor and drawing"),
+                            color = TextHi,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .height(52.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { onQuote() },
@@ -131,7 +150,7 @@ fun ProjectScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        tr("الغرف", "Rooms"),
+                        tr("أشكال المشروع", "Shapes in the job"),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextHi,
                         modifier = Modifier.weight(1f)
@@ -147,7 +166,7 @@ fun ProjectScreen(
                         Icon(Icons.Filled.Add, null, tint = Mint, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            tr("غرفة", "Room"),
+                            tr("شكل", "Shape"),
                             style = MaterialTheme.typography.labelMedium,
                             color = Mint
                         )

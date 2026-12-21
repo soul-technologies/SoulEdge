@@ -46,7 +46,9 @@ object Demo {
                 lengthCm = 400,
                 widthCm = 500,
                 omegaSpacingCm = 50,
-                cdSpacingCm = 100
+                cdSpacingCm = 100,
+                xCm = 0,
+                yCm = 0
             ),
             Room(
                 id = "room-2",
@@ -57,7 +59,38 @@ object Demo {
                 arcLengthCm = 560,
                 omegaSpacingCm = 40,
                 cdSpacingCm = 100,
-                wastePercent = 20
+                wastePercent = 20,
+                xCm = 0,
+                yCm = 560
+            ),
+            Room(
+                id = "room-3",
+                name = "حيطة التلفزيون",
+                type = WorkType.LINING_WALL,
+                lengthCm = 400,
+                heightCm = 300,
+                xCm = 0,
+                yCm = 760
+            ),
+            Room(
+                id = "room-4",
+                name = "قاطع الأوضة",
+                type = WorkType.PARTITION,
+                lengthCm = 300,
+                heightCm = 270,
+                xCm = 460,
+                yCm = 560
+            ),
+            Room(
+                id = "room-5",
+                name = "بيت نور المطبخ",
+                type = WorkType.LIGHT_COVE,
+                lengthCm = 300,
+                widthCm = 250,
+                coveBandCm = 30,
+                wastePercent = 15,
+                xCm = 460,
+                yCm = 0
             )
         ),
         marginPercent = 25,

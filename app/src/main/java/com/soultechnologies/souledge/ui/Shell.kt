@@ -31,6 +31,8 @@ fun SoulEdgeShell(
         shot == "prices" -> Dest.Prices
         shot == "draw" -> Dest.Draw
         shot == "quote" -> Dest.Quote
+        shot == "editor" -> Dest.Editor
+        shot == "3d" || shot == "3d2" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }
@@ -63,10 +65,28 @@ fun SoulEdgeShell(
                     },
                     onOpenProject = { p ->
                         state.openProject(p)
-                        go(Dest.Project)
+                        go(Dest.Editor)
                     },
                     onPrices = { go(Dest.Prices) },
                     onAbout = { go(Dest.About) }
+                )
+                Dest.Editor -> EditorScreen(
+                    state = state,
+                    onBack = { back() },
+                    onEditShape = { go(Dest.Room(it)) },
+                    onQuantities = { go(Dest.Project) },
+                    onQuote = { go(Dest.Quote) },
+                    onThreeD = { go(Dest.ThreeD) },
+                    selectFirst = shot == "editor"
+                )
+                Dest.ThreeD -> Project3DScreen(
+                    project = state.working ?: com.soultechnologies.souledge.core.Project(
+                        id = "empty",
+                        name = ""
+                    ),
+                    onBack = { back() },
+                    initialYaw = if (shot == "3d2") 145f else 40f,
+                    initialPitch = if (shot == "3d2") 20f else 28f
                 )
                 is Dest.Room -> RoomScreen(
                     state = state,
@@ -105,7 +125,8 @@ fun SoulEdgeShell(
                     state = state,
                     onBack = { back() },
                     onOpenRoom = { go(Dest.Room(it)) },
-                    onQuote = { go(Dest.Quote) }
+                    onQuote = { go(Dest.Quote) },
+                    onEditor = { go(Dest.Editor) }
                 )
                 Dest.Quote -> QuoteScreen(state = state, onBack = { back() })
                 Dest.Prices -> PricesScreen(state = state, onBack = { back() })
@@ -118,7 +139,7 @@ fun SoulEdgeShell(
                     },
                     onOpenProject = { p ->
                         state.openProject(p)
-                        go(Dest.Project)
+                        go(Dest.Editor)
                     },
                     onPrices = { go(Dest.Prices) },
                     onAbout = { go(Dest.About) }

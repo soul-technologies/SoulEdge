@@ -1,0 +1,225 @@
+package com.soultechnologies.souledge.core
+
+/**
+ * Where each shape sits on the project plan.
+ *
+ * This file is only geometry: it says which polygon a shape covers and which
+ * shape a finger landed on. It never computes a quantity - every number in the
+ * app still comes from [Calc].
+ */
+const val WALL_THICKNESS_CM = 12.0
+
+/** A rectangle on the plan, in centimetres. */
+data class BoxCm(val minX: Double, val minY: Double, val maxX: Double, val maxY: Double) {
+    val wCm: Double get() = maxX - minX
+    val hCm: Double get() = maxY - minY
+    val centerX: Double get() = (minX + maxX) / 2.0
+    val centerY: Double get() = (minY + maxY) / 2.0
+}
+
+object Layout {
+
+    /** The plan size of one shape, before its position on the project is added. */
+    fun localSize(room: Room): Pair<Double, Double> {
+        val outline = room.outline
+        if (outline != null && outline.size >= 3) {
+            val w = outline.maxOf { it.xCm }
+            val h = outline.maxOf { it.yCm }
+            return w to h
+        }
+        return if (room.type.isCeiling) {
+            room.lengthCm.toDouble() to room.widthCm.toDouble()
+        } else {
+            // A wall or a partition stands on the plan as a thin strip: its length
+            // by its thickness. Its height is what makes it stand up in the 3D view.
+            room.lengthCm.toDouble() to WALL_THICKNESS_CM
+        }
+    }
+
+    /** The outline this shape covers on the project plan, position included. */
+    fun footprint(room: Room): List<Pt> {
+        val (w, h) = localSize(room)
+        val dx = room.xCm.toDouble()
+        val dy = room.yCm.toDouble()
+        val outline = room.outline
+        if (outline != null && outline.size >= 3) {
+            return outline.map { Pt(it.xCm + dx, it.yCm + dy) }
+        }
+        return listOf(
+            Pt(dx, dy),
+            Pt(dx + w, dy),
+            Pt(dx + w, dy + h),
+            Pt(dx, dy + h)
+        )
+    }
+
+    fun box(room: Room): BoxCm {
+        val poly = footprint(room)
+        return BoxCm(
+            poly.minOf { it.xCm },
+            poly.minOf { it.yCm },
+            poly.maxOf { it.xCm },
+            poly.maxOf { it.yCm }
+        )
+    }
+
+    /** The box that holds every shape in the project. Empty projects get a 1 m box. */
+    fun bounds(rooms: List<Room>): BoxCm {
+        if (rooms.isEmpty()) return BoxCm(0.0, 0.0, 100.0, 100.0)
+        var minX = Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+        for (r in rooms) {
+            val b = box(r)
+            if (b.minX < minX) minX = b.minX
+            if (b.minY < minY) minY = b.minY
+            if (b.maxX > maxX) maxX = b.maxX
+            if (b.maxY > maxY) maxY = b.maxY
+        }
+        return BoxCm(minX, minY, maxX, maxY)
+    }
+
+    /** True when the point is inside the shape. */
+    fun contains(room: Room, xCm: Double, yCm: Double): Boolean {
+        val poly = footprint(room)
+        var inside = false
+        var i = 0
+        var j = poly.size - 1
+        while (i < poly.size) {
+            val a = poly[i]
+            val b = poly[j]
+            if ((a.yCm > yCm) != (b.yCm > yCm)) {
+                val xi = a.xCm + (yCm - a.yCm) / (b.yCm - a.yCm) * (b.xCm - a.xCm)
+                if (xCm < xi) inside = !inside
+            }
+            j = i
+            i++
+        }
+        return inside
+    }
+
+    /** The shape under the finger, topmost first, or -1. */
+    fun hitTest(rooms: List<Room>, xCm: Double, yCm: Double): Int {
+        for (i in rooms.indices.reversed()) {
+            if (contains(rooms[i], xCm, yCm)) return i
+        }
+        return -1
+    }
+
+    /** A free spot for a new shape: to the right of everything, with a gap. */
+    fun placeNew(rooms: List<Room>, wCm: Double, hCm: Double): Pt {
+        if (rooms.isEmpty()) return Pt(0.0, 0.0)
+        val b = bounds(rooms)
+        return Pt(b.maxX + 60.0, b.minY)
+    }
+
+    /**
+     * Lays the shapes out in one row when they all still sit on top of each other,
+     * which is what a project saved before the editor looks like.
+     */
+    fun arrange(rooms: List<Room>): List<Room> {
+        if (rooms.size < 2) return rooms
+        val stacked = rooms.drop(1).all { it.xCm == 0 && it.yCm == 0 }
+        if (!stacked) return rooms
+        var x = 0.0
+        var y = 0.0
+        var rowH = 0.0
+        return rooms.map { r ->
+            val (w, h) = localSize(r)
+            if (x > 0.0 && x + w > 1200.0) {
+                x = 0.0
+                y += rowH + 60.0
+                rowH = 0.0
+            }
+            val moved = r.copy(xCm = Math.round(x).toInt(), yCm = Math.round(y).toInt())
+            x += w + 60.0
+            if (h > rowH) rowH = h
+            moved
+        }
+    }
+
+    /** Moves one shape on the plan, snapping to whole centimetres. */
+    fun moved(room: Room, dxCm: Double, dyCm: Double): Room =
+        room.copy(
+            xCm = Math.round(room.xCm + dxCm).toInt(),
+            yCm = Math.round(room.yCm + dyCm).toInt()
+        )
+
+    /**
+     * Ear clipping: any simple polygon, convex or not, becomes triangles.
+     * The 3D view draws ceilings and walls from this, so a shape he drew by
+     * finger keeps its real outline instead of falling back to a box.
+     */
+    fun triangulate(poly: List<Pt>): List<Array<Pt>> {
+        val n = poly.size
+        if (n < 3) return emptyList()
+        val idx = (0 until n).toMutableList()
+        var area2 = 0.0
+        for (i in 0 until n) {
+            val a = poly[i]
+            val c = poly[(i + 1) % n]
+            area2 += a.xCm * c.yCm - c.xCm * a.yCm
+        }
+        if (area2 < 0) idx.reverse()
+
+        val out = ArrayList<Array<Pt>>(n - 2)
+        var guard = 0
+        while (idx.size > 3 && guard < 4000) {
+            guard++
+            var cut = false
+            for (k in idx.indices) {
+                val i0 = idx[(k - 1 + idx.size) % idx.size]
+                val i1 = idx[k]
+                val i2 = idx[(k + 1) % idx.size]
+                val a = poly[i0]
+                val b = poly[i1]
+                val c = poly[i2]
+                val cross = (b.xCm - a.xCm) * (c.yCm - a.yCm) - (b.yCm - a.yCm) * (c.xCm - a.xCm)
+                if (cross <= 0.0) continue
+                var contains = false
+                for (j in idx) {
+                    if (j == i0 || j == i1 || j == i2) continue
+                    if (inTriangle(poly[j], a, b, c)) {
+                        contains = true
+                        break
+                    }
+                }
+                if (contains) continue
+                out.add(arrayOf(a, b, c))
+                idx.removeAt(k)
+                cut = true
+                break
+            }
+            if (!cut) break
+        }
+        if (idx.size == 3) out.add(arrayOf(poly[idx[0]], poly[idx[1]], poly[idx[2]]))
+        if (out.isEmpty()) {
+            for (i in 1 until n - 1) out.add(arrayOf(poly[0], poly[i], poly[i + 1]))
+        }
+        return out
+    }
+
+    private fun inTriangle(p: Pt, a: Pt, b: Pt, c: Pt): Boolean {
+        fun side(p1: Pt, p2: Pt, p3: Pt) =
+            (p1.xCm - p3.xCm) * (p2.yCm - p3.yCm) - (p2.xCm - p3.xCm) * (p1.yCm - p3.yCm)
+        val d1 = side(p, a, b)
+        val d2 = side(p, b, c)
+        val d3 = side(p, c, a)
+        val neg = d1 < 0 || d2 < 0 || d3 < 0
+        val pos = d1 > 0 || d2 > 0 || d3 > 0
+        return !(neg && pos)
+    }
+
+    /** A copy of a shape, set down beside the original with a new id. */
+    fun duplicated(rooms: List<Room>, index: Int): Room? {
+        val src = rooms.getOrNull(index) ?: return null
+        val b = box(src)
+        return src.copy(
+            id = src.id + "-c" + (rooms.size + 1),
+            name = src.name + " (نسخة)",
+            xCm = Math.round(b.maxX + 40.0).toInt(),
+            yCm = Math.round(b.minY).toInt()
+        )
+    }
+}
