@@ -26,7 +26,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+        run: bash ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
 
       - name: Test summary
         if: always()
@@ -48,7 +48,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.SOULEDGE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.SOULEDGE_KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease --no-daemon --console=plain --stacktrace \
+          bash ./gradlew :app:assembleRelease --no-daemon --console=plain --stacktrace \
             -Pandroid.injected.signing.store.file="$PWD/.signing/souledge.jks" \
             -Pandroid.injected.signing.store.password="$KS_PASS" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -95,7 +95,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build the debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+        run: bash ./gradlew :app:assembleDebug --no-daemon --console=plain
 
       - name: Enable KVM
         run: |
