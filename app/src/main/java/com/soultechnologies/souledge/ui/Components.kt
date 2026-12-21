@@ -217,6 +217,19 @@ fun OptionRow(
     }
 }
 
+/**
+ * Arabic counted noun: 1 and 11 and up take the singular, 2 takes the dual,
+ * 3 to 10 take the plural. "1 غرف" is wrong, "غرفة واحدة" is right.
+ */
+fun arRooms(n: Int): String = when {
+    n == 1 -> "غرفة واحدة"
+    n == 2 -> "غرفتان"
+    n in 3..10 -> "$n غرف"
+    else -> "$n غرفة"
+}
+
+fun enRooms(n: Int): String = if (n == 1) "1 room" else "$n rooms"
+
 @Composable
 fun SectionLabel(text: String, trailing: String? = null) {
     Row(

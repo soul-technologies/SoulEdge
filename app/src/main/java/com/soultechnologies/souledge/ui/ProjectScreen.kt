@@ -61,7 +61,7 @@ fun ProjectScreen(
         TopBar(
             title = project.name,
             subtitle = tr(
-                "${project.rooms.size} غرف · ${Fmt.n1(project.areaM2)} م²",
+                tr("${arRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} م²", "${enRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} m²"),
                 "${project.rooms.size} rooms · ${Fmt.n1(project.areaM2)} m²"
             ),
             onBack = onBack

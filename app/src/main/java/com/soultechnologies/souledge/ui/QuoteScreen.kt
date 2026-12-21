@@ -116,7 +116,7 @@ fun QuoteScreen(state: AppState, onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     Text(
                         tr(
-                            "${project.rooms.size} غرف · ${Fmt.n1(project.areaM2)} م² · هامش ${project.marginPercent}%",
+                            tr("${arRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} م² · هامش ${project.marginPercent}%", "${enRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} m² · margin ${project.marginPercent}%"),
                             "${project.rooms.size} rooms · ${Fmt.n1(project.areaM2)} m² · ${project.marginPercent}% margin"
                         ),
                         style = MaterialTheme.typography.labelSmall,
