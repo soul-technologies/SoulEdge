@@ -660,7 +660,7 @@ private fun BottomBar(cost: Double, margin: Int, onClick: () -> Unit) {
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Row(
-                    Modifier.padding(horizontal = 22.dp).fillMaxSize(),
+                    Modifier.padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
