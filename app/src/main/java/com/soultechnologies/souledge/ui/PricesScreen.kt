@@ -59,7 +59,7 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(10, 15, 20, 25, 30, 40).forEach { m ->
                             Pill(text = "$m%", selected = prices.marginPercent == m) {
-                                state.setPrices(prices.copy(marginPercent = m))
+                                state.updatePrices(prices.copy(marginPercent = m))
                             }
                         }
                     }
@@ -86,7 +86,7 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
                     }
                     Column(Modifier.padding(start = 10.dp)) {
                         PriceField(value = prices.price(m.key)) { v ->
-                            state.setPrices(prices.with(m.key, v))
+                            state.updatePrices(prices.with(m.key, v))
                         }
                     }
                 }

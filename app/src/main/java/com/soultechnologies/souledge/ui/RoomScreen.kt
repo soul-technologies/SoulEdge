@@ -233,7 +233,7 @@ fun RoomScreen(
         FormulaSheet(
             line = current,
             price = state.prices.price(current.priceKey),
-            onPrice = { v -> state.setPrices(state.prices.with(current.priceKey, v)) },
+            onPrice = { v -> state.updatePrices(state.prices.with(current.priceKey, v)) },
             onDismiss = { sheet = null }
         )
     }

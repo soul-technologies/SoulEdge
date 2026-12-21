@@ -25,12 +25,12 @@ class AppState(val store: Store) {
     var lang by mutableStateOf(if (store.loadLang() == "en") Lang.EN else Lang.AR)
     var working by mutableStateOf<Project?>(null)
 
-    fun setLang(l: Lang) {
+    fun updateLang(l: Lang) {
         lang = l
         store.saveLang(if (l == Lang.EN) "en" else "ar")
     }
 
-    fun setPrices(p: Prices) {
+    fun updatePrices(p: Prices) {
         prices = p
         store.savePrices(p)
     }
