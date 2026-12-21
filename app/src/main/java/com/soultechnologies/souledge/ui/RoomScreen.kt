@@ -58,6 +58,7 @@ import com.soultechnologies.souledge.ui.theme.Blue
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Line
 import com.soultechnologies.souledge.ui.theme.Mint
+import com.soultechnologies.souledge.ui.theme.Mono
 import com.soultechnologies.souledge.ui.theme.Surface1
 import com.soultechnologies.souledge.ui.theme.Surface2
 import com.soultechnologies.souledge.ui.theme.TextHi
