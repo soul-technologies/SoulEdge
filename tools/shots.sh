@@ -52,6 +52,7 @@ echo "captured decisions"
 shot formula formula
 shot draw draw
 shot project project
+shot curve curve
 shot quote quote
 shot prices prices
 shot about about

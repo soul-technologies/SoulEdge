@@ -3,6 +3,7 @@ package com.soultechnologies.souledge
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.soultechnologies.souledge.core.StarterPrices
 import com.soultechnologies.souledge.data.Store
 import com.soultechnologies.souledge.ui.SoulEdgeShell
 import com.soultechnologies.souledge.ui.theme.SoulEdgeTheme
@@ -23,9 +24,12 @@ class MainActivity : ComponentActivity() {
             val demo = Demo.project()
             state.working = demo
             state.projects = listOf(demo)
-            state.prices = Demo.prices()
+            // The prices screen shows the starter list he will see on first run;
+            // every other screen shows his own numbers.
+            state.prices = if (shot == "prices") StarterPrices.prices() else Demo.prices()
             when (shot) {
                 "takeoff", "motion" -> startRoom = 0
+                "curve" -> startRoom = 1
                 "formula" -> {
                     startRoom = 0
                     autoSheet = true

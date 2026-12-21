@@ -4,6 +4,7 @@ import com.soultechnologies.souledge.core.MaterialKeys
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.WorkType
 
 /**
  * Sample data used only by the screenshot build (adb intent extra "shot").
@@ -46,6 +47,17 @@ object Demo {
                 widthCm = 500,
                 omegaSpacingCm = 50,
                 cdSpacingCm = 100
+            ),
+            Room(
+                id = "room-2",
+                name = "ديكور منحني",
+                type = WorkType.CURVE,
+                lengthCm = 500,
+                widthCm = 120,
+                arcLengthCm = 560,
+                omegaSpacingCm = 40,
+                cdSpacingCm = 100,
+                wastePercent = 20
             )
         ),
         marginPercent = 25,
