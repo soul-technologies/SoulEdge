@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.Dest
 import com.soultechnologies.souledge.ui.theme.Ink
 
 /** Navigation shell: one back stack, RTL when the language is Arabic. */
