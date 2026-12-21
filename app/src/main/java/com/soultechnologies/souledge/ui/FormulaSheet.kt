@@ -261,13 +261,16 @@ private fun InfoRow(label: String, value: String, color: androidx.compose.ui.gra
 }
 
 @Composable
-fun PriceField(value: Double, onChange: (Double) -> Unit) {
+fun PriceField(
+    value: Double,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onChange: (Double) -> Unit
+) {
     var text by remember {
         mutableStateOf(if (value <= 0.0) "" else Fmt.n2(value))
     }
     Row(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .height(56.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Surface3)
