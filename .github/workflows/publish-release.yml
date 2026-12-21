@@ -1,0 +1,78 @@
+name: Release
+
+# Publishing a release is the only thing this workflow does: push a tag like v1.0.0
+# and the signed APK lands on the release by itself, with the repository's own
+# GITHUB_TOKEN. No personal token is involved.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build the signed APK and publish the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: bash ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Write the release key
+        env:
+          KS_B64: ${{ secrets.SOULEDGE_KEYSTORE_B64 }}
+        run: |
+          test -n "$KS_B64" || { echo "SOULEDGE_KEYSTORE_B64 is not set"; exit 1; }
+          mkdir -p .signing
+          printf '%s' "$KS_B64" | base64 -d > .signing/souledge.jks
+          ls -l .signing/souledge.jks
+
+      - name: Build the signed release APK
+        env:
+          KS_PASS: ${{ secrets.SOULEDGE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SOULEDGE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.SOULEDGE_KEY_PASSWORD }}
+        run: |
+          bash ./gradlew :app:assembleRelease --no-daemon --console=plain --stacktrace \
+            -Pandroid.injected.signing.store.file="$PWD/.signing/souledge.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+
+      - name: Verify the APK is signed
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$BT/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee certs.txt
+          grep -q "CN=SoulEdge" certs.txt || { echo "APK is not signed with the SoulEdge key"; exit 1; }
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          APK="SoulEdge-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          ls -l "$APK"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "SoulEdge ${TAG}" --generate-notes
+          fi
