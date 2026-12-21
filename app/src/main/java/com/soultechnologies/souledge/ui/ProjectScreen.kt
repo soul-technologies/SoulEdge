@@ -48,7 +48,8 @@ import com.soultechnologies.souledge.ui.theme.TextMid
 fun ProjectScreen(
     state: AppState,
     onBack: () -> Unit,
-    onOpenRoom: (Int) -> Unit
+    onOpenRoom: (Int) -> Unit,
+    onQuote: () -> Unit = {}
 ) {
     val project = state.working ?: return
     val lines = project.lines()
@@ -102,6 +103,24 @@ fun ProjectScreen(
                             if (cost > 0) Fmt.egp(quote - cost) + " ج.م" else "-",
                             size = 15,
                             color = Mint
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onQuote() },
+                    color = Mint,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            tr("عرض السعر للعميل", "Quote for the customer"),
+                            color = androidx.compose.ui.graphics.Color(0xFF07130C),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }
                 }
@@ -252,7 +271,11 @@ fun ProjectScreen(
                         color = TextMid,
                         modifier = Modifier.weight(1f)
                     )
-                    MonoText(Fmt.egp(project.paid), size = 14, color = TextHi)
+                    Column(Modifier.width(170.dp)) {
+                        PriceField(value = project.paid) { v ->
+                            state.setProject(project.copy(paid = v))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

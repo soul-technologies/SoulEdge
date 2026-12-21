@@ -101,8 +101,10 @@ fun SoulEdgeShell(
                 Dest.Project -> ProjectScreen(
                     state = state,
                     onBack = { back() },
-                    onOpenRoom = { go(Dest.Room(it)) }
+                    onOpenRoom = { go(Dest.Room(it)) },
+                    onQuote = { go(Dest.Quote) }
                 )
+                Dest.Quote -> QuoteScreen(state = state, onBack = { back() })
                 Dest.Prices -> PricesScreen(state = state, onBack = { back() })
                 Dest.About -> AboutScreen(onBack = { back() })
                 else -> HomeScreen(
