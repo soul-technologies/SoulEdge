@@ -68,6 +68,7 @@ fun DrawScreen(
     var stroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var snapped by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var realLongestCm by remember { mutableStateOf(0) }
+    var straight by remember { mutableStateOf(true) }
     var scaled by remember { mutableStateOf<List<Pt>>(emptyList()) }
 
     fun rebuild(scale: Double) {
@@ -131,7 +132,9 @@ fun DrawScreen(
                             realLongestCm = 0
                         },
                         onDrag = { change, _ -> stroke = stroke + change.position },
-                        onDragEnd = { snapped = snapToRightAngles(stroke) }
+                        onDragEnd = {
+                            snapped = if (straight) snapToRightAngles(stroke) else freeShape(stroke)
+                        }
                     )
                 }
         ) {
@@ -165,6 +168,22 @@ fun DrawScreen(
         }
 
         Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill(text = tr("مستقيمات", "Straight"), selected = straight) { straight = true }
+                Spacer(Modifier.width(8.dp))
+                Pill(text = tr("حر", "Free"), selected = !straight) { straight = false }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    tr(
+                        "الحر بياخد الشكل زي ما هو، والمساحة من نفس الرسمة.",
+                        "Free keeps the shape as drawn; the area comes from that shape."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
             if (snapped.size >= 3) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NumField(
@@ -298,6 +317,13 @@ fun snapToRightAngles(stroke: List<Offset>, epsilon: Float = 14f): List<Offset> 
         if (abs(a.x - b.x) < 12f && abs(a.y - b.y) < 12f) cleaned.removeAt(cleaned.size - 1)
     }
     return if (cleaned.size >= 4) cleaned else emptyList()
+}
+
+/** The stroke as drawn, only smoothed: no right angles forced on it. */
+fun freeShape(stroke: List<Offset>, epsilon: Float = 10f): List<Offset> {
+    if (stroke.size < 4) return emptyList()
+    val simplified = simplify(stroke, epsilon)
+    return if (simplified.size >= 3) simplified else emptyList()
 }
 
 /** Ramer-Douglas-Peucker: keeps the corners, drops the jitter. */

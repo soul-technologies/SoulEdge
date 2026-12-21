@@ -47,6 +47,49 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .background(Mint.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+                        .padding(16.dp)
+                ) {
+                    if (prices.starter) {
+                        Text(
+                            tr("دي أسعار بداية لمصر (${com.soultechnologies.souledge.core.StarterPrices.MONTH})", "Starter prices for Egypt (${com.soultechnologies.souledge.core.StarterPrices.MONTH})"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Mint
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            tr(
+                                "مش عرض سعر ومش من مورد. عدّلها بأسعارك اللي بتشتري بيها، أو امسحها وابدأ فاضي.",
+                                "Not a quote and not from a supplier. Edit them to what you actually pay, or clear them and start blank."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMid
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Pill(text = tr("امسح الأسعار الجاهزة", "Clear the starter prices"), selected = false) {
+                            state.clearStarterPrices()
+                        }
+                    } else {
+                        Text(
+                            tr("الأسعار اللي بتشتري بيها أنت", "The prices you actually pay"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Mint
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            tr(
+                                "التطبيق مش بيجيب أسعار من النت ولا من مورد. اللي مكتوب هنا هو اللي بيتحسب.",
+                                "The app does not fetch prices from the web or a supplier. What is here is what gets costed."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMid
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
                         .background(Surface1, RoundedCornerShape(18.dp))
                         .padding(16.dp)
                 ) {

@@ -8,12 +8,21 @@ data class Project(
     val dateMs: Long = System.currentTimeMillis(),
     val rooms: List<Room> = emptyList(),
     val marginPercent: Int = 25,
-    val paid: Double = 0.0
+    val paid: Double = 0.0,
+    /** Quantities the contractor changed by hand, keyed by takeoff line. His numbers, not ours. */
+    val overrides: Map<String, Int> = emptyMap()
 ) {
     val takeoffs: List<Takeoff> get() = rooms.map { Calc.takeoff(it) }
     val areaM2: Double get() = rooms.sumOf { Calc.area(it) }
 
-    fun lines(): List<TakeoffLine> = Calc.aggregate(takeoffs)
+    fun lines(): List<TakeoffLine> = Calc.aggregate(takeoffs).map { l ->
+        val mine = overrides[l.key]
+        if (mine != null) {
+            l.copy(salePieces = mine, overridden = true, calculatedPieces = l.salePieces)
+        } else {
+            l
+        }
+    }
 
     fun cost(prices: Prices): Double = lines().sumOf { it.salePieces.toDouble() * prices.price(it.priceKey) }
 

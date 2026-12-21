@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -59,6 +61,10 @@ import com.soultechnologies.souledge.ui.theme.Warn
 fun FormulaSheet(
     line: TakeoffLine,
     price: Double,
+    pieces: Int,
+    calculated: Int,
+    overridden: Boolean,
+    onOverride: (Int?) -> Unit,
     onPrice: (Double) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -165,9 +171,43 @@ fun FormulaSheet(
             )
             InfoRow(
                 tr("اللي هتشتريه", "You buy"),
-                "${line.salePieces} × " + (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn),
+                "$pieces × " + (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn),
                 Mint
             )
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("عدّل الكمية", "Change the quantity"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextMid,
+                    modifier = Modifier.weight(1f)
+                )
+                StepButton("-") { onOverride((pieces - 1).coerceAtLeast(0)) }
+                Text(
+                    "$pieces",
+                    style = TextStyle(fontFamily = Mono, fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+                    color = TextHi,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                )
+                StepButton("+") { onOverride(pieces + 1) }
+            }
+            if (overridden) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("ده رقمك أنت · المحسوب $calculated", "Your number · calculated $calculated"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Warn,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        tr("رجّع للمحسوب", "Reset to calculated"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Mint,
+                        modifier = Modifier.clickable { onOverride(null) }
+                    )
+                }
+            }
 
             val own = if (LocalLang.current == Lang.AR) line.ownNumberAr else line.ownNumberEn
             if (own != null) {
@@ -255,5 +295,19 @@ fun PriceField(value: Double, onChange: (Double) -> Unit) {
         )
         Spacer(Modifier.width(8.dp))
         Text(tr("ج.م", "EGP"), style = MaterialTheme.typography.labelMedium, color = TextLow)
+    }
+}
+
+@Composable
+private fun StepButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Surface3)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = TextHi, style = MaterialTheme.typography.titleMedium)
     }
 }

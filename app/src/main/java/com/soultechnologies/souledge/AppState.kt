@@ -20,7 +20,10 @@ sealed interface Dest {
 }
 
 class AppState(val store: Store) {
-    var prices by mutableStateOf(store.loadPrices())
+    var prices by mutableStateOf(
+        if (store.hasPrices()) store.loadPrices()
+        else com.soultechnologies.souledge.core.StarterPrices.prices()
+    )
     var projects by mutableStateOf(store.loadProjects())
     var lang by mutableStateOf(if (store.loadLang() == "en") Lang.EN else Lang.AR)
     var working by mutableStateOf<Project?>(null)
@@ -33,6 +36,11 @@ class AppState(val store: Store) {
     fun updatePrices(p: Prices) {
         prices = p
         store.savePrices(p)
+    }
+
+    /** One tap: drop the starter list and start from blank, his own numbers only. */
+    fun clearStarterPrices() {
+        updatePrices(Prices(map = emptyMap(), marginPercent = prices.marginPercent, starter = false))
     }
 
     fun setProject(p: Project) {
@@ -73,6 +81,13 @@ class AppState(val store: Store) {
         )
         setProject(p)
         return p
+    }
+
+    fun setOverride(key: String, pieces: Int?) {
+        val p = working ?: return
+        val map = p.overrides.toMutableMap()
+        if (pieces == null) map.remove(key) else map[key] = pieces
+        setProject(p.copy(overrides = map))
     }
 
     fun openProject(p: Project) {

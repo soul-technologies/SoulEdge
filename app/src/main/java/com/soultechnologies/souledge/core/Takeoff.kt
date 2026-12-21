@@ -71,6 +71,10 @@ data class TakeoffLine(
     val salePieces: Int,
     val priceKey: String,
     val steps: List<Step>,
+    /** True when the contractor replaced the calculated quantity with his own. */
+    val overridden: Boolean = false,
+    /** What the calculation said, kept so the override never hides the reasoning. */
+    val calculatedPieces: Int = 0,
     /** Non-null when the coefficient is the contractor's own number, not one we could source. */
     val ownNumberAr: String? = null,
     val ownNumberEn: String? = null,
@@ -135,6 +139,7 @@ object Calc {
     }
 
     fun perimeter(room: Room): Double {
+        if (room.type == WorkType.CURVE && room.arcLengthCm > 0) return room.arcLengthCm / 100.0
         val outline = room.outline
         if (outline != null && outline.size >= 3) return polyPerimeterM(outline)
         val l = room.lengthCm / 100.0

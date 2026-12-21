@@ -5,10 +5,11 @@ enum class WorkType {
     FLAT_CEILING,   // سقف فلات
     LIGHT_COVE,     // بيت نور
     LINING_WALL,    // حيطة تبطين
-    PARTITION;      // قاطع
+    PARTITION,      // قاطع
+    CURVE;          // منحني / ديكور
 
     val faces: Int get() = if (this == PARTITION) 2 else 1
-    val isCeiling: Boolean get() = this == FLAT_CEILING || this == LIGHT_COVE
+    val isCeiling: Boolean get() = this == FLAT_CEILING || this == LIGHT_COVE || this == CURVE
 }
 
 /** Board sizes sold in Egypt. 120x300 is the Knauf board, 120x240 the local one. */
@@ -78,7 +79,9 @@ data class Room(
     /** Light cove: width of the dropped band around the perimeter. */
     val coveBandCm: Int = 30,
     /** Light cove: بطنية pieces per linear metre. The research found no coefficient, so this is the user's number. */
-    val bataniaPerM: Double = 1.0
+    val bataniaPerM: Double = 1.0,
+    /** A curved run: the length along the arc, when he measures it, instead of the chord. */
+    val arcLengthCm: Int = 0
 ) {
     val faces: Int get() = type.faces
 
@@ -89,6 +92,7 @@ data class Room(
             WorkType.LINING_WALL -> 10
             WorkType.PARTITION -> 10
             WorkType.LIGHT_COVE -> 15
+            WorkType.CURVE -> 20
         }
     }
 }
@@ -96,7 +100,9 @@ data class Room(
 /** Prices the contractor types once. Keyed by material key. */
 data class Prices(
     val map: Map<String, Double> = emptyMap(),
-    val marginPercent: Int = 25
+    val marginPercent: Int = 25,
+    /** True while the list is still the starter list, so the screen can say so. */
+    val starter: Boolean = false
 ) {
     fun price(key: String): Double = map[key] ?: 0.0
     fun has(key: String): Boolean = (map[key] ?: 0.0) > 0.0

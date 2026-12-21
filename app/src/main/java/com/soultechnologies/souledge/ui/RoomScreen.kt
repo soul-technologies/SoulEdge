@@ -276,6 +276,8 @@ fun RoomScreen(
                     line = line,
                     price = state.prices.price(line.priceKey),
                     hasPrice = state.prices.has(line.priceKey),
+                    pieces = project.overrides[line.key] ?: line.salePieces,
+                    overridden = project.overrides.containsKey(line.key),
                     progress = { build.value }
                 ) { sheet = line }
             }
@@ -292,9 +294,14 @@ fun RoomScreen(
 
     val current = sheet
     if (current != null) {
+        val mine = project.overrides[current.key]
         FormulaSheet(
             line = current,
             price = state.prices.price(current.priceKey),
+            pieces = mine ?: current.salePieces,
+            calculated = current.salePieces,
+            overridden = mine != null,
+            onOverride = { state.setOverride(current.key, it) },
             onPrice = { v -> state.updatePrices(state.prices.with(current.priceKey, v)) },
             onDismiss = { sheet = null }
         )
@@ -306,6 +313,7 @@ fun typeName(t: WorkType): String = when (t) {
     WorkType.LIGHT_COVE -> "بيت نور"
     WorkType.LINING_WALL -> "حيطة تبطين"
     WorkType.PARTITION -> "قاطع"
+    WorkType.CURVE -> "منحني / ديكور"
 }
 
 fun typeNameEn(t: WorkType): String = when (t) {
@@ -313,6 +321,7 @@ fun typeNameEn(t: WorkType): String = when (t) {
     WorkType.LIGHT_COVE -> "Light cove"
     WorkType.LINING_WALL -> "Lining wall"
     WorkType.PARTITION -> "Partition"
+    WorkType.CURVE -> "Curve / decorative"
 }
 
 @Composable
@@ -479,6 +488,19 @@ private fun DimensionsCard(
                     selected = room.layers.toString()
                 ) { onChange(room.copy(layers = it.toInt())) }
 
+                if (room.type == WorkType.CURVE) {
+                    Spacer(Modifier.height(14.dp))
+                    NumField(
+                        label = tr("طول القوس (سم)", "Length along the arc (cm)"),
+                        value = room.arcLengthCm,
+                        suffix = "سم",
+                        modifier = Modifier.fillMaxWidth(),
+                        hint = tr(
+                            "اكتب طول المنحنى نفسه مش الوتر. التطبيق مش عارف يحسب إطار المنحنى، فالتعليق والحدايد جوه القوس محتاجة تقديرك.",
+                            "Type the length along the curve, not the chord. The app cannot derive a curved frame, so the hangers and steel inside the arc need your judgement."
+                        )
+                    ) { onChange(room.copy(arcLengthCm = it)) }
+                }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -617,6 +639,8 @@ private fun ResultRow(
     line: TakeoffLine,
     price: Double,
     hasPrice: Boolean,
+    pieces: Int,
+    overridden: Boolean,
     progress: () -> Float,
     onClick: () -> Unit
 ) {
@@ -636,10 +660,11 @@ private fun ResultRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "${line.salePieces} × " +
-                    (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn),
+                "$pieces × " +
+                    (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn) +
+                    (if (overridden) "  ·  " + tr("رقمك", "yours") else ""),
                 style = MaterialTheme.typography.labelSmall,
-                color = Mint
+                color = if (overridden) Warn else Mint
             )
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -653,7 +678,7 @@ private fun ResultRow(
             )
             Spacer(Modifier.height(2.dp))
             MonoText(
-                if (hasPrice) Fmt.egp(line.salePieces * price) else "—",
+                if (hasPrice) Fmt.egp(pieces * price) else "—",
                 size = 12,
                 color = if (hasPrice) TextLow else Warn
             )

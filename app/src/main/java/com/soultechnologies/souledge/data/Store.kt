@@ -22,6 +22,8 @@ class Store(context: Context) {
 
     private val prefs = context.getSharedPreferences("souledge", Context.MODE_PRIVATE)
 
+    fun hasPrices(): Boolean = prefs.contains(KEY_PRICES)
+
     fun loadPrices(): Prices {
         val raw = prefs.getString(KEY_PRICES, null) ?: return Prices()
         return try {
@@ -29,7 +31,7 @@ class Store(context: Context) {
             val map = mutableMapOf<String, Double>()
             val m = o.optJSONObject("map") ?: JSONObject()
             m.keys().forEach { k -> map[k] = m.optDouble(k, 0.0) }
-            Prices(map = map, marginPercent = o.optInt("margin", 25))
+            Prices(map = map, marginPercent = o.optInt("margin", 25), starter = o.optBoolean("starter", false))
         } catch (e: Exception) {
             Prices()
         }
@@ -38,7 +40,7 @@ class Store(context: Context) {
     fun savePrices(prices: Prices) {
         val m = JSONObject()
         prices.map.forEach { (k, v) -> m.put(k, v) }
-        val o = JSONObject().put("map", m).put("margin", prices.marginPercent)
+        val o = JSONObject().put("map", m).put("margin", prices.marginPercent).put("starter", prices.starter)
         prefs.edit().putString(KEY_PRICES, o.toString()).apply()
     }
 
@@ -77,6 +79,11 @@ class Store(context: Context) {
             .put("margin", p.marginPercent)
             .put("paid", p.paid)
             .put("rooms", rooms)
+            .apply {
+                val ov = JSONObject()
+                p.overrides.forEach { (k, v) -> ov.put(k, v) }
+                put("overrides", ov)
+            }
     }
 
     private fun projectFromJson(o: JSONObject): Project {
@@ -89,7 +96,13 @@ class Store(context: Context) {
             dateMs = o.optLong("date", System.currentTimeMillis()),
             rooms = rooms,
             marginPercent = o.optInt("margin", 25),
-            paid = o.optDouble("paid", 0.0)
+            paid = o.optDouble("paid", 0.0),
+            overrides = run {
+                val ov = o.optJSONObject("overrides") ?: JSONObject()
+                val map = mutableMapOf<String, Int>()
+                ov.keys().forEach { k -> map[k] = ov.optInt(k) }
+                map
+            }
         )
     }
 
@@ -140,6 +153,7 @@ class Store(context: Context) {
             .put("insulRoll", r.packs.insulationRollM2)
             .put("coveBand", r.coveBandCm)
             .put("batania", r.bataniaPerM)
+            .put("arcLen", r.arcLengthCm)
             .apply { if (outline != null) put("outline", outline) }
     }
 
@@ -196,7 +210,8 @@ class Store(context: Context) {
             ),
             outline = outline,
             coveBandCm = o.optInt("coveBand", 30),
-            bataniaPerM = o.optDouble("batania", 1.0)
+            bataniaPerM = o.optDouble("batania", 1.0),
+            arcLengthCm = o.optInt("arcLen", 0)
         )
     }
 
