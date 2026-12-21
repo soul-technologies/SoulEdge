@@ -302,3 +302,33 @@ fun StatBlock(
         }
     }
 }
+
+/**
+ * A number that counts up to its final value as the progress runs 0 to 1.
+ * The progress is quantised to 18 steps, so a screen full of these costs at most
+ * 18 recompositions instead of one per frame: this has to stay smooth on a 4 GB phone.
+ */
+@Composable
+fun CountUp(
+    value: Double,
+    decimals: Int,
+    suffix: String = "",
+    progress: () -> Float,
+    size: Int = 16,
+    color: Color = TextHi,
+    weight: FontWeight = FontWeight.Medium,
+    align: TextAlign = TextAlign.Start,
+    group: Boolean = false
+) {
+    val steps = 18
+    val step = (progress().coerceIn(0f, 1f) * steps).toInt()
+    val text = remember(step, value, decimals, suffix, group) {
+        val shown = value * step / steps
+        if (group) {
+            com.soultechnologies.souledge.core.Fmt.egp(shown)
+        } else {
+            com.soultechnologies.souledge.core.Fmt.n(shown, decimals) + suffix
+        }
+    }
+    MonoText(text, size = size, color = color, weight = weight, align = align)
+}

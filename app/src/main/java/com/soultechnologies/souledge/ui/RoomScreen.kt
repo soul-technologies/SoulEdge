@@ -1,5 +1,8 @@
 package com.soultechnologies.souledge.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +62,7 @@ import com.soultechnologies.souledge.ui.theme.TextHi
 import com.soultechnologies.souledge.ui.theme.TextLow
 import com.soultechnologies.souledge.ui.theme.TextMid
 import com.soultechnologies.souledge.ui.theme.Warn
+import kotlinx.coroutines.launch
 
 @Composable
 fun RoomScreen(
@@ -71,10 +76,25 @@ fun RoomScreen(
     val room = project.rooms.getOrNull(index) ?: return
     val takeoff = remember(room) { Calc.takeoff(room) }
     var expanded by remember { mutableStateOf(false) }
+    val build = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    var animateToken by remember { mutableStateOf(0) }
     var sheet by remember { mutableStateOf<TakeoffLine?>(null) }
     var opened by remember { mutableStateOf(false) }
 
-    fun update(r: Room) = state.updateRoom(index, r)
+    fun update(r: Room) {
+        state.updateRoom(index, r)
+        if (r.type == room.type) {
+            scope.launch { build.snapTo(1f) }
+        } else {
+            animateToken++
+        }
+    }
+
+    LaunchedEffect(animateToken) {
+        build.snapTo(0f)
+        build.animateTo(1f, tween(durationMillis = 1150, easing = FastOutSlowInEasing))
+    }
 
     LaunchedEffect(autoSheet) {
         if (autoSheet && !opened) {
@@ -166,7 +186,7 @@ fun RoomScreen(
                             Spacer(Modifier.width(10.dp))
                             LegendDot(tr("تعليق", "Hangers"), Mint)
                         }
-                        PlanView(room = room, height = 196.dp)
+                        PlanView(room = room, height = 196.dp, progress = { build.value })
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 tr(
@@ -183,7 +203,7 @@ fun RoomScreen(
             }
 
             item {
-                HeroRow(takeoff = takeoff, cost = takeoff.cost(state.prices))
+                HeroRow(takeoff = takeoff, cost = takeoff.cost(state.prices), progress = { build.value })
                 Spacer(Modifier.height(18.dp))
             }
 
@@ -214,7 +234,8 @@ fun RoomScreen(
                 ResultRow(
                     line = line,
                     price = state.prices.price(line.priceKey),
-                    hasPrice = state.prices.has(line.priceKey)
+                    hasPrice = state.prices.has(line.priceKey),
+                    progress = { build.value }
                 ) { sheet = line }
             }
 
@@ -478,7 +499,7 @@ private fun DimensionsCard(
 }
 
 @Composable
-private fun HeroRow(takeoff: Takeoff, cost: Double) {
+private fun HeroRow(takeoff: Takeoff, cost: Double, progress: () -> Float) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Surface1,
@@ -486,27 +507,66 @@ private fun HeroRow(takeoff: Takeoff, cost: Double) {
         border = androidx.compose.foundation.BorderStroke(1.dp, Line)
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatBlock(
+            AnimatedStat(
                 label = tr("المساحة", "Area"),
-                value = Fmt.n2(takeoff.areaM2),
+                value = takeoff.areaM2,
+                decimals = 2,
                 unit = "م²",
+                progress = progress,
                 modifier = Modifier.weight(1f)
             )
             Box(Modifier.width(1.dp).height(36.dp).background(Line))
-            StatBlock(
+            AnimatedStat(
                 label = tr("التكلفة", "Cost"),
-                value = if (cost > 0) Fmt.egp(cost) else "—",
+                value = if (cost > 0) cost else 0.0,
+                decimals = 0,
                 unit = if (cost > 0) "ج.م" else "",
                 color = Mint,
+                group = true,
+                progress = progress,
                 modifier = Modifier.weight(1f).padding(start = 14.dp)
             )
             Box(Modifier.width(1.dp).height(36.dp).background(Line))
-            StatBlock(
+            AnimatedStat(
                 label = tr("الألواح", "Boards"),
-                value = (takeoff.line("boards")?.salePieces ?: 0).toString(),
+                value = (takeoff.line("boards")?.salePieces ?: 0).toDouble(),
+                decimals = 0,
                 unit = tr("لوح", "pcs"),
+                progress = progress,
                 modifier = Modifier.weight(1f).padding(start = 14.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun AnimatedStat(
+    label: String,
+    value: Double,
+    decimals: Int,
+    unit: String,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = TextHi,
+    group: Boolean = false
+) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextLow)
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            CountUp(
+                value = value,
+                decimals = decimals,
+                progress = progress,
+                size = 25,
+                color = color,
+                weight = FontWeight.SemiBold,
+                group = group
+            )
+            if (unit.isNotEmpty()) {
+                Spacer(Modifier.width(4.dp))
+                Text(unit, style = MaterialTheme.typography.labelSmall, color = TextMid)
+            }
         }
     }
 }
@@ -516,6 +576,7 @@ private fun ResultRow(
     line: TakeoffLine,
     price: Double,
     hasPrice: Boolean,
+    progress: () -> Float,
     onClick: () -> Unit
 ) {
     Row(
@@ -541,8 +602,11 @@ private fun ResultRow(
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            MonoText(
-                Fmt.n2(line.exact) + " " + (if (LocalLang.current == Lang.AR) line.unitAr else line.unitEn),
+            CountUp(
+                value = line.exact,
+                decimals = 2,
+                suffix = " " + (if (LocalLang.current == Lang.AR) line.unitAr else line.unitEn),
+                progress = progress,
                 size = 15,
                 color = TextHi
             )
