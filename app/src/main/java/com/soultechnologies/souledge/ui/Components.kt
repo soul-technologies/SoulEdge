@@ -230,6 +230,16 @@ fun arRooms(n: Int): String = when {
 
 fun enRooms(n: Int): String = if (n == 1) "1 room" else "$n rooms"
 
+/** Same agreement, for the shapes a project holds now that it holds more than rooms. */
+fun arShapes(n: Int): String = when {
+    n == 1 -> "شكل واحد"
+    n == 2 -> "شكلين"
+    n in 3..10 -> "$n أشكال"
+    else -> "$n شكل"
+}
+
+fun enShapes(n: Int): String = if (n == 1) "1 shape" else "$n shapes"
+
 @Composable
 fun SectionLabel(text: String, trailing: String? = null) {
     Row(

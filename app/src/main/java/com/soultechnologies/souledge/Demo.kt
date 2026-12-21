@@ -78,7 +78,7 @@ object Demo {
                 type = WorkType.PARTITION,
                 lengthCm = 300,
                 heightCm = 270,
-                xCm = 460,
+                xCm = 580,
                 yCm = 560
             ),
             Room(

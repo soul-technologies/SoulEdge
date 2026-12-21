@@ -145,8 +145,8 @@ fun EditorScreen(
         TopBar(
             title = project.name,
             subtitle = tr(
-                "${rooms.size} شكل · ${Fmt.n1(area)} م²",
-                "${rooms.size} shapes · ${Fmt.n1(area)} m²"
+                "${arShapes(rooms.size)} · ${Fmt.n1(area)} م²",
+                "${enShapes(rooms.size)} · ${Fmt.n1(area)} m²"
             ),
             onBack = onBack,
             action = {

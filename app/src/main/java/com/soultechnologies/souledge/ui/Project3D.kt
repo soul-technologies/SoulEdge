@@ -145,6 +145,9 @@ object SceneBuilder {
             val r = c.red
             val g = c.green
             val bl = c.blue
+            // A dim footprint on the floor under each shape, so a ceiling reads as
+            // the room it covers and the model stands on something.
+            addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f)
             if (room.type.isCeiling) {
                 // A flat slab at the height he set, thin enough to see the plan under it.
                 addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
@@ -404,7 +407,7 @@ fun Project3DScreen(
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
             title = tr("المشروع 3D", "Project in 3D"),
-            subtitle = tr("${project.rooms.size} شكل · لف بالصبع", "${project.rooms.size} shapes · turn with a finger"),
+            subtitle = tr("${arShapes(project.rooms.size)} · لف بالصبع", "${enShapes(project.rooms.size)} · turn with a finger"),
             onBack = onBack,
             action = {
                 Surface(

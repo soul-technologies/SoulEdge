@@ -165,7 +165,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 tr(
-                                    tr("${arRooms(last.rooms.size)} · ${Fmt.n1(last.areaM2)} م²", "${enRooms(last.rooms.size)} · ${Fmt.n1(last.areaM2)} m²"),
+                                    tr("${arShapes(last.rooms.size)} · ${Fmt.n1(last.areaM2)} م²", "${enShapes(last.rooms.size)} · ${Fmt.n1(last.areaM2)} m²"),
                                     "${last.rooms.size} rooms · ${Fmt.n1(last.areaM2)} m²"
                                 ),
                                 style = MaterialTheme.typography.labelSmall,

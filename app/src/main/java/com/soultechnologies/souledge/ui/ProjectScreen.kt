@@ -62,7 +62,7 @@ fun ProjectScreen(
         TopBar(
             title = project.name,
             subtitle = tr(
-                tr("${arRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} م²", "${enRooms(project.rooms.size)} · ${Fmt.n1(project.areaM2)} m²"),
+                tr("${arShapes(project.rooms.size)} · ${Fmt.n1(project.areaM2)} م²", "${enShapes(project.rooms.size)} · ${Fmt.n1(project.areaM2)} m²"),
                 "${project.rooms.size} rooms · ${Fmt.n1(project.areaM2)} m²"
             ),
             onBack = onBack
@@ -233,7 +233,7 @@ fun ProjectScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     tr(
-                        "الكميات اتجمعت الأول وبعدين اتقرّبت، مش غرفة غرفة.",
+                        "الكميات اتجمعت الأول وبعدين اتقرّبت، مش شكل شكل.",
                         "Quantities are summed first, then rounded once, not room by room."
                     ),
                     style = MaterialTheme.typography.labelSmall,
