@@ -34,6 +34,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // The version on the About card comes from the build, never typed by hand.
+        buildConfig = true
     }
     packaging {
         resources {

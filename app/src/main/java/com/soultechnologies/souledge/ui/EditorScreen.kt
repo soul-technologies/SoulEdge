@@ -57,6 +57,7 @@ import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.WorkType
+import com.soultechnologies.souledge.ui.theme.Arabic
 import com.soultechnologies.souledge.ui.theme.Bad
 import com.soultechnologies.souledge.ui.theme.Blue
 import com.soultechnologies.souledge.ui.theme.Ink
@@ -246,12 +247,12 @@ fun EditorScreen(
                     val box = Layout.box(room)
                     val label = room.name.ifBlank { typeName(room.type) }
                     val dims = Fmt.n1(Calc.area(room)) + " م²"
-                    val st = TextStyle(fontFamily = Mono, fontSize = 10.sp, color = TextHi)
+                    val st = TextStyle(fontFamily = Arabic, fontSize = 11.sp, color = TextHi)
                     val m = measurer.measure(label, st)
                     val cx = ox + box.centerX.toFloat() * scale
                     val cy = oy + box.centerY.toFloat() * scale
                     drawText(measurer, label, topLeft = Offset(cx - m.size.width / 2f, cy - m.size.height), style = st)
-                    val st2 = TextStyle(fontFamily = Mono, fontSize = 9.sp, color = TextMid)
+                    val st2 = TextStyle(fontFamily = Arabic, fontSize = 10.sp, color = TextMid)
                     val m2 = measurer.measure(dims, st2)
                     drawText(measurer, dims, topLeft = Offset(cx - m2.size.width / 2f, cy + 2.dp.toPx()), style = st2)
                 }

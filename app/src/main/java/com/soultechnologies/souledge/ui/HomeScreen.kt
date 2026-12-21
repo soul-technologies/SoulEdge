@@ -198,7 +198,7 @@ fun HomeScreen(
                 ToolCard(
                     Modifier.weight(1f),
                     tr("عن التطبيق", "About"),
-                    "SoulEdge 1.0",
+                    "SoulEdge " + com.soultechnologies.souledge.BuildConfig.VERSION_NAME,
                     Icons.Filled.Info,
                     onAbout
                 )

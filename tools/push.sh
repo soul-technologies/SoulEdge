@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Push main to GitHub with the token in the agent's private file area.
 set -e
 cd /workspace/SoulEdge
 T=$(cat ~/.secrets/gh_token)

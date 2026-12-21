@@ -156,7 +156,8 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Ink)) {
-        TopBar(title = "SoulEdge", subtitle = tr("الإصدار 1.0", "Version 1.0"), onBack = onBack)
+        val version = com.soultechnologies.souledge.BuildConfig.VERSION_NAME
+        TopBar(title = "SoulEdge", subtitle = tr("الإصدار $version", "Version $version"), onBack = onBack)
         Column(Modifier.padding(horizontal = 18.dp)) {
             Column(
                 Modifier
