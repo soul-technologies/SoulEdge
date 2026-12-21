@@ -83,11 +83,38 @@ class AppState(val store: Store) {
         setProject(p.copy(rooms = rooms))
     }
 
-    /** Moves a shape on the plan; the numbers follow the takeoff, not the position. */
-    fun moveRoom(index: Int, dxCm: Double, dyCm: Double) {
+    /**
+     * Moves a shape on the plan. The numbers follow the takeoff, not the position,
+     * so this only changes where the shape is drawn.
+     *
+     * While a finger is dragging, the move stays in memory: writing the whole job
+     * to disk on every frame would stutter on his phone. [persist] saves it once
+     * the finger is lifted.
+     */
+    fun moveRoomLive(index: Int, dxCm: Double, dyCm: Double) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
-        updateRoom(index, Layout.moved(room, dxCm, dyCm))
+        val rooms = p.rooms.toMutableList()
+        rooms[index] = Layout.moved(room, dxCm, dyCm)
+        val moved = p.copy(rooms = rooms)
+        working = moved
+        val list = projects.toMutableList()
+        val i = list.indexOfFirst { it.id == moved.id }
+        if (i >= 0) {
+            list[i] = moved
+            projects = list
+        }
+    }
+
+    /** Saves the working project after a drag. */
+    fun persist() {
+        store.saveProjects(projects)
+    }
+
+    /** Moves a shape and saves at once, for a single step rather than a drag. */
+    fun moveRoom(index: Int, dxCm: Double, dyCm: Double) {
+        moveRoomLive(index, dxCm, dyCm)
+        persist()
     }
 
     /** Shapes saved before the editor all sit on top of each other; spread them out once. */

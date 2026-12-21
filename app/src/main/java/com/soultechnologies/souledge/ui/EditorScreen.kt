@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,12 @@ fun EditorScreen(
 
     LaunchedEffect(project.id) { state.arrangeIfStacked() }
 
+    val roomsState = rememberUpdatedState(rooms)
+    val selectedState = rememberUpdatedState(selected)
+    val zoomState = rememberUpdatedState(zoom)
+    val panXState = rememberUpdatedState(panX)
+    val panYState = rememberUpdatedState(panY)
+
     val measurer = rememberTextMeasurer()
     val area = project.areaM2
     val quote = project.quote(state.prices)
@@ -164,30 +171,53 @@ fun EditorScreen(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp))
                     .background(Surface1)
-                    .pointerInput(rooms, selected) {
+                    .pointerInput(project.id) {
                         detectTapGestures { off ->
-                            val ps = planScale(size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(), rooms, zoom, panX, panY)
-                            selected = Layout.hitTest(rooms, ((off.x - ps.ox) / ps.scale).toDouble(), ((off.y - ps.oy) / ps.scale).toDouble())
+                            val r = roomsState.value
+                            val ps = planScale(
+                                size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
+                                r, zoomState.value, panXState.value, panYState.value
+                            )
+                            selected = Layout.hitTest(
+                                r,
+                                ((off.x - ps.ox) / ps.scale).toDouble(),
+                                ((off.y - ps.oy) / ps.scale).toDouble()
+                            )
                         }
                     }
-                    .pointerInput(rooms, selected, zoom, panX, panY) {
+                    .pointerInput(project.id) {
+                        // One gesture loop: a finger on the selected shape moves it,
+                        // anything else pans, two fingers zoom.
                         while (true) {
+                            var mode = 0
+                            var target = -1
                             detectTransformGestures { centroid, pan, zoomDelta, _ ->
-                                val ps = planScale(size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(), rooms, zoom, panX, panY)
-                                val hit = Layout.hitTest(rooms, ((centroid.x - ps.ox) / ps.scale).toDouble(), ((centroid.y - ps.oy) / ps.scale).toDouble())
-                                if (hit >= 0 && hit == selected && zoomDelta == 1f) {
-                                    // A finger on the selected shape moves it, in 5 cm steps so his numbers stay round.
-                                    val dx = pan.x / ps.scale
-                                    val dy = pan.y / ps.scale
-                                    val sx = Math.round(dx / 5.0) * 5.0
-                                    val sy = Math.round(dy / 5.0) * 5.0
-                                    if (sx != 0.0 || sy != 0.0) state.moveRoom(hit, sx, sy)
+                                val r = roomsState.value
+                                val ps = planScale(
+                                    size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
+                                    r, zoomState.value, panXState.value, panYState.value
+                                )
+                                if (mode == 0) {
+                                    val hit = Layout.hitTest(
+                                        r,
+                                        ((centroid.x - ps.ox) / ps.scale).toDouble(),
+                                        ((centroid.y - ps.oy) / ps.scale).toDouble()
+                                    )
+                                    mode = if (hit >= 0 && hit == selectedState.value && zoomDelta == 1f) 1 else 2
+                                    target = hit
+                                }
+                                if (mode == 1 && target >= 0) {
+                                    // 5 cm steps, so his numbers stay round.
+                                    val sx = Math.round((pan.x / ps.scale) / 5.0) * 5.0
+                                    val sy = Math.round((pan.y / ps.scale) / 5.0) * 5.0
+                                    if (sx != 0.0 || sy != 0.0) state.moveRoomLive(target, sx, sy)
                                 } else {
                                     panX += pan.x
                                     panY += pan.y
                                     zoom = (zoom * zoomDelta).coerceIn(0.4f, 6f)
                                 }
                             }
+                            if (mode == 1) state.persist()
                         }
                     }
             ) {

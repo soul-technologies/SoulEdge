@@ -45,6 +45,30 @@ into sale units once. Never per room.
 Coefficients it could not source (the light-cove frame, pack sizes, prices) are editable
 fields marked as the contractor's own number.
 
+## The project editor (2.0)
+
+A job is a project, and a project holds more than one shape: rooms, ceilings,
+lining walls, partitions, a curved run. They all sit on one plan, each with its
+own kind, its own dimensions and its own settings. Tap a shape to pick it, drag
+it to move it on the plan, duplicate it, delete it, or open it to change its
+numbers. Pinch to zoom the plan.
+
+The project totals the quantities across every shape in buying order and gives
+one quote for the whole job. The editor never computes a quantity itself: every
+number still comes from `Calc` through `Project.lines()`, so moving a shape
+around the plan changes nothing but its position.
+
+## The 3D view (2.0)
+
+The plan lifts into a simple 3D model: ceilings flat at the height he set, walls
+and partitions standing on the floor, a curved run following its own outline.
+One finger turns it. It is a view, not an editor - nothing is drawn in 3D.
+
+The renderer is plain OpenGL ES 2.0: one triangle list, one shader, no
+textures, no assets, no third-party engine. The geometry is built once when the
+project changes and drawn in a single call, which is what keeps it smooth on a
+4 GB phone.
+
 ## Build
 
     ./gradlew :app:testDebugUnitTest
