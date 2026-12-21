@@ -39,6 +39,20 @@ object Fmt {
     }
 }
 
+/**
+ * One step of the arithmetic behind a line, laid out so it reads the same way in
+ * Arabic and in English: the label is Arabic, the expression is plain digits and
+ * symbols in reading order, and the unit sits in its own column. Mixing all three
+ * in one sentence is what makes an equation read backwards on an RTL screen.
+ */
+data class Step(
+    val labelAr: String,
+    val labelEn: String,
+    val expr: String,
+    val unitAr: String = "",
+    val unitEn: String = ""
+)
+
 /** One line of the takeoff: what was calculated, and what to actually buy. */
 data class TakeoffLine(
     val key: String,
@@ -52,12 +66,11 @@ data class TakeoffLine(
     val exact: Double,
     val saleUnitAr: String,
     val saleUnitEn: String,
-    /** How much of the unit one sale unit holds: 1 piece, 3 m, 1000 screws, 50 m, 25 kg. */
+    /** How much of one sale unit holds: 1 piece, 3 m, 1000 screws, 50 m, 25 kg. */
     val packSize: Double,
     val salePieces: Int,
     val priceKey: String,
-    val formulaAr: String,
-    val formulaEn: String,
+    val steps: List<Step>,
     /** Non-null when the coefficient is the contractor's own number, not one we could source. */
     val ownNumberAr: String? = null,
     val ownNumberEn: String? = null,
@@ -108,7 +121,6 @@ object Calc {
         return s / 100.0
     }
 
-    /** Area in m², openings already subtracted. */
     fun area(room: Room): Double {
         val outline = room.outline
         val gross = if (outline != null && outline.size >= 3) {
@@ -122,7 +134,6 @@ object Calc {
         return max(0.0, gross - openings)
     }
 
-    /** Perimeter in m, from the same outline the area came from. */
     fun perimeter(room: Room): Double {
         val outline = room.outline
         if (outline != null && outline.size >= 3) return polyPerimeterM(outline)
@@ -130,10 +141,6 @@ object Calc {
         val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
         return 2.0 * (l + other)
     }
-
-    /** The run length the profiles span, used for the screw counts and the plan drawing. */
-    fun runLengthCm(room: Room): Double = room.lengthCm.toDouble()
-    fun spanCm(room: Room): Double = if (room.type.isCeiling) room.widthCm.toDouble() else room.heightCm.toDouble()
 
     private fun pieces(exact: Double, pack: Double): Int =
         if (pack <= 0.0) 0 else ceil(exact / pack - 1e-9).toInt()
@@ -144,13 +151,21 @@ object Calc {
     fun takeoff(room: Room): Takeoff {
         val a = area(room)
         val p = perimeter(room)
-        val waste = room.wastePercent / 100.0
-        val wf = 1.0 + waste
+        val wf = 1.0 + room.wastePercent / 100.0
         val faces = room.faces
         val layers = room.layers
         val pl = room.profileLengths
         val pk = room.packs
         val lines = mutableListOf<TakeoffLine>()
+
+        fun areaStep(): Step = Step("المساحة", "Area", Fmt.n2(a), "م²", "m²")
+        fun wasteStep(from: Double, unitAr: String, unitEn: String): Step = Step(
+            "بعد الهدر ${room.wastePercent}%",
+            "After ${room.wastePercent}% waste",
+            "${Fmt.n2(from)} × ${Fmt.n2(wf)} = ${Fmt.n2(from * wf)}",
+            unitAr,
+            unitEn
+        )
 
         fun add(
             key: String,
@@ -163,8 +178,7 @@ object Calc {
             saleAr: String,
             saleEn: String,
             priceKey: String,
-            formulaAr: String,
-            formulaEn: String,
+            steps: List<Step>,
             ownAr: String? = null,
             ownEn: String? = null,
             order: Int = 99
@@ -183,8 +197,7 @@ object Calc {
                 packSize = pack,
                 salePieces = pieces(exact, pack),
                 priceKey = priceKey,
-                formulaAr = formulaAr,
-                formulaEn = formulaEn,
+                steps = steps,
                 ownNumberAr = ownAr,
                 ownNumberEn = ownEn,
                 order = order
@@ -194,129 +207,193 @@ object Calc {
         // ---------- ألواح ----------
         val bpm = room.boardSize.boardsPerM2
         val boardsRaw = a * bpm * layers * faces
-        val boardAr = mutableListOf<String>()
-        boardAr += "${Fmt.n2(a)} م² × ${Fmt.n3(bpm)} لوح/م²"
-        if (layers > 1) boardAr += "× $layers طبقة"
-        if (faces > 1) boardAr += "× $faces وش"
-        boardAr += "= ${Fmt.n2(boardsRaw)} لوح"
-        boardAr += "+ هدر ${room.wastePercent}% = ${Fmt.n2(boardsRaw * wf)} لوح"
-        boardAr += "→ ${pieces(boardsRaw * wf, 1.0)} لوح"
-        val boardEn = mutableListOf<String>()
-        boardEn += "${Fmt.n2(a)} m² × ${Fmt.n3(bpm)} boards/m²"
-        if (layers > 1) boardEn += "× $layers layer"
-        if (faces > 1) boardEn += "× $faces faces"
-        boardEn += "= ${Fmt.n2(boardsRaw)} boards"
-        boardEn += "+ ${room.wastePercent}% waste = ${Fmt.n2(boardsRaw * wf)}"
-        boardEn += "→ ${pieces(boardsRaw * wf, 1.0)} boards"
+        val boardSteps = mutableListOf<Step>()
+        boardSteps += areaStep()
+        boardSteps += Step(
+            "اللوح",
+            "Board",
+            "${Fmt.n2(room.boardSize.wCm / 100.0)} × ${Fmt.n2(room.boardSize.hCm / 100.0)} = ${Fmt.n2(room.boardSize.areaM2)}",
+            "م²",
+            "m²"
+        )
+        boardSteps += Step(
+            "لوح لكل متر",
+            "Boards per m²",
+            "1 ÷ ${Fmt.n2(room.boardSize.areaM2)} = ${Fmt.n3(bpm)}",
+            "لوح/م²",
+            "board/m²"
+        )
+        val boardExpr = StringBuilder("${Fmt.n2(a)} × ${Fmt.n3(bpm)}")
+        if (layers > 1) boardExpr.append(" × $layers")
+        if (faces > 1) boardExpr.append(" × $faces")
+        boardSteps += Step(
+            "قبل الهدر",
+            "Before waste",
+            "$boardExpr = ${Fmt.n2(boardsRaw)}",
+            "لوح",
+            "boards"
+        )
+        boardSteps += wasteStep(boardsRaw, "لوح", "boards")
+        boardSteps += Step(
+            "اللي هتشتريه",
+            "You buy",
+            "${Fmt.n2(boardsRaw * wf)} → ${pieces(boardsRaw * wf, 1.0)}",
+            "لوح",
+            "boards"
+        )
         add(
             key = "boards",
             nameAr = "ألواح ${room.boardSize.wCm}×${room.boardSize.hCm}",
             nameEn = "Boards ${room.boardSize.wCm}×${room.boardSize.hCm}",
-            unitAr = "لوح", unitEn = "boards",
-            raw = boardsRaw, pack = 1.0,
-            saleAr = "لوح", saleEn = "board",
+            unitAr = "لوح",
+            unitEn = "boards",
+            raw = boardsRaw,
+            pack = 1.0,
+            saleAr = "لوح",
+            saleEn = "board",
             priceKey = MaterialKeys.boardKey(room.boardThicknessMm),
-            formulaAr = boardAr.joinToString(" "),
-            formulaEn = boardEn.joinToString(" "),
+            steps = boardSteps,
             order = 1
         )
 
-        // ---------- بيت نور: وش البطن ----------
+        // ---------- بيت نور ----------
         if (room.type == WorkType.LIGHT_COVE) {
             val bandW = room.coveBandCm / 100.0
             val bandRaw = p * bandW
+            val bandBoards = bandRaw / room.boardSize.areaM2
             add(
                 key = "band_boards",
                 nameAr = "ألواح وش البطن",
                 nameEn = "Cove band boards",
-                unitAr = "لوح", unitEn = "boards",
-                raw = bandRaw / room.boardSize.areaM2,
+                unitAr = "لوح",
+                unitEn = "boards",
+                raw = bandBoards,
                 pack = 1.0,
-                saleAr = "لوح", saleEn = "board",
+                saleAr = "لوح",
+                saleEn = "board",
                 priceKey = MaterialKeys.boardKey(room.boardThicknessMm),
-                formulaAr = "المحيط ${Fmt.n2(p)} م × عرض البطن ${Fmt.n2(bandW)} م = ${Fmt.n2(bandRaw)} م² ÷ ${Fmt.n2(room.boardSize.areaM2)} م² للوح = ${Fmt.n2(bandRaw / room.boardSize.areaM2)} لوح، + هدر ${room.wastePercent}%",
-                formulaEn = "Perimeter ${Fmt.n2(p)} m × band width ${Fmt.n2(bandW)} m = ${Fmt.n2(bandRaw)} m² ÷ ${Fmt.n2(room.boardSize.areaM2)} m² per board",
+                steps = listOf(
+                    Step("المحيط", "Perimeter", Fmt.n2(p), "م", "m"),
+                    Step("مساحة البطن", "Band area", "${Fmt.n2(p)} × ${Fmt.n2(bandW)} = ${Fmt.n2(bandRaw)}", "م²", "m²"),
+                    Step("ألواح البطن", "Band boards", "${Fmt.n2(bandRaw)} ÷ ${Fmt.n2(room.boardSize.areaM2)} = ${Fmt.n2(bandBoards)}", "لوح", "boards"),
+                    wasteStep(bandBoards, "لوح", "boards")
+                ),
                 ownAr = "عرض البطن رقمك أنت",
-                ownEn = "Band width is your number",
+                ownEn = "The band width is your number",
                 order = 2
             )
             val batRaw = p * room.bataniaPerM
             add(
                 key = "batania",
                 nameAr = "بطنية",
-                nameEn = "Cove frame (batania)",
-                unitAr = "قطعة", unitEn = "pcs",
-                raw = batRaw, pack = 1.0,
-                saleAr = "قطعة", saleEn = "pc",
+                nameEn = "Cove frame",
+                unitAr = "قطعة",
+                unitEn = "pcs",
+                raw = batRaw,
+                pack = 1.0,
+                saleAr = "قطعة",
+                saleEn = "pc",
                 priceKey = MaterialKeys.BATANIA,
-                formulaAr = "المحيط ${Fmt.n2(p)} م × ${Fmt.n3(room.bataniaPerM)} قطعة/م = ${Fmt.n2(batRaw)} قطعة",
-                formulaEn = "Perimeter ${Fmt.n2(p)} m × ${Fmt.n3(room.bataniaPerM)} pcs/m = ${Fmt.n2(batRaw)} pcs",
-                ownAr = "البحث ملقاش معامل للبطنية، فده رقمك أنت (قطعة لكل متر)",
+                steps = listOf(
+                    Step("المحيط", "Perimeter", Fmt.n2(p), "م", "m"),
+                    Step("لكل متر", "Per metre", Fmt.n3(room.bataniaPerM), "قطعة/م", "pc/m"),
+                    Step("الكمية", "Quantity", "${Fmt.n2(p)} × ${Fmt.n3(room.bataniaPerM)} = ${Fmt.n2(batRaw)}", "قطعة", "pcs")
+                ),
+                ownAr = "البحث ملقاش معامل للبطنية، فده رقمك أنت",
                 ownEn = "No coefficient exists for the cove frame, so this is your number",
                 order = 3
             )
         }
 
         if (room.type.isCeiling) {
-            // ---------- أوميجا ----------
             val omPerM2 = 1.0 / (room.omegaSpacingCm / 100.0)
             val omM = a * omPerM2
             add(
                 key = "omega",
                 nameAr = "أوميجا",
                 nameEn = "Omega",
-                unitAr = "م", unitEn = "m",
-                raw = omM, pack = pl.omegaM,
-                saleAr = "شريط ${Fmt.n1(pl.omegaM)} م", saleEn = "${Fmt.n1(pl.omegaM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = omM,
+                pack = pl.omegaM,
+                saleAr = "شريط ${Fmt.n1(pl.omegaM)} م",
+                saleEn = "${Fmt.n1(pl.omegaM)} m length",
                 priceKey = MaterialKeys.OMEGA,
-                formulaAr = "المساحة ${Fmt.n2(a)} م² × ${Fmt.n3(omPerM2)} م/م² (1 ÷ ${Fmt.n2(room.omegaSpacingCm / 100.0)} م) = ${Fmt.n2(omM)} م، + هدر ${room.wastePercent}% = ${Fmt.n2(omM * wf)} م ÷ ${Fmt.n1(pl.omegaM)} م = ${cut(omM * wf, pl.omegaM)} شريط",
-                formulaEn = "Area ${Fmt.n2(a)} m² × ${Fmt.n3(omPerM2)} m/m² (1 ÷ ${Fmt.n2(room.omegaSpacingCm / 100.0)} m) = ${Fmt.n2(omM)} m ÷ ${Fmt.n1(pl.omegaM)} m = ${cut(omM * wf, pl.omegaM)} lengths",
+                steps = listOf(
+                    areaStep(),
+                    Step("المسافة", "Spacing", Fmt.n2(room.omegaSpacingCm / 100.0), "م", "m"),
+                    Step("لكل متر مربع", "Per m²", "1 ÷ ${Fmt.n2(room.omegaSpacingCm / 100.0)} = ${Fmt.n3(omPerM2)}", "م/م²", "m/m²"),
+                    Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × ${Fmt.n3(omPerM2)} = ${Fmt.n2(omM)}", "م", "m"),
+                    wasteStep(omM, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(omM * wf)} ÷ ${Fmt.n1(pl.omegaM)} = ${cut(omM * wf, pl.omegaM)}", "شريط", "lengths")
+                ),
                 order = 4
             )
-            // ---------- سي ----------
             val cdPerM2 = 1.0 / (room.cdSpacingCm / 100.0)
             val cdM = a * cdPerM2
             add(
                 key = "cd",
                 nameAr = "سي CD",
                 nameEn = "CD profile",
-                unitAr = "م", unitEn = "m",
-                raw = cdM, pack = pl.cdM,
-                saleAr = "شريط ${Fmt.n1(pl.cdM)} م", saleEn = "${Fmt.n1(pl.cdM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = cdM,
+                pack = pl.cdM,
+                saleAr = "شريط ${Fmt.n1(pl.cdM)} م",
+                saleEn = "${Fmt.n1(pl.cdM)} m length",
                 priceKey = MaterialKeys.CD,
-                formulaAr = "المساحة ${Fmt.n2(a)} م² × ${Fmt.n3(cdPerM2)} م/م² (1 ÷ ${Fmt.n2(room.cdSpacingCm / 100.0)} م) = ${Fmt.n2(cdM)} م، + هدر = ${Fmt.n2(cdM * wf)} م ÷ ${Fmt.n1(pl.cdM)} م = ${cut(cdM * wf, pl.cdM)} شريط",
-                formulaEn = "Area ${Fmt.n2(a)} m² × ${Fmt.n3(cdPerM2)} m/m² = ${Fmt.n2(cdM)} m ÷ ${Fmt.n1(pl.cdM)} m = ${cut(cdM * wf, pl.cdM)} lengths",
+                steps = listOf(
+                    areaStep(),
+                    Step("المسافة", "Spacing", Fmt.n2(room.cdSpacingCm / 100.0), "م", "m"),
+                    Step("لكل متر مربع", "Per m²", "1 ÷ ${Fmt.n2(room.cdSpacingCm / 100.0)} = ${Fmt.n3(cdPerM2)}", "م/م²", "m/m²"),
+                    Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × ${Fmt.n3(cdPerM2)} = ${Fmt.n2(cdM)}", "م", "m"),
+                    wasteStep(cdM, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(cdM * wf)} ÷ ${Fmt.n1(pl.cdM)} = ${cut(cdM * wf, pl.cdM)}", "شريط", "lengths")
+                ),
                 order = 5
             )
-            // ---------- زوي ----------
             add(
                 key = "angle",
                 nameAr = "زوي",
                 nameEn = "Angle bead",
-                unitAr = "م", unitEn = "m",
-                raw = p, pack = pl.angleM,
-                saleAr = "شريط ${Fmt.n1(pl.angleM)} م", saleEn = "${Fmt.n1(pl.angleM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = p,
+                pack = pl.angleM,
+                saleAr = "شريط ${Fmt.n1(pl.angleM)} م",
+                saleEn = "${Fmt.n1(pl.angleM)} m length",
                 priceKey = MaterialKeys.ANGLE,
-                formulaAr = "المحيط ${Fmt.n2(p)} م ÷ المساحة ${Fmt.n2(a)} م² = ${Fmt.n3(if (a > 0) p / a else 0.0)} م/م²، والإجمالي ${Fmt.n2(p)} م، + هدر = ${Fmt.n2(p * wf)} م ÷ ${Fmt.n1(pl.angleM)} م = ${cut(p * wf, pl.angleM)} شريط",
-                formulaEn = "Perimeter ${Fmt.n2(p)} m ÷ area ${Fmt.n2(a)} m² = ${Fmt.n3(if (a > 0) p / a else 0.0)} m/m², total ${Fmt.n2(p)} m ÷ ${Fmt.n1(pl.angleM)} m = ${cut(p * wf, pl.angleM)} lengths",
+                steps = listOf(
+                    Step("المحيط", "Perimeter", Fmt.n2(p), "م", "m"),
+                    Step("لكل متر مربع", "Per m²", "${Fmt.n2(p)} ÷ ${Fmt.n2(a)} = ${Fmt.n3(if (a > 0) p / a else 0.0)}", "م/م²", "m/m²"),
+                    Step("قبل الهدر", "Before waste", Fmt.n2(p), "م", "m"),
+                    wasteStep(p, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(p * wf)} ÷ ${Fmt.n1(pl.angleM)} = ${cut(p * wf, pl.angleM)}", "شريط", "lengths")
+                ),
                 order = 8
             )
-            // ---------- نقاط التعليق ----------
             val cdM2 = room.cdSpacingCm / 100.0
             val hgM = room.hangerSpacingCm / 100.0
             val points = if (cdM2 * hgM > 0) a / (cdM2 * hgM) else 0.0
-            val pointsExact = points * wf
+            val pointSteps = listOf(
+                areaStep(),
+                Step("مساحة النقطة", "Area per point", "${Fmt.n2(cdM2)} × ${Fmt.n2(hgM)} = ${Fmt.n2(cdM2 * hgM)}", "م²", "m²"),
+                Step("النقاط", "Points", "${Fmt.n2(a)} ÷ ${Fmt.n2(cdM2 * hgM)} = ${Fmt.n2(points)}", "نقطة", "points"),
+                wasteStep(points, "قطعة", "pcs")
+            )
             if (room.suspension == Suspension.JANSH) {
                 add(
                     key = "jansh",
                     nameAr = "جنش",
                     nameEn = "Hanger clip (jansh)",
-                    unitAr = "قطعة", unitEn = "pcs",
-                    raw = points, pack = 1.0,
-                    saleAr = "قطعة", saleEn = "pc",
+                    unitAr = "قطعة",
+                    unitEn = "pcs",
+                    raw = points,
+                    pack = 1.0,
+                    saleAr = "قطعة",
+                    saleEn = "pc",
                     priceKey = MaterialKeys.JANSH,
-                    formulaAr = "المساحة ${Fmt.n2(a)} م² ÷ (${Fmt.n2(cdM2)} م سي × ${Fmt.n2(hgM)} م تعليق) = ${Fmt.n2(points)} نقطة، + هدر = ${Fmt.n2(pointsExact)} قطعة. كل نقطة = جنش واحد",
-                    formulaEn = "Area ${Fmt.n2(a)} m² ÷ (${Fmt.n2(cdM2)} m CD × ${Fmt.n2(hgM)} m hanger) = ${Fmt.n2(points)} points; one jansh per point",
+                    steps = pointSteps + Step("جنش لكل نقطة", "One jansh per point", "${Fmt.n2(points)} × 1", "قطعة", "pcs"),
                     order = 9
                 )
             } else {
@@ -324,12 +401,14 @@ object Calc {
                     key = "akmon",
                     nameAr = "أكمون",
                     nameEn = "Anchor (akmon)",
-                    unitAr = "قطعة", unitEn = "pcs",
-                    raw = points, pack = 1.0,
-                    saleAr = "قطعة", saleEn = "pc",
+                    unitAr = "قطعة",
+                    unitEn = "pcs",
+                    raw = points,
+                    pack = 1.0,
+                    saleAr = "قطعة",
+                    saleEn = "pc",
                     priceKey = MaterialKeys.AKMON,
-                    formulaAr = "${Fmt.n2(points)} نقطة × 1 أكمون = ${Fmt.n2(pointsExact)} قطعة",
-                    formulaEn = "${Fmt.n2(points)} points × 1 anchor each",
+                    steps = pointSteps + Step("أكمون لكل نقطة", "One anchor per point", "${Fmt.n2(points)} × 1", "قطعة", "pcs"),
                     order = 9
                 )
                 val tishM = points * (room.dropCm / 100.0)
@@ -337,80 +416,113 @@ object Calc {
                     key = "tish",
                     nameAr = "تيش",
                     nameEn = "Tie rod (tish)",
-                    unitAr = "م", unitEn = "m",
-                    raw = tishM, pack = pl.studM,
-                    saleAr = "شريط ${Fmt.n1(pl.studM)} م", saleEn = "${Fmt.n1(pl.studM)} m length",
+                    unitAr = "م",
+                    unitEn = "m",
+                    raw = tishM,
+                    pack = pl.studM,
+                    saleAr = "شريط ${Fmt.n1(pl.studM)} م",
+                    saleEn = "${Fmt.n1(pl.studM)} m length",
                     priceKey = MaterialKeys.TISH,
-                    formulaAr = "${Fmt.n2(points)} نقطة × سقوط ${Fmt.n2(room.dropCm / 100.0)} م = ${Fmt.n2(tishM)} م تيش، + هدر = ${Fmt.n2(tishM * wf)} م ÷ ${Fmt.n1(pl.studM)} م = ${cut(tishM * wf, pl.studM)} شريط",
-                    formulaEn = "${Fmt.n2(points)} points × drop ${Fmt.n2(room.dropCm / 100.0)} m = ${Fmt.n2(tishM)} m",
+                    steps = listOf(
+                        Step("النقاط", "Points", Fmt.n2(points), "نقطة", "points"),
+                        Step("السقوط", "Drop", Fmt.n2(room.dropCm / 100.0), "م", "m"),
+                        Step("قبل الهدر", "Before waste", "${Fmt.n2(points)} × ${Fmt.n2(room.dropCm / 100.0)} = ${Fmt.n2(tishM)}", "م", "m"),
+                        wasteStep(tishM, "م", "m"),
+                        Step("الشرايط", "Lengths", "${Fmt.n2(tishM * wf)} ÷ ${Fmt.n1(pl.studM)} = ${cut(tishM * wf, pl.studM)}", "شريط", "lengths")
+                    ),
                     order = 10
                 )
                 add(
                     key = "asfour",
                     nameAr = "عصفورة",
                     nameEn = "Clevis (asfour)",
-                    unitAr = "قطعة", unitEn = "pcs",
-                    raw = points, pack = 1.0,
-                    saleAr = "قطعة", saleEn = "pc",
+                    unitAr = "قطعة",
+                    unitEn = "pcs",
+                    raw = points,
+                    pack = 1.0,
+                    saleAr = "قطعة",
+                    saleEn = "pc",
                     priceKey = MaterialKeys.ASFOUR,
-                    formulaAr = "${Fmt.n2(points)} نقطة × 1 عصفورة = ${Fmt.n2(pointsExact)} قطعة",
-                    formulaEn = "${Fmt.n2(points)} points × 1 clevis",
+                    steps = pointSteps + Step("عصفورة لكل نقطة", "One clevis per point", "${Fmt.n2(points)} × 1", "قطعة", "pcs"),
                     order = 11
                 )
                 add(
                     key = "samoula",
                     nameAr = "صامولة",
                     nameEn = "Nut",
-                    unitAr = "قطعة", unitEn = "pcs",
-                    raw = points * 2, pack = 1.0,
-                    saleAr = "قطعة", saleEn = "pc",
+                    unitAr = "قطعة",
+                    unitEn = "pcs",
+                    raw = points * 2,
+                    pack = 1.0,
+                    saleAr = "قطعة",
+                    saleEn = "pc",
                     priceKey = MaterialKeys.SAMOULA,
-                    formulaAr = "${Fmt.n2(points)} نقطة × 2 صامولة = ${Fmt.n2(points * 2)} قطعة",
-                    formulaEn = "${Fmt.n2(points)} points × 2 nuts",
+                    steps = pointSteps + Step("صامولتين لكل نقطة", "Two nuts per point", "${Fmt.n2(points)} × 2 = ${Fmt.n2(points * 2)}", "قطعة", "pcs"),
                     order = 12
                 )
             }
         } else {
-            // ---------- ناعم U ----------
             val trackM = 2.0 * (room.lengthCm / 100.0 + room.heightCm / 100.0)
             add(
                 key = "track",
                 nameAr = "ناعم U (تراك)",
                 nameEn = "U track",
-                unitAr = "م", unitEn = "m",
-                raw = trackM, pack = pl.trackM,
-                saleAr = "شريط ${Fmt.n1(pl.trackM)} م", saleEn = "${Fmt.n1(pl.trackM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = trackM,
+                pack = pl.trackM,
+                saleAr = "شريط ${Fmt.n1(pl.trackM)} م",
+                saleEn = "${Fmt.n1(pl.trackM)} m length",
                 priceKey = MaterialKeys.TRACK,
-                formulaAr = "2 × (الطول ${Fmt.n2(room.lengthCm / 100.0)} م + الارتفاع ${Fmt.n2(room.heightCm / 100.0)} م) = ${Fmt.n2(trackM)} م، + هدر = ${Fmt.n2(trackM * wf)} م ÷ ${Fmt.n1(pl.trackM)} م = ${cut(trackM * wf, pl.trackM)} شريط",
-                formulaEn = "2 × (length + height) = ${Fmt.n2(trackM)} m ÷ ${Fmt.n1(pl.trackM)} m = ${cut(trackM * wf, pl.trackM)} lengths",
+                steps = listOf(
+                    Step("الطول", "Length", Fmt.n2(room.lengthCm / 100.0), "م", "m"),
+                    Step("الارتفاع", "Height", Fmt.n2(room.heightCm / 100.0), "م", "m"),
+                    Step("قبل الهدر", "Before waste", "2 × (${Fmt.n2(room.lengthCm / 100.0)} + ${Fmt.n2(room.heightCm / 100.0)}) = ${Fmt.n2(trackM)}", "م", "m"),
+                    wasteStep(trackM, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(trackM * wf)} ÷ ${Fmt.n1(pl.trackM)} = ${cut(trackM * wf, pl.trackM)}", "شريط", "lengths")
+                ),
                 order = 6
             )
-            // ---------- خشن C ----------
             val studPerM2 = 1.0 / (room.studSpacingCm / 100.0)
             val studM = a * studPerM2
             add(
                 key = "stud",
                 nameAr = "خشن C (ستود)",
                 nameEn = "C stud",
-                unitAr = "م", unitEn = "m",
-                raw = studM, pack = pl.studM,
-                saleAr = "شريط ${Fmt.n1(pl.studM)} م", saleEn = "${Fmt.n1(pl.studM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = studM,
+                pack = pl.studM,
+                saleAr = "شريط ${Fmt.n1(pl.studM)} م",
+                saleEn = "${Fmt.n1(pl.studM)} m length",
                 priceKey = MaterialKeys.STUD,
-                formulaAr = "المساحة ${Fmt.n2(a)} م² × ${Fmt.n3(studPerM2)} م/م² (1 ÷ ${Fmt.n2(room.studSpacingCm / 100.0)} م) = ${Fmt.n2(studM)} م، + هدر = ${Fmt.n2(studM * wf)} م ÷ ${Fmt.n1(pl.studM)} م = ${cut(studM * wf, pl.studM)} شريط",
-                formulaEn = "Area ${Fmt.n2(a)} m² × ${Fmt.n3(studPerM2)} m/m² = ${Fmt.n2(studM)} m ÷ ${Fmt.n1(pl.studM)} m = ${cut(studM * wf, pl.studM)} lengths",
+                steps = listOf(
+                    areaStep(),
+                    Step("المسافة", "Spacing", Fmt.n2(room.studSpacingCm / 100.0), "م", "m"),
+                    Step("لكل متر مربع", "Per m²", "1 ÷ ${Fmt.n2(room.studSpacingCm / 100.0)} = ${Fmt.n3(studPerM2)}", "م/م²", "m/m²"),
+                    Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × ${Fmt.n3(studPerM2)} = ${Fmt.n2(studM)}", "م", "m"),
+                    wasteStep(studM, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(studM * wf)} ÷ ${Fmt.n1(pl.studM)} = ${cut(studM * wf, pl.studM)}", "شريط", "lengths")
+                ),
                 order = 7
             )
-            // ---------- زوي ----------
             add(
                 key = "angle",
                 nameAr = "زوي",
                 nameEn = "Angle bead",
-                unitAr = "م", unitEn = "m",
-                raw = p, pack = pl.angleM,
-                saleAr = "شريط ${Fmt.n1(pl.angleM)} م", saleEn = "${Fmt.n1(pl.angleM)} m length",
+                unitAr = "م",
+                unitEn = "m",
+                raw = p,
+                pack = pl.angleM,
+                saleAr = "شريط ${Fmt.n1(pl.angleM)} م",
+                saleEn = "${Fmt.n1(pl.angleM)} m length",
                 priceKey = MaterialKeys.ANGLE,
-                formulaAr = "المحيط ${Fmt.n2(p)} م ÷ المساحة ${Fmt.n2(a)} م² = ${Fmt.n3(if (a > 0) p / a else 0.0)} م/م²، والإجمالي ${Fmt.n2(p)} م، + هدر = ${Fmt.n2(p * wf)} م ÷ ${Fmt.n1(pl.angleM)} م = ${cut(p * wf, pl.angleM)} شريط",
-                formulaEn = "Perimeter ${Fmt.n2(p)} m ÷ area ${Fmt.n2(a)} m² = ${Fmt.n3(if (a > 0) p / a else 0.0)} m/m², total ${Fmt.n2(p)} m ÷ ${Fmt.n1(pl.angleM)} m = ${cut(p * wf, pl.angleM)} lengths",
+                steps = listOf(
+                    Step("المحيط", "Perimeter", Fmt.n2(p), "م", "m"),
+                    Step("لكل متر مربع", "Per m²", "${Fmt.n2(p)} ÷ ${Fmt.n2(a)} = ${Fmt.n3(if (a > 0) p / a else 0.0)}", "م/م²", "m/m²"),
+                    wasteStep(p, "م", "m"),
+                    Step("الشرايط", "Lengths", "${Fmt.n2(p * wf)} ÷ ${Fmt.n1(pl.angleM)} = ${cut(p * wf, pl.angleM)}", "شريط", "lengths")
+                ),
                 order = 8
             )
         }
@@ -421,42 +533,52 @@ object Calc {
             key = "gypsum_screw",
             nameAr = "مسامير جبس",
             nameEn = "Drywall screws",
-            unitAr = "مسمار", unitEn = "screws",
-            raw = gsRaw, pack = pk.gypsumScrewBox,
-            saleAr = "علبة ${Fmt.egp(pk.gypsumScrewBox)}", saleEn = "box of ${Fmt.egp(pk.gypsumScrewBox)}",
+            unitAr = "مسمار",
+            unitEn = "screws",
+            raw = gsRaw,
+            pack = pk.gypsumScrewBox,
+            saleAr = "علبة ${Fmt.egp(pk.gypsumScrewBox)}",
+            saleEn = "box of ${Fmt.egp(pk.gypsumScrewBox)}",
             priceKey = MaterialKeys.GYPSUM_SCREW,
-            formulaAr = "المساحة ${Fmt.n2(a)} م² × 20 مسمار/م²" + (if (layers > 1 || faces > 1) " × $layers طبقة × $faces وش" else "") + " = ${Fmt.n2(gsRaw)} مسمار، + هدر = ${Fmt.n2(gsRaw * wf)} ÷ ${Fmt.egp(pk.gypsumScrewBox)} = ${pieces(gsRaw * wf, pk.gypsumScrewBox)} علبة",
-            formulaEn = "Area ${Fmt.n2(a)} m² × 20 screws/m² = ${Fmt.n2(gsRaw)} screws ÷ ${Fmt.egp(pk.gypsumScrewBox)} = ${pieces(gsRaw * wf, pk.gypsumScrewBox)} boxes",
+            steps = listOf(
+                areaStep(),
+                Step("لكل متر مربع", "Per m²", "20", "مسمار/م²", "screws/m²"),
+                Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × 20 = ${Fmt.n2(gsRaw)}", "مسمار", "screws"),
+                wasteStep(gsRaw, "مسمار", "screws"),
+                Step("العلب", "Boxes", "${Fmt.n2(gsRaw * wf)} ÷ ${Fmt.egp(pk.gypsumScrewBox)} = ${pieces(gsRaw * wf, pk.gypsumScrewBox)}", "علبة", "boxes")
+            ),
             order = 13
         )
 
         // ---------- مسامير تيك ----------
-        val runs: Int
-        val studs: Int
-        if (room.type.isCeiling) {
-            runs = max(1, ceil(spanCm(room) / room.omegaSpacingCm.toDouble()).toInt())
-            studs = 0
-        } else {
-            runs = 0
-            studs = max(1, (Math.floor(room.lengthCm / room.studSpacingCm.toDouble()) + 1).toInt())
-        }
+        val runs = if (room.type.isCeiling) max(1, ceil(room.widthCm / room.omegaSpacingCm.toDouble()).toInt()) else 0
+        val studs = if (room.type.isCeiling) 0 else max(1, (Math.floor(room.lengthCm / room.studSpacingCm.toDouble()) + 1).toInt())
         val tekRaw = (runs * 14 + studs * 4).toDouble()
+        val tekSteps = if (room.type.isCeiling) listOf(
+            Step("خطوط الأوميجا", "Omega runs", "$runs", "خط", "runs"),
+            Step("لكل خط", "Per run", "14", "مسمار", "screws"),
+            Step("قبل الهدر", "Before waste", "$runs × 14 = ${Fmt.n2(tekRaw)}", "مسمار", "screws"),
+            wasteStep(tekRaw, "مسمار", "screws"),
+            Step("العلب", "Boxes", "${Fmt.n2(tekRaw * wf)} ÷ ${Fmt.egp(pk.tekScrewBox)} = ${pieces(tekRaw * wf, pk.tekScrewBox)}", "علبة", "boxes")
+        ) else listOf(
+            Step("عدد الستود", "Studs", "$studs", "ستود", "studs"),
+            Step("لكل ستود", "Per stud", "4", "مسمار", "screws"),
+            Step("قبل الهدر", "Before waste", "$studs × 4 = ${Fmt.n2(tekRaw)}", "مسمار", "screws"),
+            wasteStep(tekRaw, "مسمار", "screws"),
+            Step("العلب", "Boxes", "${Fmt.n2(tekRaw * wf)} ÷ ${Fmt.egp(pk.tekScrewBox)} = ${pieces(tekRaw * wf, pk.tekScrewBox)}", "علبة", "boxes")
+        )
         add(
             key = "tek_screw",
             nameAr = "مسامير تيك",
             nameEn = "Self-tapping screws",
-            unitAr = "مسمار", unitEn = "screws",
-            raw = tekRaw, pack = pk.tekScrewBox,
-            saleAr = "علبة ${Fmt.egp(pk.tekScrewBox)}", saleEn = "box of ${Fmt.egp(pk.tekScrewBox)}",
+            unitAr = "مسمار",
+            unitEn = "screws",
+            raw = tekRaw,
+            pack = pk.tekScrewBox,
+            saleAr = "علبة ${Fmt.egp(pk.tekScrewBox)}",
+            saleEn = "box of ${Fmt.egp(pk.tekScrewBox)}",
             priceKey = MaterialKeys.TEK_SCREW,
-            formulaAr = if (room.type.isCeiling)
-                "$runs خط أوميجا × 14 مسمار = ${Fmt.n2(tekRaw)} مسمار، + هدر = ${Fmt.n2(tekRaw * wf)} ÷ ${Fmt.egp(pk.tekScrewBox)} = ${pieces(tekRaw * wf, pk.tekScrewBox)} علبة"
-            else
-                "$studs ستود × 4 مسامير = ${Fmt.n2(tekRaw)} مسمار، + هدر = ${Fmt.n2(tekRaw * wf)} ÷ ${Fmt.egp(pk.tekScrewBox)} = ${pieces(tekRaw * wf, pk.tekScrewBox)} علبة",
-            formulaEn = if (room.type.isCeiling)
-                "$runs omega runs × 14 screws = ${Fmt.n2(tekRaw)} screws"
-            else
-                "$studs studs × 4 screws = ${Fmt.n2(tekRaw)} screws",
+            steps = tekSteps,
             order = 14
         )
 
@@ -466,12 +588,20 @@ object Calc {
             key = "tape",
             nameAr = "شاش (شريط)",
             nameEn = "Joint tape",
-            unitAr = "م", unitEn = "m",
-            raw = tapeRaw, pack = pk.tapeRollM,
-            saleAr = "لفة ${Fmt.egp(pk.tapeRollM)} م", saleEn = "roll of ${Fmt.egp(pk.tapeRollM)} m",
+            unitAr = "م",
+            unitEn = "m",
+            raw = tapeRaw,
+            pack = pk.tapeRollM,
+            saleAr = "لفة ${Fmt.egp(pk.tapeRollM)} م",
+            saleEn = "roll of ${Fmt.egp(pk.tapeRollM)} m",
             priceKey = MaterialKeys.TAPE,
-            formulaAr = "المساحة ${Fmt.n2(a)} م² × 1.4 م/م²" + (if (faces > 1) " × $faces وش" else "") + " = ${Fmt.n2(tapeRaw)} م، + هدر = ${Fmt.n2(tapeRaw * wf)} ÷ ${Fmt.egp(pk.tapeRollM)} = ${pieces(tapeRaw * wf, pk.tapeRollM)} لفة",
-            formulaEn = "Area ${Fmt.n2(a)} m² × 1.4 m/m² = ${Fmt.n2(tapeRaw)} m ÷ ${Fmt.egp(pk.tapeRollM)} m = ${pieces(tapeRaw * wf, pk.tapeRollM)} rolls",
+            steps = listOf(
+                areaStep(),
+                Step("لكل متر مربع", "Per m²", "1.4", "م/م²", "m/m²"),
+                Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × 1.4 = ${Fmt.n2(tapeRaw)}", "م", "m"),
+                wasteStep(tapeRaw, "م", "m"),
+                Step("اللفات", "Rolls", "${Fmt.n2(tapeRaw * wf)} ÷ ${Fmt.egp(pk.tapeRollM)} = ${pieces(tapeRaw * wf, pk.tapeRollM)}", "لفة", "rolls")
+            ),
             order = 15
         )
 
@@ -481,12 +611,20 @@ object Calc {
             key = "compound",
             nameAr = "معجون",
             nameEn = "Joint compound",
-            unitAr = "كجم", unitEn = "kg",
-            raw = compRaw, pack = pk.compoundBagKg,
-            saleAr = "شيكارة ${Fmt.egp(pk.compoundBagKg)} كجم", saleEn = "bag of ${Fmt.egp(pk.compoundBagKg)} kg",
+            unitAr = "كجم",
+            unitEn = "kg",
+            raw = compRaw,
+            pack = pk.compoundBagKg,
+            saleAr = "شيكارة ${Fmt.egp(pk.compoundBagKg)} كجم",
+            saleEn = "bag of ${Fmt.egp(pk.compoundBagKg)} kg",
             priceKey = MaterialKeys.COMPOUND,
-            formulaAr = "المساحة ${Fmt.n2(a)} م² × 0.5 كجم/م²" + (if (faces > 1) " × $faces وش" else "") + " = ${Fmt.n2(compRaw)} كجم، + هدر = ${Fmt.n2(compRaw * wf)} ÷ ${Fmt.egp(pk.compoundBagKg)} = ${pieces(compRaw * wf, pk.compoundBagKg)} شيكارة",
-            formulaEn = "Area ${Fmt.n2(a)} m² × 0.5 kg/m² = ${Fmt.n2(compRaw)} kg ÷ ${Fmt.egp(pk.compoundBagKg)} kg = ${pieces(compRaw * wf, pk.compoundBagKg)} bags",
+            steps = listOf(
+                areaStep(),
+                Step("لكل متر مربع", "Per m²", "0.5", "كجم/م²", "kg/m²"),
+                Step("قبل الهدر", "Before waste", "${Fmt.n2(a)} × 0.5 = ${Fmt.n2(compRaw)}", "كجم", "kg"),
+                wasteStep(compRaw, "كجم", "kg"),
+                Step("الشكاير", "Bags", "${Fmt.n2(compRaw * wf)} ÷ ${Fmt.egp(pk.compoundBagKg)} = ${pieces(compRaw * wf, pk.compoundBagKg)}", "شيكارة", "bags")
+            ),
             order = 16
         )
 
@@ -496,17 +634,25 @@ object Calc {
                 key = "insulation",
                 nameAr = "صوف عزل",
                 nameEn = "Mineral wool",
-                unitAr = "م²", unitEn = "m²",
-                raw = a, pack = pk.insulationRollM2,
-                saleAr = "لفة ${Fmt.egp(pk.insulationRollM2)} م²", saleEn = "roll of ${Fmt.egp(pk.insulationRollM2)} m²",
+                unitAr = "م²",
+                unitEn = "m²",
+                raw = a,
+                pack = pk.insulationRollM2,
+                saleAr = "لفة ${Fmt.egp(pk.insulationRollM2)} م²",
+                saleEn = "roll of ${Fmt.egp(pk.insulationRollM2)} m²",
                 priceKey = MaterialKeys.INSULATION,
-                formulaAr = "المساحة ${Fmt.n2(a)} م² × 1.0 م²/م² = ${Fmt.n2(a)} م²، + هدر = ${Fmt.n2(a * wf)} ÷ ${Fmt.egp(pk.insulationRollM2)} = ${pieces(a * wf, pk.insulationRollM2)} لفة",
-                formulaEn = "Area ${Fmt.n2(a)} m² × 1.0 m²/m² = ${Fmt.n2(a)} m² ÷ ${Fmt.egp(pk.insulationRollM2)} = ${pieces(a * wf, pk.insulationRollM2)} rolls",
+                steps = listOf(
+                    areaStep(),
+                    Step("لكل متر مربع", "Per m²", "1.0", "م²/م²", "m²/m²"),
+                    Step("قبل الهدر", "Before waste", Fmt.n2(a), "م²", "m²"),
+                    wasteStep(a, "م²", "m²"),
+                    Step("اللفات", "Rolls", "${Fmt.n2(a * wf)} ÷ ${Fmt.egp(pk.insulationRollM2)} = ${pieces(a * wf, pk.insulationRollM2)}", "لفة", "rolls")
+                ),
                 order = 17
             )
         }
 
-        val points = if (room.type.isCeiling) {
+        val pointsOut = if (room.type.isCeiling) {
             val cdM2 = room.cdSpacingCm / 100.0
             val hgM = room.hangerSpacingCm / 100.0
             if (cdM2 * hgM > 0) a / (cdM2 * hgM) else 0.0
@@ -520,7 +666,7 @@ object Calc {
             workType = room.type,
             faces = faces,
             layers = layers,
-            hangerPoints = points,
+            hangerPoints = pointsOut,
             omegaSpacingCm = room.omegaSpacingCm,
             cdSpacingCm = room.cdSpacingCm
         )

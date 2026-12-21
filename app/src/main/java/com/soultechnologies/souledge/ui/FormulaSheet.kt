@@ -3,11 +3,13 @@ package com.soultechnologies.souledge.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -107,11 +110,47 @@ fun FormulaSheet(
                     color = TextLow
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    if (LocalLang.current == Lang.AR) line.formulaAr else line.formulaEn,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextHi
-                )
+                line.steps.forEachIndexed { i, st ->
+                    if (i > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Line.copy(alpha = 0.5f))
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${i + 1}. " + (if (LocalLang.current == Lang.AR) st.labelAr else st.labelEn),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextMid,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            st.expr,
+                            style = TextStyle(
+                                fontFamily = Mono,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextHi,
+                                textAlign = TextAlign.End,
+                                textDirection = TextDirection.Ltr
+                            ),
+                            textAlign = TextAlign.End
+                        )
+                        if (st.unitAr.isNotEmpty()) {
+                            Text(
+                                " " + (if (LocalLang.current == Lang.AR) st.unitAr else st.unitEn),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextLow,
+                                modifier = Modifier.width(58.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))
