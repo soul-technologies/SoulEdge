@@ -30,6 +30,8 @@ fun SoulEdgeShell(
         shot == "project" -> Dest.Project
         shot == "prices" -> Dest.Prices
         shot == "draw" -> Dest.Draw
+        shot == "quote" -> Dest.Quote
+        shot == "about" -> Dest.About
         else -> Dest.Home
     }
     var dest by remember { mutableStateOf(initial) }
@@ -75,7 +77,8 @@ fun SoulEdgeShell(
                         drawRoom = d.index
                         go(Dest.Draw)
                     },
-                    autoSheet = autoSheet
+                    autoSheet = autoSheet,
+                    slowMotion = shot == "motion"
                 )
                 Dest.Draw -> DrawScreen(
                     demo = shot == "draw",

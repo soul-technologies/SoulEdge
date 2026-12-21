@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Launches the app straight into each screen and captures it.
+# Also installs the shipped, signed release APK on the clean device first,
+# so the file he gets is proven to install and open on its own.
 set -e
 PKG=com.soultechnologies.souledge
 APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p shots
-adb install -r "$APK"
 adb shell settings put system font_scale 1.0
 
-shot() {
+shot() {  # $1 = shot extra, $2 = file name
   adb shell am force-stop $PKG
   adb shell am start -W -n $PKG/.MainActivity --es shot "$1" > /dev/null
   sleep 4
@@ -15,28 +16,44 @@ shot() {
   echo "captured $2"
 }
 
-motion() {
+# 1) the release APK, on a device that has never had the app
+if [ -f release/app-release.apk ]; then
+  adb install -r release/app-release.apk
+  adb shell pm list packages | grep -q "$PKG" && echo "release APK installed"
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null
+  sleep 5
+  adb exec-out screencap -p > shots/installed.png
+  echo "captured installed"
   adb shell am force-stop $PKG
-  adb shell am start -n $PKG/.MainActivity --es shot takeoff > /dev/null
-  for i in 1 2 3 4 5 6; do
-    adb exec-out screencap -p > "shots/motion-$i.png"
-  done
-  echo captured motion frames
-}
+  adb uninstall $PKG
+fi
 
-motion
+adb install -r "$APK"
+
+# 2) the build animation: one frame per second of a slowed build
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --es shot motion > /dev/null
+sleep 1
+for i in 1 2 3 4 5 6; do
+  adb exec-out screencap -p > "shots/motion-$i.png"
+done
+echo "captured motion frames"
+
 shot home home
 shot takeoff room
 adb shell input swipe 360 1200 360 420 400
 sleep 2
 adb exec-out screencap -p > shots/takeoff.png
-echo captured takeoff
+echo "captured takeoff"
 adb shell input swipe 360 1200 360 500 400
 sleep 2
 adb exec-out screencap -p > shots/decisions.png
-echo captured decisions
+echo "captured decisions"
 shot formula formula
 shot draw draw
 shot project project
+shot quote quote
+shot prices prices
+shot about about
 adb shell am force-stop $PKG
 ls -l shots

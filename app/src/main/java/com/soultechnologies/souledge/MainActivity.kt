@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
             state.projects = listOf(demo)
             state.prices = Demo.prices()
             when (shot) {
-                "takeoff" -> startRoom = 0
+                "takeoff", "motion" -> startRoom = 0
                 "formula" -> {
                     startRoom = 0
                     autoSheet = true

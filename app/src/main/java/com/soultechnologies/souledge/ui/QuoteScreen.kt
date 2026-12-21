@@ -46,6 +46,7 @@ import com.soultechnologies.souledge.ui.theme.Surface2
 import com.soultechnologies.souledge.ui.theme.TextHi
 import com.soultechnologies.souledge.ui.theme.TextLow
 import com.soultechnologies.souledge.ui.theme.TextMid
+import com.soultechnologies.souledge.ui.theme.Warn
 import java.io.File
 import java.io.FileOutputStream
 
@@ -65,6 +66,26 @@ fun QuoteScreen(state: AppState, onBack: () -> Unit) {
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
         ) {
+            if (prices.starter) {
+                item {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Warn.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                            .padding(14.dp)
+                    ) {
+                        Text(
+                            tr(
+                                "الأسعار اللي في العرض دي لسه مبدئية، مش أسعارك. اكتب أسعارك من شاشة الأسعار الأول.",
+                                "These are still the starter prices, not yours. Set your own on the prices screen first."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Warn
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
             item {
                 Column(
                     Modifier

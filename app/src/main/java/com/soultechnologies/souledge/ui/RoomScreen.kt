@@ -74,7 +74,8 @@ fun RoomScreen(
     onBack: () -> Unit,
     onProject: () -> Unit,
     onDraw: () -> Unit = {},
-    autoSheet: Boolean = false
+    autoSheet: Boolean = false,
+    slowMotion: Boolean = false
 ) {
     val project = state.working ?: return
     val room = project.rooms.getOrNull(index) ?: return
@@ -97,7 +98,7 @@ fun RoomScreen(
 
     LaunchedEffect(animateToken) {
         build.snapTo(0f)
-        build.animateTo(1f, tween(durationMillis = 1150, easing = FastOutSlowInEasing))
+        build.animateTo(1f, tween(durationMillis = if (slowMotion) 6000 else 1150, easing = FastOutSlowInEasing))
     }
 
     LaunchedEffect(autoSheet) {
@@ -286,6 +287,7 @@ fun RoomScreen(
         }
 
         BottomBar(
+            starter = state.prices.starter,
             cost = takeoff.cost(state.prices),
             margin = project.marginPercent,
             onClick = onProject
@@ -689,7 +691,7 @@ private fun ResultRow(
 }
 
 @Composable
-private fun BottomBar(cost: Double, margin: Int, onClick: () -> Unit) {
+private fun BottomBar(cost: Double, margin: Int, starter: Boolean, onClick: () -> Unit) {
     Surface(
         color = Surface1,
         border = androidx.compose.foundation.BorderStroke(1.dp, Line),
@@ -701,7 +703,7 @@ private fun BottomBar(cost: Double, margin: Int, onClick: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    tr("تكلفة المواد", "Material cost"),
+                    if (starter) tr("تكلفة المواد · أسعار مبدئية", "Material cost · starter prices") else tr("تكلفة المواد", "Material cost"),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextLow
                 )

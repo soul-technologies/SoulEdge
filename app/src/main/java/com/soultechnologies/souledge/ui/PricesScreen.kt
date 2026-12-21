@@ -191,6 +191,14 @@ fun AboutScreen(onBack: () -> Unit) {
                     "Jansh is one piece per point. A tish set is different parts: anchor + rod + clevis + 2 nuts per point. Never mix them."
                 )
             )
+            Spacer(Modifier.height(14.dp))
+            FactCard(
+                tr("الحساب مش التسعير", "It calculates, it does not price"),
+                tr(
+                    "التطبيق بيطلع الكميات اللي هتشتريها بالظبط، بس هو مش عارف أسعار السوق. كل سعر جوه التطبيق هو رقمك أنت، وبيتحسب على طول وقت ما تكتبه.",
+                    "The app works out exactly what you will buy. It does not know market prices. Every price in it is your own number, used as soon as you type it."
+                )
+            )
             Spacer(Modifier.height(22.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("AHMED ADEL", color = TextHi, style = MaterialTheme.typography.titleSmall)
