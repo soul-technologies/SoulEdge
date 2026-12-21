@@ -148,9 +148,9 @@ fun NumField(
     label: String,
     value: Int,
     suffix: String,
-    onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String? = null
+    hint: String? = null,
+    onChange: (Int) -> Unit
 ) {
     var text by remember { mutableStateOf(if (value == 0) "" else value.toString()) }
     Column(modifier) {

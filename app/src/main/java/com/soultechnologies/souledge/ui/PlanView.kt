@@ -71,8 +71,8 @@ fun PlanView(
         val availH = size.height - padT - padB
         if (availW <= 0f || availH <= 0f) return@Canvas
         val scale = min(availW / wCm.toFloat(), availH / hCm.toFloat())
-        val drawW = wCm * scale
-        val drawH = hCm * scale
+        val drawW = wCm.toFloat() * scale
+        val drawH = hCm.toFloat() * scale
         val ox = padL + (availW - drawW) / 2f
         val oy = padT + (availH - drawH) / 2f
 
