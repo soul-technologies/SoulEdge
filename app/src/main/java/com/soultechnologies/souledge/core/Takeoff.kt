@@ -129,6 +129,9 @@ object Calc {
         val outline = room.outline
         val gross = if (outline != null && outline.size >= 3) {
             polyAreaM2(outline)
+        } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0) {
+            // A curved run is measured along the arc, not across the chord.
+            (room.arcLengthCm / 100.0) * (room.widthCm / 100.0)
         } else {
             val l = room.lengthCm / 100.0
             val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
@@ -171,7 +174,18 @@ object Calc {
         val pk = room.packs
         val lines = mutableListOf<TakeoffLine>()
 
-        fun areaStep(): Step = Step("المساحة", "Area", Fmt.n2(a), "م²", "m²")
+        fun areaStep(): Step =
+            if (room.type == WorkType.CURVE && room.arcLengthCm > 0 && room.outline == null) {
+                Step(
+                    "المساحة",
+                    "Area",
+                    "${Fmt.n2(room.arcLengthCm / 100.0)} × ${Fmt.n2(room.widthCm / 100.0)} = ${Fmt.n2(a)}",
+                    "م²",
+                    "m²"
+                )
+            } else {
+                Step("المساحة", "Area", Fmt.n2(a), "م²", "m²")
+            }
         fun wasteStep(from: Double, unitAr: String, unitEn: String): Step = Step(
             "بعد الهدر ${room.wastePercent}%",
             "After ${room.wastePercent}% waste",

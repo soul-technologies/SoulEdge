@@ -199,6 +199,28 @@ class TakeoffTest {
         close(tish.line("samoula")!!.rawExact, tish.line("akmon")!!.rawExact * 2, 0.001)
     }
 
+    /**
+     * A curved run is measured along the arc. 5.6 m of arc, 1.2 m deep:
+     * 5.6 x 1.2 = 6.72 m2, not the 6.0 m2 the 5 m chord would give.
+     */
+    @Test
+    fun aCurveIsMeasuredAlongTheArcNotTheChord() {
+        val curve = Room(
+            type = WorkType.CURVE,
+            lengthCm = 500,
+            widthCm = 120,
+            arcLengthCm = 560,
+            omegaSpacingCm = 40,
+            cdSpacingCm = 100,
+            wastePercent = 20
+        )
+        close(6.72, Calc.area(curve), 0.001)
+        close(5.6, Calc.perimeter(curve), 0.001)
+        // boards 120x300: 6.72 x 0.2778 x 1.2 waste = 2.24 boards, so 3 to buy
+        close(6.72 * (1.0 / 3.6), Calc.takeoff(curve).line("boards")!!.rawExact, 0.001)
+        assertEquals(3, Calc.takeoff(curve).line("boards")!!.salePieces)
+    }
+
     /** Board coefficient follows the board size. */
     @Test
     fun boardSizeChangesTheCoefficient() {

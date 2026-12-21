@@ -202,6 +202,17 @@ fun RoomScreen(
                             LegendDot(tr("تعليق", "Hangers"), Mint)
                         }
                         PlanView(room = room, height = 196.dp, progress = { build.value })
+                        if (room.type == WorkType.CURVE) {
+                            Text(
+                                tr(
+                                    "الرسمة توضيحية. الكميات محسوبة على طول القوس اللي كتبته، مش على الوتر.",
+                                    "The plan is only a sketch. Quantities use the arc length you typed, not the chord."
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextLow,
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
+                        }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 tr(
