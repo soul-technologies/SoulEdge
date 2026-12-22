@@ -276,6 +276,44 @@ class TwentyTwoTest {
         assertEquals("the door's height is not a plan measurement", 210, scaled[1].openings[0].heightCm)
     }
 
+    // ---------- the 3D editor: a tap names the shape under it ----------
+
+    @Test
+    fun a_tap_in_the_middle_hits_the_shape_and_a_tap_in_the_corner_hits_nothing() {
+        val project = Project(
+            id = "p",
+            name = "j",
+            rooms = listOf(Room(id = "ceil", name = "سقف", lengthCm = 400, widthCm = 500))
+        )
+        val scene = com.soultechnologies.souledge.ui.SceneBuilder.build(project)
+        assertTrue("the scene carries its triangles", scene.tris.isNotEmpty())
+        val middle = com.soultechnologies.souledge.ui.Pick3D.pick(
+            scene, 40f, 28f, 1f, 720, 1200, 360f, 600f
+        )
+        assertEquals("ceil", middle)
+        val corner = com.soultechnologies.souledge.ui.Pick3D.pick(
+            scene, 40f, 28f, 1f, 720, 1200, 4f, 4f
+        )
+        assertNull(corner)
+    }
+
+    @Test
+    fun hiding_a_shape_leaves_the_others_and_their_framing() {
+        val project = Project(
+            id = "p",
+            name = "j",
+            rooms = listOf(
+                Room(id = "a", lengthCm = 400, widthCm = 500, xCm = 0, yCm = 0),
+                Room(id = "b", lengthCm = 400, widthCm = 500, xCm = 600, yCm = 0)
+            )
+        )
+        val all = com.soultechnologies.souledge.ui.SceneBuilder.build(project)
+        val one = com.soultechnologies.souledge.ui.SceneBuilder.build(project, setOf("a"))
+        assertTrue(one.tris.all { it.roomId == "a" || it.roomId == "" })
+        assertTrue("the visible shape is framed on its own", one.centerX < all.centerX)
+        assertEquals("the hidden shape is not in the scene", 0, one.tris.count { it.roomId == "b" })
+    }
+
     // ---------- 3. ready layouts ----------
 
     @Test

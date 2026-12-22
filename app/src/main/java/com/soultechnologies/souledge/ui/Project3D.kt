@@ -5,6 +5,7 @@ import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,10 +62,16 @@ fun Project3DView(
     modifier: Modifier = Modifier,
     initialYaw: Float = 40f,
     initialPitch: Float = 28f,
-    resetKey: Int = 0
+    resetKey: Int = 0,
+    /** The shapes he wants on screen. Null is all of them. */
+    visible: Set<String>? = null,
+    /** Called with the shape under his finger, or null when he taps empty space. */
+    onPick: (String?) -> Unit = {}
 ) {
     val renderer = remember { SceneRenderer() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scene = remember { androidx.compose.runtime.mutableStateOf<Scene?>(null) }
+    val pickState = rememberUpdatedState(onPick)
     val view = remember {
         GLSurfaceView(ctx).apply {
             setEGLContextClientVersion(2)
@@ -71,30 +79,72 @@ fun Project3DView(
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         }
     }
-    LaunchedEffect(project) {
-        renderer.setScene(SceneBuilder.build(project))
+    // Two fingers change how close the camera stands; nothing about the shapes moves.
+    val scaleDetector = remember {
+        android.view.ScaleGestureDetector(
+            ctx,
+            object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                    renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.35f, 6f)
+                    view.requestRender()
+                    return true
+                }
+            }
+        )
+    }
+    LaunchedEffect(project, visible) {
+        val built = SceneBuilder.build(project, visible)
+        scene.value = built
+        renderer.setScene(built)
         view.requestRender()
     }
     LaunchedEffect(resetKey) {
         renderer.yaw = initialYaw
         renderer.pitch = initialPitch
+        renderer.zoom = 1f
         view.requestRender()
     }
     androidx.compose.runtime.DisposableEffect(view) {
         val listener = android.view.View.OnTouchListener { v, e ->
+            scaleDetector.onTouchEvent(e)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.tag = floatArrayOf(e.x, e.y)
+                    v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
-                    if (last != null) {
+                    if (last != null && e.pointerCount == 1 && !scaleDetector.isInProgress) {
                         renderer.yaw += (e.x - last[0]) * 0.35f
                         renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
-                        v.tag = floatArrayOf(e.x, e.y)
+                        v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
+                        (v as? GLSurfaceView)?.requestRender()
                     }
-                    (v as? GLSurfaceView)?.requestRender()
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val last = v.tag as? FloatArray
+                    if (last != null) {
+                        val moved = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
+                        val dragged = last[4] > 0f
+                        if (!dragged && moved < 18f && !scaleDetector.isInProgress) {
+                            val sc = scene.value
+                            if (sc != null && v.width > 0 && v.height > 0) {
+                                pickState.value(
+                                    Pick3D.pick(
+                                        sc,
+                                        renderer.yaw,
+                                        renderer.pitch,
+                                        renderer.zoom,
+                                        v.width,
+                                        v.height,
+                                        e.x,
+                                        e.y
+                                    )
+                                )
+                            }
+                        }
+                    }
                     true
                 }
                 else -> true
@@ -107,22 +157,32 @@ fun Project3DView(
 }
 
 
+/** One triangle of the scene, with the shape it belongs to: this is what a tap hits. */
+class Tri(val roomId: String, val p: FloatArray)
+
 /** One triangle list, built once per project: position + colour, nothing else. */
 class Scene(
     val data: FloatArray,
     val centerX: Float,
     val centerY: Float,
     val centerZ: Float,
-    val radius: Float
+    val radius: Float,
+    val tris: List<Tri> = emptyList()
 )
 
 object SceneBuilder {
 
     private const val SLAB_CM = 12.0
 
-    fun build(project: Project): Scene {
+    /**
+     * [visible] is the shapes he wants on screen: null means all of them. Hiding or
+     * isolating a shape is only a filter here - every shape's triangles come from
+     * its own footprint, so nothing has to be rebuilt or booleaned.
+     */
+    fun build(project: Project, visible: Set<String>? = null): Scene {
         val out = ArrayList<Float>(4096)
-        val rooms = project.rooms
+        val tris = ArrayList<Tri>(1024)
+        val rooms = if (visible == null) project.rooms else project.rooms.filter { visible.contains(it.id) }
         val b = Layout.bounds(rooms)
         val floorZ = 0.0
 
@@ -134,7 +194,7 @@ object SceneBuilder {
             Pt(b.maxX + pad, b.maxY + pad),
             Pt(b.minX - pad, b.maxY + pad)
         )
-        addFace(out, floor, floorZ, 0.10f, 0.11f, 0.13f)
+        addFace(out, floor, floorZ, 0.10f, 0.11f, 0.13f, tris, "")
 
         val byId = rooms.associateBy { it.id }
         var topZ = 0.0
@@ -158,18 +218,18 @@ object SceneBuilder {
                 if (nestedInCeiling) {
                     // The recess: a plate at its own height, with the band that
                     // drops from the parent's ceiling up to it.
-                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
-                    addBand(out, poly, baseZ, h, r * 0.55f, g * 0.55f, bl * 0.55f)
+                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                    addBand(out, poly, baseZ, h, r * 0.55f, g * 0.55f, bl * 0.55f, tris, room.id)
                 } else {
                     // A flat slab at the height he set, thin enough to see the plan under it.
-                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
-                    addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f)
-                    addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f)
+                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                    addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
+                    addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f, tris, room.id)
                 }
             } else {
                 // A wall or a partition stands on the floor at its real height.
-                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f)
-                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
+                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
+                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             }
         }
 
@@ -181,17 +241,37 @@ object SceneBuilder {
             centerX = b.centerX.toFloat(),
             centerY = b.centerY.toFloat(),
             centerZ = (topZ * 0.5).toFloat(),
-            radius = radius.toFloat()
+            radius = radius.toFloat(),
+            tris = tris
         )
     }
 
     /** A flat polygon facing up, as triangles. */
-    private fun addFace(out: ArrayList<Float>, poly: List<Pt>, z: Double, r: Float, g: Float, b: Float) {
-        val tris = Layout.triangulate(poly)
-        tris.forEach { t ->
+    private fun addFace(
+        out: ArrayList<Float>,
+        poly: List<Pt>,
+        z: Double,
+        r: Float,
+        g: Float,
+        b: Float,
+        tris: ArrayList<Tri>,
+        roomId: String
+    ) {
+        val tri = Layout.triangulate(poly)
+        tri.forEach { t ->
             vertex(out, t[0], z, r, g, b)
             vertex(out, t[1], z, r, g, b)
             vertex(out, t[2], z, r, g, b)
+            tris.add(
+                Tri(
+                    roomId,
+                    floatArrayOf(
+                        t[0].xCm.toFloat(), t[0].yCm.toFloat(), z.toFloat(),
+                        t[1].xCm.toFloat(), t[1].yCm.toFloat(), z.toFloat(),
+                        t[2].xCm.toFloat(), t[2].yCm.toFloat(), z.toFloat()
+                    )
+                )
+            )
         }
     }
 
@@ -203,7 +283,9 @@ object SceneBuilder {
         z1: Double,
         r: Float,
         g: Float,
-        b: Float
+        b: Float,
+        tris: ArrayList<Tri>,
+        roomId: String
     ) {
         if (poly.size < 2) return
         for (i in poly.indices) {
@@ -226,6 +308,14 @@ object SceneBuilder {
             vertex(out, Pt(a.xCm, a.yCm), z0, rr, gg, bb)
             vertex(out, Pt(c.xCm, c.yCm), z1, rr, gg, bb)
             vertex(out, Pt(a.xCm, a.yCm), z1, rr, gg, bb)
+            val quad = floatArrayOf(
+                a.xCm.toFloat(), a.yCm.toFloat(), z0.toFloat(),
+                c.xCm.toFloat(), c.yCm.toFloat(), z0.toFloat(),
+                c.xCm.toFloat(), c.yCm.toFloat(), z1.toFloat(),
+                a.xCm.toFloat(), a.yCm.toFloat(), z1.toFloat()
+            )
+            tris.add(Tri(roomId, floatArrayOf(quad[0], quad[1], quad[2], quad[3], quad[4], quad[5], quad[6], quad[7], quad[8])))
+            tris.add(Tri(roomId, floatArrayOf(quad[0], quad[1], quad[2], quad[6], quad[7], quad[8], quad[9], quad[10], quad[11])))
         }
     }
 
@@ -248,6 +338,10 @@ class SceneRenderer : GLSurfaceView.Renderer {
 
     @Volatile
     var pitch: Float = 28f
+
+    /** How close the camera stands: pinch moves this, nothing about the geometry. */
+    @Volatile
+    var zoom: Float = 1f
 
     @Volatile
     private var scene: Scene? = null
@@ -323,7 +417,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
         }
         val yawR = Math.toRadians(yaw.toDouble())
         val pitchR = Math.toRadians(pitch.toDouble())
-        val dist = s.radius * 3.4f
+        val dist = s.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
         val ex = s.centerX + (dist * cos(pitchR) * cos(yawR)).toFloat()
         val ey = s.centerY + (dist * cos(pitchR) * sin(yawR)).toFloat()
         val ez = s.centerZ + (dist * sin(pitchR)).toFloat()
@@ -417,10 +511,26 @@ fun Project3DScreen(
     initialPitch: Float = 28f
 ) {
     var resetKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var isolated by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var hidden by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
+    }
+    val all = project.rooms.map { it.id }.toSet()
+    val visible: Set<String> = when {
+        isolated != null -> setOf(isolated!!)
+        else -> all - hidden
+    }
+    val selRoom = project.rooms.firstOrNull { it.id == selected }
+    val hiddenNames = project.rooms.filter { hidden.contains(it.id) }
+
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
             title = tr("المشروع 3D", "Project in 3D"),
-            subtitle = tr("${arShapes(project.rooms.size)} · لف بالصبع", "${enShapes(project.rooms.size)} · turn with a finger"),
+            subtitle = tr(
+                "لف بالصبع · بصباعين زوم · دوس على شكل تختاره",
+                "drag to turn · pinch to zoom · tap a shape to pick it"
+            ),
             onBack = onBack,
             action = {
                 Surface(
@@ -443,22 +553,106 @@ fun Project3DScreen(
                 modifier = Modifier.fillMaxSize(),
                 initialYaw = initialYaw,
                 initialPitch = initialPitch,
-                resetKey = resetKey
+                resetKey = resetKey,
+                visible = visible,
+                onPick = { id -> selected = id }
             )
             Text(
-                tr("ده مشهد للمشروع زي ما هو مرسوم. مش بترسم هنا.", "This is the project as drawn. You do not draw here."),
+                tr(
+                    "ده المشروع زي ما هو مرسوم. اللي مخفي مش بيتشال من الشغل، بس مش باين هنا.",
+                    "This is the job as drawn. Hiding a shape only hides it here; nothing is taken off the job."
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextLow,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Text(
-                tr("اقلب الموبايل بالصبع تشوف المشروع من أي ناحية", "Turn with one finger to look from any side"),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFA0A7B4)
-            )
+        Spacer(Modifier.height(4.dp))
+
+        if (selRoom != null) {
+            val name = selRoom.name.ifBlank { typeName(selRoom.type) }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextHi,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                        isolated = if (isolated == selRoom.id) null else selRoom.id
+                    },
+                    color = (if (isolated == selRoom.id) Mint else Surface2).copy(alpha = if (isolated == selRoom.id) 0.9f else 1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("اعرضه لوحده", "Show it alone"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isolated == selRoom.id) Color(0xFF07130C) else TextHi
+                    )
+                }
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                        hidden = if (hidden.contains(selRoom.id)) hidden - selRoom.id else hidden + selRoom.id
+                        if (hidden.contains(selRoom.id) && isolated == selRoom.id) isolated = null
+                        selected = null
+                    },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        if (hidden.contains(selRoom.id)) tr("رجّعه", "Show it") else tr("شيله", "Hide it"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextHi
+                    )
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text(
+                    tr("دوس على أي شكل تشوف اسمه وتعمله لوحده", "Tap a shape to name it and work on it"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFA0A7B4)
+                )
+            }
+        }
+
+        if (hiddenNames.isNotEmpty() || isolated != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (isolated != null) {
+                        tr("شكل واحد بس باين", "One shape is showing")
+                    } else {
+                        tr("${hiddenNames.size} شكل مخفي", "${hiddenNames.size} hidden")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Mint,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                        isolated = null
+                        hidden = emptySet()
+                    },
+                    color = Surface2,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        tr("ورّي الكل", "Show everything"),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextHi
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
