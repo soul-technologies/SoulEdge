@@ -164,6 +164,23 @@ class AppState(val store: Store) {
     fun updateRoom(index: Int, room: Room) {
         val p = working ?: return
         val old = p.rooms.getOrNull(index) ?: return
+        // Typed numbers and a dragged outline stay one thing: when he types a new
+        // length or width on a shape he edited by hand, the outline follows it.
+        val fitted = if (room.outline != null && room.outline.size >= 3 &&
+            (old.lengthCm != room.lengthCm || old.widthCm != room.widthCm)
+        ) {
+            room.copy(
+                outline = Room.outlineScaledTo(room.outline!!, room.lengthCm.toDouble(), room.widthCm.toDouble())
+            )
+        } else {
+            room
+        }
+        updateRoomRaw(index, fitted)
+    }
+
+    private fun updateRoomRaw(index: Int, room: Room) {
+        val p = working ?: return
+        val old = p.rooms.getOrNull(index) ?: return
         val label = shapeLabel(room)
         change("تعديل $label", "Edit $label") { pr ->
             val rooms = pr.rooms.toMutableList()
@@ -296,6 +313,21 @@ class AppState(val store: Store) {
     /** Saves the working project after a drag and re-reads where the shape landed. */
     fun persistMoved(index: Int, labelAr: String = "تحريك", labelEn: String = "Move a shape") {
         val from = dragStart
+        // A shape he pulled into a new outline gets the numbers that outline has,
+        // so what he dragged and what he reads never disagree.
+        working?.rooms?.getOrNull(index)?.let { r ->
+            val outline = r.outline
+            if (outline != null && outline.size >= 3) {
+                val w = Math.round(outline.maxOf { it.xCm }).toInt().coerceAtLeast(1)
+                val h = Math.round(outline.maxOf { it.yCm }).toInt().coerceAtLeast(1)
+                if (w != r.lengthCm || h != r.widthCm) {
+                    val rooms = working!!.rooms.toMutableList()
+                    rooms[index] = r.copy(lengthCm = w, widthCm = h)
+                    working = working!!.copy(rooms = rooms)
+                    projects = projects.map { if (it.id == working!!.id) working!! else it }
+                }
+            }
+        }
         autoParent(index)
         store.saveProjects(projects)
         val after = working

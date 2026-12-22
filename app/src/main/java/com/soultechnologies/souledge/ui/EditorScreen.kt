@@ -312,7 +312,7 @@ fun EditorScreen(
                                 val tol = 16f / ps.scale
                                 // A drawn outline is his to change: tap a point to take
                                 // it out, tap an edge to put one in, tap it to select it.
-                                if (selRoom != null && selRoom.shape == ShapeKind.POLY) {
+                                if (selRoom != null && (selRoom.shape == ShapeKind.POLY || selRoom.outline != null)) {
                                     val pts = selRoom.outline
                                     val near = pts?.indexOfFirst {
                                         Math.hypot(it.xCm - wx, it.yCm - wy) < tol
@@ -338,7 +338,7 @@ fun EditorScreen(
                         while (true) {
                             var mode = 0
                             var target = -1
-                            var handleIdx = -1
+                            var startGrip: Grip? = null
                             var startRoom: Room? = null
                             detectTransformGestures { centroid, pan, zoomDelta, _ ->
                                 if (scaleState.value) {
@@ -358,12 +358,12 @@ fun EditorScreen(
                                     // A handle on the selected shape comes before
                                     // anything else the finger could mean.
                                     val selRoom = r.getOrNull(selectedState.value)
-                                    val h = if (selRoom != null && zoomDelta == 1f) {
-                                        handleAt(selRoom, wx, wy, 16f / ps.scale)
-                                    } else -1
-                                    if (h >= 0 && selRoom != null) {
+                                    val grip = if (selRoom != null && zoomDelta == 1f) {
+                                        gripAt(selRoom, wx, wy, 16f / ps.scale)
+                                    } else null
+                                    if (grip != null && selRoom != null) {
                                         mode = 3
-                                        handleIdx = h
+                                        startGrip = grip
                                         startRoom = selRoom
                                         target = selectedState.value
                                     } else {
@@ -373,7 +373,7 @@ fun EditorScreen(
                                     }
                                 }
                                 if (mode == 3 && target >= 0 && startRoom != null) {
-                                    state.resizeRoomLive(target, resizeTo(startRoom!!, handleIdx, wx, wy))
+                                    state.resizeRoomLive(target, pulledTo(startRoom!!, startGrip!!, wx, wy))
                                 } else if (mode == 1 && target >= 0) {
                                     // 5 cm steps, so his numbers stay round.
                                     val sx = Math.round((pan.x / ps.scale) / 5.0) * 5.0
@@ -570,9 +570,9 @@ fun EditorScreen(
                 // The handles on the selected shape: pull one and that number changes.
                 if (!scaleMode) {
                     rooms.getOrNull(selected)?.let { sel ->
-                        handlesOf(sel).forEach { h ->
-                            val hx = ox + h.xCm.toFloat() * scale
-                            val hy = oy + h.yCm.toFloat() * scale
+                        gripsOf(sel).forEach { h ->
+                            val hx = ox + h.at.xCm.toFloat() * scale
+                            val hy = oy + h.at.yCm.toFloat() * scale
                             val r = 6.dp.toPx()
                             drawCircle(Ink, r + 1.5.dp.toPx(), Offset(hx, hy))
                             drawCircle(Mint, r, Offset(hx, hy))
@@ -1490,82 +1490,116 @@ private fun ConfirmDeleteJob(name: String, onCancel: () -> Unit, onDelete: () ->
 }
 
 /**
- * The handles of a shape, in plan centimetres: its corners, or for a drawn
- * outline each of his own points. Pulling one writes the field it belongs to.
+ * What a handle does when he pulls it. A corner moves one point, an edge grip puts
+ * a new corner there and moves it, and a side grip stretches the whole shape - which
+ * is how a circle becomes an oval.
  */
-private fun handlesOf(room: Room): List<Pt> {
-    val ox = room.xCm.toDouble()
-    val oy = room.yCm.toDouble()
-    if (room.shape == ShapeKind.POLY) return Layout.footprint(room)
-    val (w, h) = Shapes.size(room)
-    if (room.shape == ShapeKind.TRIANGLE) {
-        return listOf(Pt(ox, oy), Pt(ox + w, oy), Pt(ox, oy + h))
-    }
-    return listOf(Pt(ox, oy), Pt(ox + w, oy), Pt(ox, oy + h), Pt(ox + w, oy + h))
-}
+private const val HANDLE_CORNER = 0
+private const val HANDLE_EDGE = 1
+private const val HANDLE_SIDE_X = 2
+private const val HANDLE_SIDE_Y = 3
 
-/** Which handle sits under a finger, or -1. */
-private fun handleAt(room: Room, wx: Double, wy: Double, tolCm: Float): Int {
-    val list = handlesOf(room)
-    return list.indexOfFirst { Math.hypot(it.xCm - wx, it.yCm - wy) <= tolCm.toDouble() }
-}
+/** One grip on a shape: what it does and which point or side it belongs to. */
+private class Grip(val kind: Int, val index: Int, val at: Pt)
 
 /**
- * The shape after one of its handles is pulled to a point on the plan. Only the
- * numbers behind that handle change, and they never drop below 10 cm.
+ * Every grip on a shape, in plan centimetres. A shape he already edited shows its
+ * own corners; a preset shows its corners plus the middle of each side, so it can be
+ * bent and stretched without typing anything.
  */
-private fun resizeTo(room: Room, handle: Int, wx: Double, wy: Double): Room {
+private fun gripsOf(room: Room): List<Grip> {
     val ox = room.xCm.toDouble()
     val oy = room.yCm.toDouble()
-    val minCm = 10.0
-    val len = Math.max(minCm, wx - ox)
-    val dep = Math.max(minCm, wy - oy)
-    return when (room.shape) {
-        ShapeKind.POLY -> {
-            val pts = room.outline ?: return room
-            if (handle !in pts.indices) return room
-            val next = pts.toMutableList()
-            next[handle] = Pt(Math.max(0.0, wx - ox), Math.max(0.0, wy - oy))
-            room.copy(outline = next)
+    val out = ArrayList<Grip>()
+    val outline = room.outline
+    if (outline != null && outline.size >= 3) {
+        // A long outline (a circle is 64 points) shows a spread of its corners, so
+        // the grips stay findable with a finger.
+        val step = maxOf(1, outline.size / 12)
+        var i = 0
+        while (i < outline.size) {
+            out.add(Grip(HANDLE_CORNER, i, Pt(outline[i].xCm + ox, outline[i].yCm + oy)))
+            i += step
         }
-        ShapeKind.CIRCLE -> {
-            val (w, h) = Shapes.size(room)
-            val cx = ox + w / 2.0
-            val cy = oy + h / 2.0
-            val r = Math.max(minCm, Math.max(Math.abs(wx - cx), Math.abs(wy - cy)))
-            room.copy(radiusCm = Math.round(r).toInt())
+        return out
+    }
+    val local = Shapes.outline(room)
+    if (local.size >= 3) {
+        local.forEachIndexed { i, p -> out.add(Grip(HANDLE_CORNER, i, Pt(p.xCm + ox, p.yCm + oy))) }
+        return out
+    }
+    val (w, h) = Shapes.size(room)
+    out.add(Grip(HANDLE_CORNER, 0, Pt(ox, oy)))
+    out.add(Grip(HANDLE_CORNER, 1, Pt(ox + w, oy)))
+    out.add(Grip(HANDLE_CORNER, 2, Pt(ox + w, oy + h)))
+    out.add(Grip(HANDLE_CORNER, 3, Pt(ox, oy + h)))
+    out.add(Grip(HANDLE_EDGE, 0, Pt(ox + w / 2.0, oy)))
+    out.add(Grip(HANDLE_EDGE, 1, Pt(ox + w, oy + h / 2.0)))
+    out.add(Grip(HANDLE_EDGE, 2, Pt(ox + w / 2.0, oy + h)))
+    out.add(Grip(HANDLE_EDGE, 3, Pt(ox, oy + h / 2.0)))
+    return out
+}
+
+/** The grip under his finger, or null. */
+private fun gripAt(room: Room, wx: Double, wy: Double, tolCm: Float): Grip? =
+    gripsOf(room).minByOrNull { Math.hypot(it.at.xCm - wx, it.at.yCm - wy) }
+        ?.takeIf { Math.hypot(it.at.xCm - wx, it.at.yCm - wy) <= tolCm.toDouble() }
+
+/** The shape's own points, frozen so he can move one of them. */
+private fun editablePoints(room: Room): MutableList<Pt> =
+    (room.outline ?: Shapes.outline(room)).toMutableList()
+
+/**
+ * The shape after one grip is pulled to a point on the plan. A corner moves, an edge
+ * grip adds a corner and moves it, and a side grip stretches the shape along one
+ * axis. The outline he makes is the shape from then on.
+ */
+private fun pulledTo(room: Room, grip: Grip, wx: Double, wy: Double): Room {
+    val ox = room.xCm.toDouble()
+    val oy = room.yCm.toDouble()
+    val lx = (wx - ox).coerceAtLeast(0.0)
+    val ly = (wy - oy).coerceAtLeast(0.0)
+    return when (grip.kind) {
+        HANDLE_CORNER -> {
+            val pts = editablePoints(room)
+            if (grip.index !in pts.indices) return room
+            pts[grip.index] = Pt(lx, ly)
+            room.copy(outline = pts)
         }
-        ShapeKind.TRIANGLE -> when (handle) {
-            1 -> room.copy(lengthCm = Math.round(len).toInt())
-            2 -> room.copy(widthCm = Math.round(dep).toInt())
-            else -> room.copy(lengthCm = Math.round(len).toInt(), widthCm = Math.round(dep).toInt())
-        }
-        ShapeKind.STEPPED -> {
-            val n = room.stepCount.coerceIn(1, 20)
-            when (handle) {
-                1 -> room.copy(stepWidthCm = Math.round(len / n).toInt().coerceAtLeast(1))
-                2 -> room.copy(stepDepthCm = Math.round(dep / n).toInt().coerceAtLeast(1))
-                3 -> room.copy(
-                    stepWidthCm = Math.round(len / n).toInt().coerceAtLeast(1),
-                    stepDepthCm = Math.round(dep / n).toInt().coerceAtLeast(1)
-                )
-                else -> room
+        HANDLE_EDGE -> {
+            val pts = editablePoints(room)
+            // The grip sits on the middle of a side of the box: split that side.
+            val at = when (grip.index) {
+                0 -> 0
+                1 -> 1
+                2 -> 2
+                else -> 3
             }
-        }
-        ShapeKind.ARC -> if (handle == 1 || handle == 3) {
-            room.copy(radiusCm = Math.round(len).toInt())
-        } else room
-        ShapeKind.RECT -> {
-            if (room.type.isCeiling) {
-                when (handle) {
-                    1 -> room.copy(lengthCm = Math.round(len).toInt())
-                    2 -> room.copy(widthCm = Math.round(dep).toInt())
-                    3 -> room.copy(lengthCm = Math.round(len).toInt(), widthCm = Math.round(dep).toInt())
-                    else -> room
-                }
-            } else {
-                if (handle == 1 || handle == 3) room.copy(lengthCm = Math.round(len).toInt()) else room
+            val boxW = pts.maxOf { it.xCm }
+            val boxH = pts.maxOf { it.yCm }
+            val insert = when (at) {
+                0 -> pts.indexOfFirst { Math.abs(it.yCm) < 0.001 }.coerceAtLeast(0) + 1
+                1 -> pts.size
+                2 -> pts.indexOfFirst { Math.abs(it.yCm - boxH) < 0.001 }.coerceAtLeast(0) + 1
+                else -> 0
             }
+            val pos = insert.coerceIn(0, pts.size)
+            pts.add(pos, Pt(lx, ly))
+            room.copy(outline = pts)
+        }
+        HANDLE_SIDE_X -> {
+            val pts = editablePoints(room)
+            val w0 = pts.maxOf { it.xCm }
+            if (w0 <= 0.0 || lx <= 0.0) return room
+            val k = lx / w0
+            room.copy(outline = pts.map { Pt(it.xCm * k, it.yCm) })
+        }
+        else -> {
+            val pts = editablePoints(room)
+            val h0 = pts.maxOf { it.yCm }
+            if (h0 <= 0.0 || ly <= 0.0) return room
+            val k = ly / h0
+            room.copy(outline = pts.map { Pt(it.xCm, it.yCm * k) })
         }
     }
 }

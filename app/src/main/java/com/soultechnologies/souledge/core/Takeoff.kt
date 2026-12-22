@@ -128,17 +128,17 @@ object Calc {
 
     /** The shape's own geometry, before any opening is taken off it. */
     fun geometryArea(room: Room): Double {
-        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.areaM2(room)
         val outline = room.outline
-        return if (outline != null && outline.size >= 3) {
-            polyAreaM2(outline)
-        } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0) {
-            (room.arcLengthCm / 100.0) * (room.widthCm / 100.0)
-        } else {
-            val l = room.lengthCm / 100.0
-            val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
-            l * other
+        // A shape he bent by hand is billed as he drew it, not as the preset it
+        // started from.
+        if (outline != null && outline.size >= 3) return polyAreaM2(outline)
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.areaM2(room)
+        if (room.type == WorkType.CURVE && room.arcLengthCm > 0) {
+            return (room.arcLengthCm / 100.0) * (room.widthCm / 100.0)
         }
+        val l = room.lengthCm / 100.0
+        val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
+        return l * other
     }
 
     /** What the doors and windows take off the shape. */
@@ -155,10 +155,10 @@ object Calc {
     fun area(room: Room): Double = max(0.0, geometryArea(room) - openingsArea(room))
 
     fun perimeter(room: Room): Double {
-        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.perimeterM(room)
-        if (room.type == WorkType.CURVE && room.arcLengthCm > 0) return room.arcLengthCm / 100.0
         val outline = room.outline
         if (outline != null && outline.size >= 3) return polyPerimeterM(outline)
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.perimeterM(room)
+        if (room.type == WorkType.CURVE && room.arcLengthCm > 0) return room.arcLengthCm / 100.0
         val l = room.lengthCm / 100.0
         val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
         return 2.0 * (l + other)

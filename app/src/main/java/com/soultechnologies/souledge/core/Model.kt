@@ -179,6 +179,19 @@ data class Room(
     val faces: Int get() = type.faces
 
     companion object {
+        /**
+         * The same outline stretched to a new width and depth, so a typed number
+         * moves the shape he drew instead of replacing it.
+         */
+        fun outlineScaledTo(outline: List<Pt>, wCm: Double, hCm: Double): List<Pt> {
+            val w0 = outline.maxOf { it.xCm }
+            val h0 = outline.maxOf { it.yCm }
+            if (w0 <= 0.0 || h0 <= 0.0) return outline
+            val kx = wCm / w0
+            val ky = hCm / h0
+            return outline.map { Pt(it.xCm * kx, it.yCm * ky) }
+        }
+
         /** Default waste per work type, from the market research. */
         fun defaultWaste(type: WorkType): Int = when (type) {
             WorkType.FLAT_CEILING -> 10

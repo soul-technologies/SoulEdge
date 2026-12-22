@@ -24,6 +24,10 @@ object Shapes {
      * the shape's own fields, everything else is generated here.
      */
     fun outline(room: Room): List<Pt> {
+        // An outline he edited with his finger is the shape, whatever kind it
+        // started as. Everything downstream reads this and nothing regenerates over
+        // his work.
+        room.outline?.takeIf { it.size >= 3 }?.let { return it }
         return when (room.shape) {
             ShapeKind.RECT -> {
                 val w = room.lengthCm.toDouble()
@@ -45,8 +49,7 @@ object Shapes {
             }
             ShapeKind.STEPPED -> stepped(room)
             ShapeKind.ARC -> arc(room)
-            ShapeKind.POLY -> room.outline?.takeIf { it.size >= 3 }
-                ?: listOf(Pt(0.0, 0.0), Pt(room.lengthCm.toDouble(), 0.0))
+            ShapeKind.POLY -> listOf(Pt(0.0, 0.0), Pt(room.lengthCm.toDouble(), 0.0))
         }
     }
 
