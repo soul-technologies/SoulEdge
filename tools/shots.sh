@@ -58,6 +58,7 @@ shot draw draw
 shot project project
 shot curve curve
 shot editor editor
+shot photoview photoview
 shot projects projects
 shot nested nested
 shot nestedoff nestedoff
