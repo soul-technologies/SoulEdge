@@ -135,6 +135,24 @@ fun ThreeDEditorScreen(
         (if (isolated != null) setOf(isolated!!) else all - hidden) intersect inLayer
     val selRoom = project.rooms.firstOrNull { it.id == selected }
     val drawing = drawingId != null
+    // Screenshot builds only: the readout is filled by running the real drag rule on
+    // three samples, so the numbers in the picture are the numbers the rule produces.
+    // The gesture itself is proven by the device test, not by this picture.
+    LaunchedEffect(demoDrag) {
+        if (!demoDrag) return@LaunchedEffect
+        val d = ShapeDrag(
+            ground = { x, y -> Pt(x.toDouble(), y.toDouble()) },
+            moveBy = { _, _ -> }
+        )
+        d.down(0f, 0f)
+        d.move(20f, 0f)
+        d.move(120f, 30f)
+        d.move(320f, 130f)
+        movedX = d.totalX
+        movedY = d.totalY
+        dragging = true
+    }
+
     // Once he stops drawing, the marker goes: it describes the corner he is placing now.
     LaunchedEffect(drawing) { if (!drawing) angleLocked = false }
 
@@ -303,7 +321,6 @@ fun ThreeDEditorScreen(
                 project = project,
                 modifier = Modifier.fillMaxSize(),
                 resetKey = resetKey,
-                demoDrag = demoDrag,
                 initialPitch = pitch,
                 visible = visible,
                 onPick = { id ->
