@@ -264,6 +264,7 @@ fun SoulEdgeShell(
                     slowMotion = shot == "motion"
                 )
                 Dest.Draw -> DrawScreen(
+                    photoPath = state.working?.backdrop?.path,
                     demo = shot == "draw",
                     onCancel = { back() },
                     onDone = { poly ->
@@ -383,6 +384,7 @@ fun SoulEdgeShell(
                     slowMotion = shot == "motion"
                 )
                 Dest.Draw -> DrawScreen(
+                    photoPath = state.working?.backdrop?.path,
                     demo = shot == "draw",
                     onCancel = { back() },
                     onDone = { poly ->

@@ -62,7 +62,9 @@ private data class Edge(val horizontal: Boolean, val lengthCm: Double)
 fun DrawScreen(
     onCancel: () -> Unit,
     onDone: (List<Pt>) -> Unit,
-    demo: Boolean = false
+    demo: Boolean = false,
+    /** The job's photo, if there is one: he traces the ceiling's edge in the picture. */
+    photoPath: String? = null
 ) {
     var canvasSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var stroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
@@ -138,7 +140,29 @@ fun DrawScreen(
                     )
                 }
         ) {
+            val photo: androidx.compose.ui.graphics.ImageBitmap? = remember(photoPath) {
+                photoPath?.let { JobPhotos.load(it, 2000)?.asImageBitmap() }
+            }
             Canvas(Modifier.fillMaxSize()) {
+                // The photo goes under his finger: he draws over the room itself, so
+                // the edge he traces is the edge in the picture.
+                val img = photo
+                if (img != null && canvasSize.width > 0 && canvasSize.height > 0) {
+                    val fit = minOf(
+                        canvasSize.width.toFloat() / img.width,
+                        canvasSize.height.toFloat() / img.height
+                    )
+                    val w = (img.width * fit).toInt()
+                    val h = (img.height * fit).toInt()
+                    drawImage(
+                        image = img,
+                        dstOffset = androidx.compose.ui.unit.IntOffset(
+                            (canvasSize.width - w) / 2,
+                            (canvasSize.height - h) / 2
+                        ),
+                        dstSize = androidx.compose.ui.unit.IntSize(w, h)
+                    )
+                }
                 if (stroke.size > 1) {
                     val p = Path()
                     stroke.forEachIndexed { i, o ->
