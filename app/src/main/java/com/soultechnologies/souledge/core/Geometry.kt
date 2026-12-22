@@ -146,7 +146,12 @@ object Geometry {
         val l2 = acx * acx + acy * acy
         if (l2 <= 0.0) return -1
         val t = ((b.xCm - a.xCm) * acx + (b.yCm - a.yCm) * acy) / l2
-        return if (t > 0.35 && t < 0.65) i + 1 else -1
+        if (t <= 0.3 || t >= 0.7) return -1
+        // A bend adds almost no length to the two halves; a corner adds a lot. That
+        // is what tells the two apart, whatever the shape's proportions.
+        val chord = Math.sqrt(l2)
+        val walked = Math.hypot(b.xCm - a.xCm, b.yCm - a.yCm) + Math.hypot(c.xCm - b.xCm, c.yCm - b.yCm)
+        return if ((walked - chord) / chord < 0.12) i + 1 else -1
     }
 
     /** How far a side is bowed out from its own ends, in cm. Zero when it is straight. */

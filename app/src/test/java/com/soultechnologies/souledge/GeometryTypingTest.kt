@@ -102,8 +102,12 @@ class BendTest {
 
     @Test
     fun aBentShapeIsBilledFromItsOwnOutline() {
-        val bent = Geometry.withSideBent(square, 0, 100.0)
-        // Bowing one side out adds area, and the takeoff sees it.
-        assertTrue(Calc.polyAreaM2(bent) > Calc.polyAreaM2(square))
+        val straightArea = Calc.polyAreaM2(square)
+        // Bowed outward (away from the shape's inside) it adds area.
+        val out = Geometry.withSideBent(square, 0, -100.0)
+        assertTrue(Calc.polyAreaM2(out) > straightArea)
+        // Bowed inward it takes area away, and the takeoff follows it both ways.
+        val inside = Geometry.withSideBent(square, 0, 100.0)
+        assertTrue(Calc.polyAreaM2(inside) < straightArea)
     }
 }
