@@ -1219,8 +1219,8 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
                 ShapeKind.POLY -> Column {
                     Text(
                         tr(
-                            "المضلع الحر بيتعمل بالصبع من كارت الرسمة تحت (ارسم بإيدك).",
-                            "A free polygon is drawn with a finger from the plan card below (Draw it)."
+                            "المضلع الحر بيتعمل بالصبع من كارت الرسمة تحت. على الرسمة: دوس على النقطة تشيلها، دوس على الضلع تضيف نقطة، واسحب أي نقطة تحركها.",
+                            "A free polygon is drawn with a finger from the plan card below. On the plan: tap a point to take it out, tap an edge to add one, and pull any point to move it."
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextLow

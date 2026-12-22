@@ -234,8 +234,28 @@ class AppState(val store: Store) {
         store.saveProjects(projects)
     }
 
+    /**
+     * Resizes a shape while a handle is being dragged. Same rule as moving: the
+     * screen stays live and the disk waits for the finger to lift.
+     */
+    fun resizeRoomLive(index: Int, room: Room) {
+        val p = working ?: return
+        if (dragStart == null) dragStart = p
+        val rooms = p.rooms.toMutableList()
+        if (index !in rooms.indices) return
+        rooms[index] = room
+        val next = p.copy(rooms = rooms)
+        working = next
+        val list = projects.toMutableList()
+        val i = list.indexOfFirst { it.id == next.id }
+        if (i >= 0) {
+            list[i] = next
+            projects = list
+        }
+    }
+
     /** Saves the working project after a drag and re-reads where the shape landed. */
-    fun persistMoved(index: Int) {
+    fun persistMoved(index: Int, labelAr: String = "تحريك", labelEn: String = "Move a shape") {
         val from = dragStart
         autoParent(index)
         store.saveProjects(projects)
@@ -244,8 +264,8 @@ class AppState(val store: Store) {
             val name = after.rooms.getOrNull(index)?.let { shapeLabel(it) } ?: "شكل"
             history = History.add(history, EditStep(
                 id = "e-" + System.currentTimeMillis() + "-" + history.size,
-                labelAr = "تحريك $name",
-                labelEn = "Move a shape",
+                labelAr = "$labelAr $name",
+                labelEn = labelEn,
                 before = from,
                 after = after
             ))

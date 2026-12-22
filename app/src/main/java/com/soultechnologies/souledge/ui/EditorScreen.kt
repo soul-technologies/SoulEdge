@@ -70,6 +70,7 @@ import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Shapes
 import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.WorkType
 import com.soultechnologies.souledge.ui.theme.Arabic
@@ -302,7 +303,28 @@ fun EditorScreen(
                                 measure.add(Pt(wx, wy))
                                 if (measure.size == 2) measuring = true
                             } else {
-                                selected = Layout.hitTestDeep(r, wx, wy)
+                                val sel = selectedState.value
+                                val selRoom = r.getOrNull(sel)
+                                val tol = 16f / ps.scale
+                                // A drawn outline is his to change: tap a point to take
+                                // it out, tap an edge to put one in, tap it to select it.
+                                if (selRoom != null && selRoom.shape == ShapeKind.POLY) {
+                                    val pts = selRoom.outline
+                                    val near = pts?.indexOfFirst {
+                                        Math.hypot(it.xCm - wx, it.yCm - wy) < tol
+                                    } ?: -1
+                                    if (near >= 0 && (pts?.size ?: 0) > 3) {
+                                        val next = pts!!.toMutableList()
+                                        next.removeAt(near)
+                                        state.updateRoom(sel, selRoom.copy(outline = next))
+                                    } else {
+                                        val added = addPointNear(selRoom, wx, wy, tol)
+                                        if (added != null) state.updateRoom(sel, added)
+                                        else selected = Layout.hitTestDeep(r, wx, wy)
+                                    }
+                                } else {
+                                    selected = Layout.hitTestDeep(r, wx, wy)
+                                }
                             }
                         }
                     }
@@ -312,6 +334,8 @@ fun EditorScreen(
                         while (true) {
                             var mode = 0
                             var target = -1
+                            var handleIdx = -1
+                            var startRoom: Room? = null
                             detectTransformGestures { centroid, pan, zoomDelta, _ ->
                                 if (scaleState.value) {
                                     panX += pan.x
@@ -324,16 +348,29 @@ fun EditorScreen(
                                     size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
                                     r, photoState.value, zoomState.value, panXState.value, panYState.value
                                 )
+                                val wx = ((centroid.x - ps.ox) / ps.scale).toDouble()
+                                val wy = ((centroid.y - ps.oy) / ps.scale).toDouble()
                                 if (mode == 0) {
-                                    val hit = Layout.hitTestDeep(
-                                        r,
-                                        ((centroid.x - ps.ox) / ps.scale).toDouble(),
-                                        ((centroid.y - ps.oy) / ps.scale).toDouble()
-                                    )
-                                    mode = if (hit >= 0 && hit == selectedState.value && zoomDelta == 1f) 1 else 2
-                                    target = hit
+                                    // A handle on the selected shape comes before
+                                    // anything else the finger could mean.
+                                    val selRoom = r.getOrNull(selectedState.value)
+                                    val h = if (selRoom != null && zoomDelta == 1f) {
+                                        handleAt(selRoom, wx, wy, 16f / ps.scale)
+                                    } else -1
+                                    if (h >= 0 && selRoom != null) {
+                                        mode = 3
+                                        handleIdx = h
+                                        startRoom = selRoom
+                                        target = selectedState.value
+                                    } else {
+                                        val hit = Layout.hitTestDeep(r, wx, wy)
+                                        mode = if (hit >= 0 && hit == selectedState.value && zoomDelta == 1f) 1 else 2
+                                        target = hit
+                                    }
                                 }
-                                if (mode == 1 && target >= 0) {
+                                if (mode == 3 && target >= 0 && startRoom != null) {
+                                    state.resizeRoomLive(target, resizeTo(startRoom!!, handleIdx, wx, wy))
+                                } else if (mode == 1 && target >= 0) {
                                     // 5 cm steps, so his numbers stay round.
                                     val sx = Math.round((pan.x / ps.scale) / 5.0) * 5.0
                                     val sy = Math.round((pan.y / ps.scale) / 5.0) * 5.0
@@ -344,7 +381,11 @@ fun EditorScreen(
                                     zoom = (zoom * zoomDelta).coerceIn(0.4f, 6f)
                                 }
                             }
-                            if (mode == 1 && target >= 0) state.persistMoved(target)
+                            if (mode == 3 && target >= 0) {
+                                state.persistMoved(target, "تعديل", "Resize a shape")
+                            } else if (mode == 1 && target >= 0) {
+                                state.persistMoved(target)
+                            }
                         }
                     }
             ) {
@@ -443,6 +484,19 @@ fun EditorScreen(
                     val st2 = TextStyle(fontFamily = Arabic, fontSize = 10.sp, color = TextMid)
                     val m2 = measurer.measure(dims, st2)
                     drawText(measurer, dims, topLeft = Offset(cx - m2.size.width / 2f, cy + 2.dp.toPx()), style = st2)
+                }
+
+                // The handles on the selected shape: pull one and that number changes.
+                if (!scaleMode) {
+                    rooms.getOrNull(selected)?.let { sel ->
+                        handlesOf(sel).forEach { h ->
+                            val hx = ox + h.xCm.toFloat() * scale
+                            val hy = oy + h.yCm.toFloat() * scale
+                            val r = 6.dp.toPx()
+                            drawCircle(Ink, r + 1.5.dp.toPx(), Offset(hx, hy))
+                            drawCircle(Mint, r, Offset(hx, hy))
+                        }
+                    }
                 }
 
                 // The two points he marked for the scale, and the line between them.
@@ -1352,4 +1406,113 @@ private fun ConfirmDeleteJob(name: String, onCancel: () -> Unit, onDelete: () ->
             }
         }
     }
+}
+
+/**
+ * The handles of a shape, in plan centimetres: its corners, or for a drawn
+ * outline each of his own points. Pulling one writes the field it belongs to.
+ */
+private fun handlesOf(room: Room): List<Pt> {
+    val ox = room.xCm.toDouble()
+    val oy = room.yCm.toDouble()
+    if (room.shape == ShapeKind.POLY) return Layout.footprint(room)
+    val (w, h) = Shapes.size(room)
+    if (room.shape == ShapeKind.TRIANGLE) {
+        return listOf(Pt(ox, oy), Pt(ox + w, oy), Pt(ox, oy + h))
+    }
+    return listOf(Pt(ox, oy), Pt(ox + w, oy), Pt(ox, oy + h), Pt(ox + w, oy + h))
+}
+
+/** Which handle sits under a finger, or -1. */
+private fun handleAt(room: Room, wx: Double, wy: Double, tolCm: Float): Int {
+    val list = handlesOf(room)
+    return list.indexOfFirst { Math.hypot(it.xCm - wx, it.yCm - wy) <= tolCm.toDouble() }
+}
+
+/**
+ * The shape after one of its handles is pulled to a point on the plan. Only the
+ * numbers behind that handle change, and they never drop below 10 cm.
+ */
+private fun resizeTo(room: Room, handle: Int, wx: Double, wy: Double): Room {
+    val ox = room.xCm.toDouble()
+    val oy = room.yCm.toDouble()
+    val minCm = 10.0
+    val len = Math.max(minCm, wx - ox)
+    val dep = Math.max(minCm, wy - oy)
+    return when (room.shape) {
+        ShapeKind.POLY -> {
+            val pts = room.outline ?: return room
+            if (handle !in pts.indices) return room
+            val next = pts.toMutableList()
+            next[handle] = Pt(Math.max(0.0, wx - ox), Math.max(0.0, wy - oy))
+            room.copy(outline = next)
+        }
+        ShapeKind.CIRCLE -> {
+            val (w, h) = Shapes.size(room)
+            val cx = ox + w / 2.0
+            val cy = oy + h / 2.0
+            val r = Math.max(minCm, Math.max(Math.abs(wx - cx), Math.abs(wy - cy)))
+            room.copy(radiusCm = Math.round(r).toInt())
+        }
+        ShapeKind.TRIANGLE -> when (handle) {
+            1 -> room.copy(lengthCm = Math.round(len).toInt())
+            2 -> room.copy(widthCm = Math.round(dep).toInt())
+            else -> room.copy(lengthCm = Math.round(len).toInt(), widthCm = Math.round(dep).toInt())
+        }
+        ShapeKind.STEPPED -> {
+            val n = room.stepCount.coerceIn(1, 20)
+            when (handle) {
+                1 -> room.copy(stepWidthCm = Math.round(len / n).toInt().coerceAtLeast(1))
+                2 -> room.copy(stepDepthCm = Math.round(dep / n).toInt().coerceAtLeast(1))
+                3 -> room.copy(
+                    stepWidthCm = Math.round(len / n).toInt().coerceAtLeast(1),
+                    stepDepthCm = Math.round(dep / n).toInt().coerceAtLeast(1)
+                )
+                else -> room
+            }
+        }
+        ShapeKind.ARC -> if (handle == 1 || handle == 3) {
+            room.copy(radiusCm = Math.round(len).toInt())
+        } else room
+        ShapeKind.RECT -> {
+            if (room.type.isCeiling) {
+                when (handle) {
+                    1 -> room.copy(lengthCm = Math.round(len).toInt())
+                    2 -> room.copy(widthCm = Math.round(dep).toInt())
+                    3 -> room.copy(lengthCm = Math.round(len).toInt(), widthCm = Math.round(dep).toInt())
+                    else -> room
+                }
+            } else {
+                if (handle == 1 || handle == 3) room.copy(lengthCm = Math.round(len).toInt()) else room
+            }
+        }
+    }
+}
+
+/** Puts a new point on the edge nearest the finger, for a drawn outline. */
+private fun addPointNear(room: Room, wx: Double, wy: Double, tolCm: Float): Room? {
+    val pts = room.outline ?: return null
+    if (pts.size < 3) return null
+    val ox = room.xCm.toDouble()
+    val oy = room.yCm.toDouble()
+    var best = -1
+    var bestD = Double.MAX_VALUE
+    for (i in pts.indices) {
+        val a = pts[i]
+        val b = pts[(i + 1) % pts.size]
+        val vx = b.xCm - a.xCm
+        val vy = b.yCm - a.yCm
+        val l2 = vx * vx + vy * vy
+        val t = if (l2 <= 0.0) 0.0 else (((wx - ox) - a.xCm) * vx + ((wy - oy) - a.yCm) * vy) / l2
+        val tc = t.coerceIn(0.0, 1.0)
+        val d = Math.hypot((wx - ox) - (a.xCm + vx * tc), (wy - oy) - (a.yCm + vy * tc))
+        if (d < bestD) {
+            bestD = d
+            best = i
+        }
+    }
+    if (best < 0 || bestD > tolCm.toDouble()) return null
+    val next = pts.toMutableList()
+    next.add(best + 1, Pt(wx - ox, wy - oy))
+    return room.copy(outline = next)
 }
