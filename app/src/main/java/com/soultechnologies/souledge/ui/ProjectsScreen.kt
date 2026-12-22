@@ -83,7 +83,14 @@ fun ProjectsScreen(
     var renaming by remember { mutableStateOf<Project?>(null) }
     var deleting by remember { mutableStateOf<Project?>(null) }
 
-    val projects = state.projects
+    var search by remember { mutableStateOf("") }
+    val allProjects = state.projects
+    // He looks for a job by the customer's name as often as by the job's name.
+    val projects = if (search.isBlank()) allProjects else allProjects.filter {
+        it.name.contains(search, ignoreCase = true) ||
+            it.customer.contains(search, ignoreCase = true) ||
+            it.customerPhone.contains(search)
+    }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
@@ -132,6 +139,15 @@ fun ProjectsScreen(
                 )
             }
         } else {
+            if (allProjects.size > 1) {
+                TextFieldRow(
+                    label = tr("دوّر على شغل", "Find a job"),
+                    value = search,
+                    placeholder = tr("اسم العميل أو اسم الشغل", "Customer or job name"),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    onChange = { search = it }
+                )
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
@@ -323,6 +339,14 @@ private fun JobRow(project: Project, prices: com.soultechnologies.souledge.core.
                     style = MaterialTheme.typography.titleMedium,
                     color = TextHi
                 )
+                if (project.customer.isNotBlank()) {
+                    Text(
+                        project.customer,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mint
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
                 Spacer(Modifier.height(3.dp))
                 Text(
                     tr(
