@@ -1412,4 +1412,6 @@ private fun DetailsCard(room: Room, onChange: (Room) -> Unit) {
     }
 }
 
+/** The detail's name in the app's language, read where the language lives. */
+@Composable
 private fun detailName(k: DetailKind): String = tr(Details.nameAr(k), Details.nameEn(k))
