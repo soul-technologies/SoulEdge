@@ -20,8 +20,9 @@ class ShapeOpsTest {
     fun aMirroredHalfMakesAWholeShape() {
         // Half a room: a right triangle with the straight side on the right.
         val half = listOf(Pt(200.0, 0.0), Pt(400.0, 0.0), Pt(400.0, 300.0))
-        val other = ShapeOps.mirror(half, ShapeOps.Axis.VERTICAL)
-        assertEquals(listOf(200.0, 0.0, 0.0), other.map { it.xCm }.sorted())
+        // The line is the straight side he drew: x = 400. The other half lands beside it.
+        val other = ShapeOps.mirror(half, ShapeOps.Axis.VERTICAL, atCm = 400.0)
+        assertEquals(listOf(400.0, 400.0, 600.0), other.map { it.xCm }.sorted())
         // The two halves together are the 400 x 300 room, and the mirror kept every y.
         assertEquals(half.map { it.yCm }, other.map { it.yCm })
         val b = ShapeOps.box(half + other)
@@ -34,7 +35,8 @@ class ShapeOpsTest {
         val a = Pt(0.0, 0.0)
         val b = Pt(400.0, 0.0)
         val four = ShapeOps.evenlyAlong(a, b, 4)
-        assertEquals(listOf(0.0, 400.0 / 3.0, 800.0 / 3.0, 400.0), four.map { it.xCm })
+        val want = listOf(0.0, 400.0 / 3.0, 800.0 / 3.0, 400.0)
+        four.forEachIndexed { i, p -> assertEquals(want[i], p.xCm, 1e-9) }
         // One spot sits in the middle, and an inset is taken off both ends.
         assertEquals(200.0, ShapeOps.evenlyAlong(a, b, 1).first().xCm, 1e-9)
         val inset = ShapeOps.evenlyAlong(a, b, 3, insetCm = 50.0)

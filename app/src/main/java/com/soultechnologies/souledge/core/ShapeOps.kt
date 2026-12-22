@@ -28,13 +28,21 @@ object ShapeOps {
      * The other half of a shape he drew half of. The mirror line runs through the
      * middle of what he drew, so the result sits next to it and the two halves meet.
      */
-    fun mirror(outline: List<Pt>, axis: Axis): List<Pt> {
+    fun mirror(outline: List<Pt>, axis: Axis, atCm: Double = Double.NaN): List<Pt> {
         if (outline.isEmpty()) return outline
         val b = box(outline)
+        // The line is his to place: the edge he is mirroring about, in centimetres.
+        // With no line given, the middle of what he drew is the line.
+        val line = if (atCm.isNaN()) {
+            when (axis) {
+                Axis.VERTICAL -> (b.minX + b.maxX) / 2.0
+                Axis.HORIZONTAL -> (b.minY + b.maxY) / 2.0
+            }
+        } else atCm
         return outline.map { p ->
             when (axis) {
-                Axis.VERTICAL -> Pt(b.minX + b.maxX - p.xCm, p.yCm)
-                Axis.HORIZONTAL -> Pt(p.xCm, b.minY + b.maxY - p.yCm)
+                Axis.VERTICAL -> Pt(2.0 * line - p.xCm, p.yCm)
+                Axis.HORIZONTAL -> Pt(p.xCm, 2.0 * line - p.yCm)
             }
         }
     }
@@ -132,43 +140,41 @@ object ShapeOps {
         if (outline.size < 3) return listOf(outline)
         val dx = p2.xCm - p1.xCm
         val dy = p2.yCm - p1.yCm
-        val len = Math.hypot(dx, dy)
-        if (len < 1e-9) return listOf(outline)
-        // Far enough to cover the shape wherever it sits relative to the line.
-        val b = box(outline)
-        val reach = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) * 4.0 + 100.0
-        val ux = dx / len
-        val uy = dy / len
-        val nx = -uy
-        val ny = ux
-        val a1 = Pt(p1.xCm - ux * reach, p1.yCm - uy * reach)
-        val a2 = Pt(p1.xCm + ux * reach, p1.yCm + uy * reach)
-        val sideOne = listOf(
-            Pt(a1.xCm - nx * reach, a1.yCm - ny * reach),
-            Pt(a2.xCm - nx * reach, a2.yCm - ny * reach),
-            a2,
-            a1
-        )
-        val sideTwo = listOf(
-            Pt(a1.xCm + nx * reach, a1.yCm + ny * reach),
-            Pt(a2.xCm + nx * reach, a2.yCm + ny * reach),
-            a2,
-            a1
-        )
-        val out = ArrayList<List<Pt>>(2)
-        listOf(sideOne, sideTwo).forEach { half ->
-            try {
-                val res = PolygonBoolean.difference(toBool(outline), toBool(half))
-                res.polygons.forEach { poly ->
-                    if (poly.outer.size >= 3) out.add(poly.outer.map { Pt(it.x, it.y) })
-                }
-            } catch (e: com.soultechnologies.souledge.core.bool.GeometryOverlayException) {
-                // The boundary could not be closed. He gets nothing rather than half a
-                // shape: a piece with a missing area would go straight into his price.
-                return listOf(outline)
+        if (Math.hypot(dx, dy) < 1e-9) return listOf(outline)
+        val left = clipHalfPlane(outline, p1, p2, keepLeft = true)
+        val right = clipHalfPlane(outline, p1, p2, keepLeft = false)
+        val pieces = listOf(left, right).filter { it.size >= 3 && area(it) > 1e-6 }
+        // Nothing was cut, or the line missed the shape: he keeps his shape whole
+        // rather than getting a piece with a missing area in his price.
+        return if (pieces.size < 2) listOf(outline) else pieces
+    }
+
+    /**
+     * The part of a polygon on one side of the line through [p1] and [p2], by
+     * clipping each edge against that line. Every square centimetre ends up on
+     * exactly one side, which is why the two pieces add back to the whole.
+     */
+    fun clipHalfPlane(poly: List<Pt>, p1: Pt, p2: Pt, keepLeft: Boolean): List<Pt> {
+        if (poly.size < 3) return emptyList()
+        val dx = p2.xCm - p1.xCm
+        val dy = p2.yCm - p1.yCm
+        fun side(p: Pt): Double {
+            val v = dx * (p.yCm - p1.yCm) - dy * (p.xCm - p1.xCm)
+            return if (keepLeft) v else -v
+        }
+        val out = ArrayList<Pt>(poly.size + 2)
+        for (i in poly.indices) {
+            val a = poly[i]
+            val b = poly[(i + 1) % poly.size]
+            val sa = side(a)
+            val sb = side(b)
+            if (sa >= 0) out.add(a)
+            if ((sa > 0 && sb < 0) || (sa < 0 && sb > 0)) {
+                val t = sa / (sa - sb)
+                out.add(Pt(a.xCm + (b.xCm - a.xCm) * t, a.yCm + (b.yCm - a.yCm) * t))
             }
         }
-        return if (out.isEmpty()) listOf(outline) else out
+        return out
     }
 
     /** The area of an outline, by the shoelace rule, in square centimetres. */
