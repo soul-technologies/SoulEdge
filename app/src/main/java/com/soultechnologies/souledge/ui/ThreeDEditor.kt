@@ -90,7 +90,11 @@ fun ThreeDEditorScreen(
     onNudgeShape: (String, Int, Int) -> Unit = { _, _, _ -> },
     onPullCorner: (String, Int, Pt) -> Unit = { _, _, _ -> },
     onBendSide: (String, Int, Double) -> Unit = { _, _, _ -> },
-    onEditEnd: (String) -> Unit = {}
+    onEditEnd: (String) -> Unit = {},
+    /** Repeat the shape he picked in a grid, at the spacing he types. */
+    onRepeatGrid: (String, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    /** Spread copies of it evenly across a span. */
+    onRepeatEvenly: (String, Int, Int) -> Unit = { _, _, _ -> }
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
@@ -408,7 +412,9 @@ fun ThreeDEditorScreen(
                     onOpen = { onOpenRoom(selRoom) },
                     onAddInside = { onAddInside(selRoom.id) },
                     onLock = { locked -> onLockShape(selRoom.id, locked) },
-                    onNudge = { dx, dy -> onNudgeShape(selRoom.id, dx, dy) }
+                    onNudge = { dx, dy -> onNudgeShape(selRoom.id, dx, dy) },
+                    onRepeatGrid = { rows, cols, gap -> onRepeatGrid(selRoom.id, rows, cols, gap) },
+                    onRepeatEvenly = { count, span -> onRepeatEvenly(selRoom.id, count, span) }
                 )
             } else {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -499,9 +505,16 @@ private fun SelectedPanel(
     onSurface: (com.soultechnologies.souledge.core.Surface) -> Unit,
     onOffset: (Int) -> Unit,
     onTurn: (Int) -> Unit,
-    onFlip: () -> Unit
+    onFlip: () -> Unit,
+    onRepeatGrid: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onRepeatEvenly: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val index = project.rooms.indexOfFirst { it.id == room.id }
+    var rows by remember { mutableIntStateOf(1) }
+    var cols by remember { mutableIntStateOf(3) }
+    var gap by remember { mutableIntStateOf(20) }
+    var spread by remember { mutableIntStateOf(4) }
+    var span by remember { mutableIntStateOf(400) }
     val name = room.name.ifBlank { typeName(room.type) }
     val area = Calc.netArea(room, project.rooms)
     Column(
@@ -514,6 +527,28 @@ private fun SelectedPanel(
                 Fmt.n1(area) + " م²",
                 style = MaterialTheme.typography.labelMedium,
                 color = Mint
+            )
+        }
+        // How far this shape sits from the nearest other one. Read from the two
+        // outlines, so it is the real gap between them and not a guess from the boxes.
+        val nearest = project.rooms.filter { it.id != room.id }.minByOrNull { other ->
+            com.soultechnologies.souledge.core.ShapeOps.distance(
+                com.soultechnologies.souledge.core.Shapes.outline(room),
+                com.soultechnologies.souledge.core.Shapes.outline(other)
+            )
+        }
+        if (nearest != null) {
+            val gap = com.soultechnologies.souledge.core.ShapeOps.distance(
+                com.soultechnologies.souledge.core.Shapes.outline(room),
+                com.soultechnologies.souledge.core.Shapes.outline(nearest)
+            )
+            Text(
+                tr(
+                    "أقرب شكل على بُعد " + Fmt.n1(gap) + " سم",
+                    "Nearest shape is " + Fmt.n1(gap) + " cm away"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = Tokens.quiet
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -530,6 +565,21 @@ private fun SelectedPanel(
                 { onLock(!room.locked) }
             )
             ActionChip(tr("امسح", "Delete"), Bad, onDelete)
+        }
+        Spacer(Modifier.height(10.dp))
+        // Repeat: a row of spots or a grid of light openings, in one action, with the
+        // spacing his. The copies are normal shapes he can edit one by one.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumField(tr("صفوف", "Rows"), rows, "", Modifier.weight(1f)) { rows = it.coerceIn(1, 20) }
+            NumField(tr("أعمدة", "Cols"), cols, "", Modifier.weight(1f)) { cols = it.coerceIn(1, 20) }
+            NumField(tr("المسافة", "Gap"), gap, "سم", Modifier.weight(1f)) { gap = it.coerceIn(0, 500) }
+            ActionChip(tr("كرر", "Repeat"), Mint) { onRepeatGrid(rows, cols, gap) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumField(tr("عدد", "Count"), spread, "", Modifier.weight(1f)) { spread = it.coerceIn(2, 20) }
+            NumField(tr("على مسافة", "Across"), span, "سم", Modifier.weight(1f)) { span = it.coerceIn(10, 2000) }
+            ActionChip(tr("وزّع بالتساوي", "Spread evenly"), TextHi) { onRepeatEvenly(spread, span) }
         }
         Spacer(Modifier.height(10.dp))
         // Sizes: his numbers, typed or nudged.

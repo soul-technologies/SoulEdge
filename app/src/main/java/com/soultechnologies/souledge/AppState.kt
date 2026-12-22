@@ -305,6 +305,44 @@ class AppState(val store: Store) {
     }
 
     /**
+     * Copies one shape [count] times, spread evenly across [spanCm] along the plan.
+     * The gaps come out equal by arithmetic, not by eye, so a row of spots is even
+     * whatever he typed for the span.
+     */
+    fun repeatEvenly(index: Int, count: Int, spanCm: Int) {
+        val p = working ?: return
+        val src = p.rooms.getOrNull(index) ?: return
+        val n = count.coerceIn(2, 20)
+        val span = spanCm.coerceAtLeast(10)
+        val pts = com.soultechnologies.souledge.core.ShapeOps.evenlyAlong(
+            com.soultechnologies.souledge.core.Pt(src.xCm.toDouble(), src.yCm.toDouble()),
+            com.soultechnologies.souledge.core.Pt(src.xCm + span.toDouble(), src.yCm.toDouble()),
+            n
+        )
+        if (pts.size < 2) return
+        val stamp = System.currentTimeMillis()
+        val made = ArrayList<Room>(pts.size - 1)
+        pts.drop(1).forEachIndexed { i, at ->
+            val dxi = Math.round(at.xCm).toInt() - src.xCm
+            val dyi = Math.round(at.yCm).toInt() - src.yCm
+            made.add(
+                src.copy(
+                    id = src.id + "-e" + stamp + "-" + (i + 1),
+                    name = shapeLabel(src) + " " + (i + 2),
+                    xCm = src.xCm + dxi,
+                    yCm = src.yCm + dyi,
+                    parentId = null,
+                    obstacles = src.obstacles.map {
+                        it.copy(id = it.id + "-e$i", xCm = it.xCm + dxi, yCm = it.yCm + dyi)
+                    },
+                    openings = src.openings.map { it.copy(id = it.id + "-e$i") }
+                )
+            )
+        }
+        change("توزيع ${shapeLabel(src)}", "Spread a shape") { pr -> pr.copy(rooms = pr.rooms + made) }
+    }
+
+    /**
      * Moves a shape on the plan. The numbers follow the takeoff, not the position,
      * so this only changes where the shape is drawn.
      *

@@ -161,6 +161,14 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.duplicateRoom(i)
                     },
+                    onRepeatGrid = { id, r, c, g ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.repeatGrid(i, r, c, g, g)
+                    },
+                    onRepeatEvenly = { id, count, span ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.repeatEvenly(i, count, span)
+                    },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
@@ -312,6 +320,14 @@ fun SoulEdgeShell(
                     onDuplicateRoom = { id ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.duplicateRoom(i)
+                    },
+                    onRepeatGrid = { id, r, c, g ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.repeatGrid(i, r, c, g, g)
+                    },
+                    onRepeatEvenly = { id, count, span ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.repeatEvenly(i, count, span)
                     },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
