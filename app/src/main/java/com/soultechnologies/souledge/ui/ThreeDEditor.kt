@@ -101,6 +101,9 @@ fun ThreeDEditorScreen(
     note: String? = null
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
+    // Where the camera settles: above the job, or under it looking up the way the
+    // customer standing in the room looks at the ceiling.
+    var pitch by remember { mutableFloatStateOf(28f) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
     var isolated by remember { mutableStateOf<String?>(null) }
     // The layer he is looking at. It changes what the picture shows and nothing else:
@@ -151,7 +154,10 @@ fun ThreeDEditorScreen(
             onBack = onBack,
             action = {
                 Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { resetKey++ },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                        pitch = 28f
+                        resetKey++
+                    },
                     color = Surface2,
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -252,11 +258,32 @@ fun ThreeDEditorScreen(
             }
         }
 
+        // The customer's view: from under the job, looking up at what he is buying.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Pill(text = tr("من فوق", "From above"), selected = pitch >= 0f) {
+                pitch = 28f
+                resetKey++
+            }
+            Pill(text = tr("من تحت", "From below"), selected = pitch < 0f) {
+                pitch = -34f
+                resetKey++
+            }
+            Text(
+                tr("زي ما العميل واقف في الأوضة", "The way the customer sees it"),
+                style = MaterialTheme.typography.labelSmall,
+                color = Tokens.quiet
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp))) {
             Project3DView(
                 project = project,
                 modifier = Modifier.fillMaxSize(),
                 resetKey = resetKey,
+                initialPitch = pitch,
                 visible = visible,
                 onPick = { id ->
                     // A tap on a shape selects it, whatever tool is in his hand.
