@@ -62,11 +62,14 @@ class ShapeDragTest {
         drag.move(20f, 0f)
         drag.move(120f, 30f)
         drag.move(220f, 130f)
-        // The readout's distance is the true distance the shape travelled.
+        // The anchor is where the slop ended, so the shape travels from there:
+        // 220-20 across and 130-0 down. The readout's distance is that true travel.
         val seen = "moved to x=" + rec.x + " y=" + rec.y + " in " + rec.calls + " steps"
         assertEquals(seen, 200.0, rec.x, 1e-9)
-        assertEquals(seen, 100.0, rec.y, 1e-9)
-        assertEquals(seen, Math.hypot(200.0, 100.0), Math.hypot(rec.x, rec.y), 1e-9)
+        assertEquals(seen, 130.0, rec.y, 1e-9)
+        assertEquals(seen, Math.hypot(200.0, 130.0), Math.hypot(rec.x, rec.y), 1e-9)
+        assertEquals(seen, rec.x, drag.totalX, 1e-9)
+        assertEquals(seen, rec.y, drag.totalY, 1e-9)
     }
 
     @Test

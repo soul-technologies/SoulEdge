@@ -110,7 +110,6 @@ fun Project3DView(
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
     val lastCornerState = rememberUpdatedState(lastCorner)
-    val dragTouch = remember { ShapeDragTouch(dragger) }
     var cornerIndex by remember { mutableStateOf(-1) }
     // The framing is frozen while his finger is down. Otherwise the scene reframes as
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
@@ -148,6 +147,7 @@ fun Project3DView(
             moveBy = { dx, dy -> moveByState.value(dx, dy) }
         )
     }
+    val dragTouch = remember { ShapeDragTouch(dragger) }
     // Two fingers change how close the camera stands; nothing about the shapes moves.
     val scaleDetector = remember {
         android.view.ScaleGestureDetector(
