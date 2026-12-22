@@ -98,6 +98,9 @@ fun ThreeDEditorScreen(
     onRepeatEvenly: (String, Int, Int) -> Unit = { _, _, _ -> },
     /** Join this shape with the one it sits on, or take that one out of it. */
     onCombine: (String, Boolean) -> Unit = { _, _ -> },
+    /** His own saved shapes, and a way to put one into this job. */
+    templates: List<Pair<String, String>> = emptyList(),
+    onInsertTemplate: (String) -> Unit = {},
     /** A short line to show him: what just happened. */
     note: String? = null
 ) {
@@ -465,6 +468,23 @@ fun ThreeDEditorScreen(
                 )
             } else {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    if (templates.isNotEmpty()) {
+                        Text(
+                            tr("قوالبي", "My templates"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextMid
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            templates.forEach { (id, name) ->
+                                Pill(text = name, selected = false) { onInsertTemplate(id) }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Text(
                         tr("مفيش حاجة مختارة", "Nothing is selected"),
                         style = MaterialTheme.typography.titleSmall,

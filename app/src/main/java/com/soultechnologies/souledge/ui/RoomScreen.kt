@@ -217,7 +217,8 @@ fun RoomScreen(
                 ShapeToolsCard(
                     room = room,
                     onChange = { update(it) },
-                    onSplit = { vertical -> state.splitRoom(index, vertical) }
+                    onSplit = { vertical -> state.splitRoom(index, vertical) },
+                    onSaveTemplate = { state.saveShapeAsTemplate(room) }
                 )
                 Spacer(Modifier.height(14.dp))
             }
@@ -1325,7 +1326,8 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
 private fun ShapeToolsCard(
     room: Room,
     onChange: (Room) -> Unit,
-    onSplit: (Boolean) -> Unit = {}
+    onSplit: (Boolean) -> Unit = {},
+    onSaveTemplate: () -> Unit = {}
 ) {
     var radius by remember { mutableStateOf(20) }
     Surface(
@@ -1397,6 +1399,18 @@ private fun ShapeToolsCard(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(text = tr("اقسم بالطول", "Split lengthways"), selected = false) { onSplit(true) }
                 Pill(text = tr("اقسم بالعرض", "Split across"), selected = false) { onSplit(false) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(text = tr("احفظه كقالب", "Save as a template"), selected = false) { onSaveTemplate() }
+                Text(
+                    tr(
+                        "يبقى جاهز تستخدمه في أي شغل تاني.",
+                        "Ready to use again in any other job."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
             }
         }
     }

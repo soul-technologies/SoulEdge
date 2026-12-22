@@ -174,6 +174,8 @@ fun SoulEdgeShell(
                         if (i >= 0) state.combineWithNeighbour(i, subtract)
                     },
                     note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
+                    templates = state.shapeTemplates.map { it.id to it.name },
+                    onInsertTemplate = { id -> state.insertShapeTemplate(id) },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
@@ -339,6 +341,8 @@ fun SoulEdgeShell(
                         if (i >= 0) state.combineWithNeighbour(i, subtract)
                     },
                     note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
+                    templates = state.shapeTemplates.map { it.id to it.name },
+                    onInsertTemplate = { id -> state.insertShapeTemplate(id) },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1

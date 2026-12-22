@@ -162,6 +162,24 @@ class Store(private val context: Context) {
         null
     }
 
+    // ---------- his own shape templates ----------
+
+    fun loadShapeTemplates(): List<Project> {
+        val raw = prefs.getString(KEY_SHAPE_TEMPLATES, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { projectFromJson(arr.getJSONObject(it)) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveShapeTemplates(list: List<Project>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(projectToJson(it)) }
+        prefs.edit().putString(KEY_SHAPE_TEMPLATES, arr.toString()).apply()
+    }
+
     fun loadLang(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"
 
     fun saveLang(lang: String) {
@@ -539,6 +557,7 @@ class Store(private val context: Context) {
     companion object {
         private const val KEY_PRICES = "prices"
         private const val KEY_PROJECTS = "projects"
+        private const val KEY_SHAPE_TEMPLATES = "shapeTemplates"
         private const val KEY_LANG = "lang"
         private const val KEY_CUSTOM_MATERIALS = "custom_materials"
     }

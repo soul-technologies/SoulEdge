@@ -304,6 +304,48 @@ class AppState(val store: Store) {
         }
     }
 
+    /** His own shapes, kept to be used again in another job. */
+    var shapeTemplates by mutableStateOf(store.loadShapeTemplates())
+
+    /**
+     * Keeps the shape he has open as his own template: the same outline, type, sizes
+     * and details, so the next job starts from his shape instead of from a box.
+     */
+    fun saveShapeAsTemplate(room: Room) {
+        val t = Project(
+            id = "tpl-" + System.currentTimeMillis(),
+            name = room.name.ifBlank { shapeLabel(room) },
+            rooms = listOf(room.copy(id = "tpl-room", parentId = null, xCm = 0, yCm = 0))
+        )
+        shapeTemplates = shapeTemplates + t
+        store.saveShapeTemplates(shapeTemplates)
+        note("اتحفظ الشكل كقالب: " + t.name, "Saved as a template: " + t.name)
+    }
+
+    /** Puts a saved shape into the job he is working on, ready to move and edit. */
+    fun insertShapeTemplate(templateId: String) {
+        val p = working ?: return
+        val t = shapeTemplates.firstOrNull { it.id == templateId } ?: return
+        val src = t.rooms.firstOrNull() ?: return
+        val stamp = System.currentTimeMillis()
+        val fresh = src.copy(
+            id = "room-" + stamp,
+            name = t.name,
+            xCm = 0,
+            yCm = 0,
+            parentId = null
+        )
+        val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
+        val placed = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
+        change("قالب " + t.name, "A template: " + t.name) { pr -> pr.copy(rooms = pr.rooms + placed) }
+        note("اتحط القالب: " + t.name, "Template placed: " + t.name)
+    }
+
+    fun deleteShapeTemplate(templateId: String) {
+        shapeTemplates = shapeTemplates.filterNot { it.id == templateId }
+        store.saveShapeTemplates(shapeTemplates)
+    }
+
     /** A short line for the screen: what just happened, in his words. */
     var noteAr by mutableStateOf<String?>(null)
     var noteEn by mutableStateOf<String?>(null)
