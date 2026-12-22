@@ -188,6 +188,8 @@ fun EditorScreen(
     var historyOpen by remember { mutableStateOf(false) }
     var photoSheet by remember { mutableStateOf(false) }
     var scaleMode by remember { mutableStateOf(false) }
+    // The shape that will receive the one he is dragging, shown before he lets go.
+    var dropInto by remember { mutableStateOf(-1) }
     var measuring by remember { mutableStateOf(false) }
     val measure = remember { mutableStateListOf<Pt>() }
 
@@ -379,6 +381,8 @@ fun EditorScreen(
                                     val sx = Math.round((pan.x / ps.scale) / 5.0) * 5.0
                                     val sy = Math.round((pan.y / ps.scale) / 5.0) * 5.0
                                     if (sx != 0.0 || sy != 0.0) state.moveRoomLive(target, sx, sy)
+                                    // Show him where it will land while he is still holding it.
+                                    dropInto = Layout.containerFor(roomsState.value, target)
                                 } else {
                                     panX += pan.x
                                     panY += pan.y
@@ -388,7 +392,10 @@ fun EditorScreen(
                             if (mode == 3 && target >= 0) {
                                 state.persistMoved(target, "تعديل", "Resize a shape")
                             } else if (mode == 1 && target >= 0) {
+                                // Dropping it inside a shape nests it, and the quantities
+                                // follow at once; dropping it outside takes it out.
                                 state.persistMoved(target)
+                                dropInto = -1
                             }
                         }
                     }
@@ -474,6 +481,15 @@ fun EditorScreen(
                                 size = androidx.compose.ui.geometry.Size(w, 5.dp.toPx())
                             )
                         }
+                    }
+
+                    // Where the shape he is dragging will land: the shape that will
+                    // hold it is lit, and the one in his hand is outlined brighter.
+                    if (i == dropInto && dropInto >= 0) {
+                        drawPath(path, color = Mint.copy(alpha = 0.9f), style = Stroke(width = 5.dp.toPx()))
+                    }
+                    if (i == selected && dropInto >= 0) {
+                        drawPath(path, color = Mint, style = Stroke(width = 3.dp.toPx()))
                     }
 
                     // The detail pieces, drawn where they sit on this shape.
