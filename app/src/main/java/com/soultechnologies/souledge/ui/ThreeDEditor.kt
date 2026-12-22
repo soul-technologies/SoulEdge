@@ -588,6 +588,7 @@ private val Palette = listOf(
  * takeoff uses, so what he sees is what he gets: the true sizes of the shape he is
  * moving, the distance his finger has travelled, and the angle of that travel.
  */
+@Composable
 private fun buildReadout(
     room: Room?,
     movedX: Double,
