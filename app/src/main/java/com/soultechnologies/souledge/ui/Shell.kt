@@ -43,6 +43,7 @@ fun SoulEdgeShell(
             shot == "shapes" -> Dest.Editor
         shot == "projects" -> Dest.Projects
         shot == "templates" -> Dest.Templates
+        shot == "photoview" -> Dest.PhotoView
         shot == "cutting" -> Dest.Cutting
         shot == "client" -> Dest.Client
         shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" ||
@@ -104,6 +105,11 @@ fun SoulEdgeShell(
                     onBack = { back() },
                     onStarted = { go(Dest.Editor) }
                 )
+                Dest.PhotoView -> PhotoViewScreen(
+                    state = state,
+                    onBack = { back() },
+                    onDraw = { go(Dest.Draw) }
+                )
                 Dest.Editor -> EditorScreen(
                     state = state,
                     onBack = { back() },
@@ -111,6 +117,7 @@ fun SoulEdgeShell(
                     onQuantities = { go(Dest.Project) },
                     onQuote = { go(Dest.Quote) },
                     onThreeD = { go(Dest.ThreeD) },
+                    onPhotoView = { go(Dest.PhotoView) },
                     onCutting = { i ->
                         cuttingRoom = i
                         go(Dest.Cutting)
@@ -262,6 +269,7 @@ fun SoulEdgeShell(
                     onQuantities = { go(Dest.Project) },
                     onQuote = { go(Dest.Quote) },
                     onThreeD = { go(Dest.ThreeD) },
+                    onPhotoView = { go(Dest.PhotoView) },
                     onCutting = { i ->
                         cuttingRoom = i
                         go(Dest.Cutting)

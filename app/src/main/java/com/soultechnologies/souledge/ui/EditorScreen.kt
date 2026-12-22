@@ -802,6 +802,10 @@ fun EditorScreen(
     if (photoSheet) {
         PhotoSheet(
             hasPhoto = backdrop != null,
+            onViewOnPhoto = {
+                photoSheet = false
+                onPhotoView()
+            },
             onCamera = {
                 photoSheet = false
                 try {
@@ -1295,6 +1299,7 @@ private fun HistorySheet(
 @Composable
 private fun PhotoSheet(
     hasPhoto: Boolean,
+    onViewOnPhoto: () -> Unit = {},
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onRemove: () -> Unit,
@@ -1327,6 +1332,11 @@ private fun PhotoSheet(
                 PhotoSheetRow(tr("صوّر دلوقتي", "Take a photo"), onCamera)
                 PhotoSheetRow(tr("من صور الموبايل", "From the gallery"), onGallery)
                 if (hasPhoto) {
+                    PhotoSheetRow(
+                        tr("شوف الخطة على الصورة", "See the plan on the photo"),
+                        onViewOnPhoto,
+                        Mint
+                    )
                     PhotoSheetRow(tr("شيل الصورة", "Remove the photo"), onRemove, Bad)
                 }
             }

@@ -42,6 +42,7 @@ sealed interface Dest {
     data object Templates : Dest
     data object Cutting : Dest
     data object Client : Dest
+    data object PhotoView : Dest
 }
 
 class AppState(val store: Store) {
