@@ -147,21 +147,12 @@ object Calc {
     /** What the columns and obstacles take off it, and only the ones he switched on. */
     fun obstacleArea(room: Room): Double = room.obstacles.filter { it.deduct }.sumOf { it.areaM2 }
 
-    fun area(room: Room): Double {
-        val outline = room.outline
-        val gross = if (outline != null && outline.size >= 3) {
-            polyAreaM2(outline)
-        } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0) {
-            // A curved run is measured along the arc, not across the chord.
-            (room.arcLengthCm / 100.0) * (room.widthCm / 100.0)
-        } else {
-            val l = room.lengthCm / 100.0
-            val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
-            l * other
-        }
-        val openings = room.openings.sumOf { it.areaM2 }
-        return max(0.0, gross - openings)
-    }
+    /**
+     * What the shape covers, with the openings taken off. The geometry comes from
+     * [geometryArea], so a circle, a triangle, a stepped run or an arc is billed
+     * from its own numbers and never from the box around it.
+     */
+    fun area(room: Room): Double = max(0.0, geometryArea(room) - openingsArea(room))
 
     fun perimeter(room: Room): Double {
         if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.perimeterM(room)
