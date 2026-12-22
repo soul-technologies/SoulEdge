@@ -1311,12 +1311,6 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
 }
 
 /**
- * The detail pieces on this shape: a cove on an edge, a tightened centre, stacked
- * steps, or a partition with a door. Each one adds its own line to the takeoff,
- * and every number in it is his.
- */
-@Composable
-/**
  * The shape tools: his own outline, changed by arithmetic and nothing else.
  *
  * Every button works on the points he drew, so the area and the quantities follow
@@ -1386,6 +1380,11 @@ private fun ShapeToolsCard(room: Room, onChange: (Room) -> Unit) {
     }
 }
 
+/**
+ * The detail pieces on this shape: a cove on an edge, a tightened centre, stacked
+ * steps, or a partition with a door. Each one adds its own line to the takeoff,
+ * and every number in it is his.
+ */
 @Composable
 private fun DetailsCard(room: Room, onChange: (Room) -> Unit) {
     Surface(
