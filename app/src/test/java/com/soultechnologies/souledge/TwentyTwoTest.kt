@@ -10,6 +10,7 @@ import com.soultechnologies.souledge.core.Obstacle
 import com.soultechnologies.souledge.core.Opening
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.Templates
 import com.soultechnologies.souledge.core.WorkType
 import org.junit.Assert.assertEquals
@@ -312,6 +313,67 @@ class TwentyTwoTest {
         assertTrue(one.tris.all { it.roomId == "a" || it.roomId == "" })
         assertTrue("the visible shape is framed on its own", one.centerX < all.centerX)
         assertEquals("the hidden shape is not in the scene", 0, one.tris.count { it.roomId == "b" })
+    }
+
+    // ---------- the shape library: his numbers, exact quantities ----------
+
+    @Test
+    fun a_circle_bills_pi_r_squared_and_its_circumference() {
+        val circle = Room(id = "c", shape = ShapeKind.CIRCLE, radiusCm = 150, type = WorkType.FLAT_CEILING)
+        assertEquals(7.0686, Calc.area(circle), 0.001)
+        assertEquals(9.4248, Calc.perimeter(circle), 0.001)
+        val poly = com.soultechnologies.souledge.core.Shapes.outline(circle)
+        assertEquals(64, poly.size)
+        assertEquals(3.0, com.soultechnologies.souledge.core.Layout.localSize(circle).first, 0.5)
+    }
+
+    @Test
+    fun a_triangle_bills_half_base_times_height_and_three_sides() {
+        val tri = Room(id = "t", shape = ShapeKind.TRIANGLE, lengthCm = 300, widthCm = 400)
+        assertEquals(6.0, Calc.area(tri), 1e-6)
+        assertEquals(12.0, Calc.perimeter(tri), 1e-6)
+    }
+
+    @Test
+    fun a_stepped_shape_bills_the_sum_of_its_steps_not_the_box_around_it() {
+        val stepped = Room(
+            id = "s",
+            shape = ShapeKind.STEPPED,
+            stepCount = 3,
+            stepWidthCm = 100,
+            stepDepthCm = 40
+        )
+        assertEquals(2.4, Calc.area(stepped), 1e-6)
+        val box = com.soultechnologies.souledge.core.Layout.localSize(stepped)
+        assertEquals(3.0, box.first, 1e-6)
+        assertEquals(1.2, box.second, 1e-6)
+        assertTrue(Calc.perimeter(stepped) > 0.0)
+        assertEquals(4.0, Calc.area(stepped.copy(stepCount = 4)), 1e-6)
+    }
+
+    @Test
+    fun an_arc_bills_the_length_along_the_curve_times_his_band_width() {
+        val arc = Room(id = "a", shape = ShapeKind.ARC, radiusCm = 200, sweepDeg = 90, widthCm = 30)
+        assertEquals(0.9425, Calc.area(arc), 0.001)
+        assertEquals(2 * 3.1416 + 0.6, Calc.perimeter(arc), 0.01)
+    }
+
+    @Test
+    fun a_generated_shape_nests_and_deducts_like_any_other() {
+        val ceiling = Room(id = "ceil", lengthCm = 500, widthCm = 500, type = WorkType.FLAT_CEILING)
+        val circle = Room(
+            id = "circ",
+            shape = ShapeKind.CIRCLE,
+            radiusCm = 100,
+            type = WorkType.FLAT_CEILING,
+            parentId = "ceil",
+            deductFromParent = true
+        )
+        val rooms = listOf(ceiling, circle)
+        val circleArea = Calc.grossArea(circle)
+        assertEquals(3.1416, circleArea, 0.001)
+        assertEquals(25.0 - circleArea, Calc.netArea(ceiling, rooms), 0.001)
+        assertEquals(1, com.soultechnologies.souledge.core.Layout.hitTestDeep(rooms, 100.0, 100.0))
     }
 
     // ---------- 20. the mistake caught before the client sees it ----------

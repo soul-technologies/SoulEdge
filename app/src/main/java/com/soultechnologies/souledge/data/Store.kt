@@ -14,6 +14,7 @@ import com.soultechnologies.souledge.core.ProjectNote
 import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.Suspension
 import com.soultechnologies.souledge.core.WorkType
 import org.json.JSONArray
@@ -251,6 +252,12 @@ class Store(context: Context) {
             .put("y", r.yCm)
             .put("parent", r.parentId ?: "")
             .put("deduct", r.deductFromParent)
+            .put("shape", r.shape.name)
+            .put("radius", r.radiusCm)
+            .put("sweep", r.sweepDeg)
+            .put("steps", r.stepCount)
+            .put("stepW", r.stepWidthCm)
+            .put("stepD", r.stepDepthCm)
             .put("obstacles", obstacles)
             .put(
                 "led",
@@ -348,7 +355,14 @@ class Store(context: Context) {
             parentId = o.optString("parent", "").ifBlank { null },
             deductFromParent = o.optBoolean("deduct", true),
             obstacles = obstacles,
-            led = led
+            led = led,
+            shape = runCatching { ShapeKind.valueOf(o.optString("shape", "RECT")) }
+                .getOrDefault(ShapeKind.RECT),
+            radiusCm = o.optInt("radius", 150),
+            sweepDeg = o.optInt("sweep", 90),
+            stepCount = o.optInt("steps", 3),
+            stepWidthCm = o.optInt("stepW", 100),
+            stepDepthCm = o.optInt("stepD", 40)
         )
     }
 

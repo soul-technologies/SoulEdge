@@ -21,6 +21,12 @@ enum class BoardSize(val wCm: Int, val hCm: Int) {
     val boardsPerM2: Double get() = 1.0 / areaM2
 }
 
+/**
+ * The geometry a shape can have. Every kind is his: the numbers below are the ones
+ * he types, and the outline is generated from them so nothing downstream changes.
+ */
+enum class ShapeKind { RECT, CIRCLE, TRIANGLE, POLY, STEPPED, ARC }
+
 /** How each hanger point is built. They are different parts, not synonyms. */
 enum class Suspension { JANSH, TISH_SET }
 
@@ -141,7 +147,19 @@ data class Room(
     /** Columns and beams drawn inside this shape. Each one has its own switch. */
     val obstacles: List<Obstacle> = emptyList(),
     /** LED strip and drivers for a light cove. Off until he turns it on. */
-    val led: LedSpec = LedSpec()
+    val led: LedSpec = LedSpec(),
+    /** Which geometry this shape is. Rectangle unless he picks another. */
+    val shape: ShapeKind = ShapeKind.RECT,
+    /** Circle: the radius he typed. Arc: the radius of the run's centre line. */
+    val radiusCm: Int = 150,
+    /** Arc: how far it sweeps, in degrees. */
+    val sweepDeg: Int = 90,
+    /** Stepped: how many steps he set. */
+    val stepCount: Int = 3,
+    /** Stepped: one step's width across the run. */
+    val stepWidthCm: Int = 100,
+    /** Stepped: how much deeper each step goes than the one before it. */
+    val stepDepthCm: Int = 40
 ) {
     val faces: Int get() = type.faces
 

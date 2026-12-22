@@ -21,6 +21,7 @@ object Layout {
 
     /** The plan size of one shape, before its position on the project is added. */
     fun localSize(room: Room): Pair<Double, Double> {
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.size(room)
         val outline = room.outline
         if (outline != null && outline.size >= 3) {
             val w = outline.maxOf { it.xCm }
@@ -38,6 +39,11 @@ object Layout {
 
     /** The outline this shape covers on the project plan, position included. */
     fun footprint(room: Room): List<Pt> {
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) {
+            val dx = room.xCm.toDouble()
+            val dy = room.yCm.toDouble()
+            return Shapes.outline(room).map { Pt(it.xCm + dx, it.yCm + dy) }
+        }
         val (w, h) = localSize(room)
         val dx = room.xCm.toDouble()
         val dy = room.yCm.toDouble()

@@ -128,6 +128,7 @@ object Calc {
 
     /** The shape's own geometry, before any opening is taken off it. */
     fun geometryArea(room: Room): Double {
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.areaM2(room)
         val outline = room.outline
         return if (outline != null && outline.size >= 3) {
             polyAreaM2(outline)
@@ -163,6 +164,7 @@ object Calc {
     }
 
     fun perimeter(room: Room): Double {
+        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) return Shapes.perimeterM(room)
         if (room.type == WorkType.CURVE && room.arcLengthCm > 0) return room.arcLengthCm / 100.0
         val outline = room.outline
         if (outline != null && outline.size >= 3) return polyPerimeterM(outline)
