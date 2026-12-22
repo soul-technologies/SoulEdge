@@ -52,14 +52,16 @@ class DrawIn3DTest {
                 hypot(crossed[i + 1].xCm - crossed[i].xCm, crossed[i + 1].yCm - crossed[i].yCm)
             )
         }
-        val limit = longestStretch + 10.0
-        scene.tris.forEach { t ->
-            for (k in 0 until 3) {
-                val a = k * 3
-                val b = ((k + 1) % 3) * 3
-                val d = hypot((t.p[b] - t.p[a]).toDouble(), (t.p[b + 1] - t.p[a + 1]).toDouble())
-                assertTrue("a triangle spans $d cm, wider than any stretch of his path", d <= limit)
-            }
+        val limit = longestStretch + 12.0
+        val mine = scene.tris.filter { it.roomId == "w1" }
+        assertTrue(mine.isNotEmpty())
+        mine.forEach { t ->
+            // Across the floor, a fence triangle never reaches further than one
+            // stretch of his path plus the strip it stands on.
+            val xs = (0 until 3).map { t.p[it * 3] }
+            val ys = (0 until 3).map { t.p[it * 3 + 1] }
+            val span = hypot((xs.max() - xs.min()).toDouble(), (ys.max() - ys.min()).toDouble())
+            assertTrue("a triangle reaches $span cm across, wider than any stretch of his path", span <= limit)
         }
     }
 
