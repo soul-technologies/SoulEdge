@@ -230,6 +230,38 @@ object Layout {
      * The 3D view draws ceilings and walls from this, so a shape he drew by
      * finger keeps its real outline instead of falling back to a box.
      */
+    /**
+     * True when the outline does not cross itself. A drawn path can cross, and a
+     * crossed path has no honest surface: any fill would invent triangles that
+     * were never drawn, which is what turns a wall into a spiked wedge in 3D.
+     */
+    fun isSimple(poly: List<Pt>): Boolean {
+        val n = poly.size
+        if (n < 4) return n >= 3
+        for (i in 0 until n) {
+            val a = poly[i]
+            val b = poly[(i + 1) % n]
+            for (j in i + 2 until n) {
+                if (i == 0 && j == n - 1) continue
+                val c = poly[j]
+                val d = poly[(j + 1) % n]
+                if (segmentsCross(a, b, c, d)) return false
+            }
+        }
+        return true
+    }
+
+    private fun orient(a: Pt, b: Pt, c: Pt): Double =
+        (b.xCm - a.xCm) * (c.yCm - a.yCm) - (b.yCm - a.yCm) * (c.xCm - a.xCm)
+
+    private fun segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): Boolean {
+        val o1 = orient(a, b, c)
+        val o2 = orient(a, b, d)
+        val o3 = orient(c, d, a)
+        val o4 = orient(c, d, b)
+        return (o1 > 0 && o2 < 0 || o1 < 0 && o2 > 0) && (o3 > 0 && o4 < 0 || o3 < 0 && o4 > 0)
+    }
+
     fun triangulate(poly: List<Pt>): List<Array<Pt>> {
         val n = poly.size
         if (n < 3) return emptyList()

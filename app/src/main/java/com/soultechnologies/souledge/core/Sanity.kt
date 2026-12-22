@@ -47,6 +47,21 @@ object Sanity {
             }
         }
 
+        // A drawn outline that crosses itself: the area cannot be trusted.
+        rooms.forEach { r ->
+            val outline = r.outline
+            if (r.shape == ShapeKind.POLY && outline != null && outline.size >= 4 && !Layout.isSimple(outline)) {
+                out.add(
+                    Warning(
+                        id = "self-cross-" + r.id,
+                        textAr = "«${name(r)}» الرسمة بتتقاطع مع نفسها — المساحة مش مضمونة، عدّل النقط",
+                        textEn = "\"${name(r)}\" crosses itself - the area cannot be trusted, fix the points",
+                        roomId = r.id
+                    )
+                )
+            }
+        }
+
         // An obstacle that eats most of its shape.
         rooms.forEach { r ->
             val area = Calc.grossArea(r)

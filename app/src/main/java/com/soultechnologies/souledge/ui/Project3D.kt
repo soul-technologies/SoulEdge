@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Mint
@@ -146,7 +147,15 @@ fun Project3DView(
                                     e.x,
                                     e.y
                                 )
-                                if (p != null) groundState.value(p)
+                                // A tap near the horizon would land hundreds of
+                                // metres away; that is a miss, not a corner.
+                                if (p != null) {
+                                    val far = Math.hypot(
+                                        p.xCm - sc.centerX.toDouble(),
+                                        p.yCm - sc.centerY.toDouble()
+                                    )
+                                    if (far <= sc.radius * 4.0) groundState.value(p)
+                                }
                             } else if (sc != null && v.width > 0 && v.height > 0) {
                                 pickState.value(
                                     Pick3D.pick(
@@ -218,6 +227,12 @@ object SceneBuilder {
         var topZ = 0.0
         rooms.forEach { room ->
             val poly = Layout.footprint(room)
+            // A drawn path can cross itself. Where it does, nothing is filled: a
+            // fill there would invent surfaces he never drew.
+            val solid = Layout.isSimple(poly)
+            // A wall drawn with a finger is a fence that follows his path. It has
+            // no top surface to fill, and its path is not closed.
+            val fence = !room.type.isCeiling && room.shape == ShapeKind.POLY && room.outline != null
             // A shape drawn inside a ceiling sits at its own level inside it - the
             // cove is recessed up into the slab, not stacked on top of it.
             val holder = room.parentId?.let { byId[it] }
@@ -231,23 +246,31 @@ object SceneBuilder {
             val bl = c.blue
             // A dim footprint on the floor under each shape, so a ceiling reads as
             // the room it covers and the model stands on something.
-            addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f, tris, room.id)
+            if (solid && !fence) {
+                addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f, tris, room.id)
+            }
             if (room.type.isCeiling) {
                 if (nestedInCeiling) {
                     // The recess: a plate at its own height, with the band that
                     // drops from the parent's ceiling up to it.
-                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                    if (solid) addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
                     addBand(out, poly, baseZ, h, r * 0.55f, g * 0.55f, bl * 0.55f, tris, room.id)
                 } else {
                     // A flat slab at the height he set, thin enough to see the plan under it.
-                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
-                    addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
+                    if (solid) {
+                        addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                        addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
+                    }
                     addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f, tris, room.id)
                 }
+            } else if (fence) {
+                // The fence: one face per stretch of his path, no cap across it.
+                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id, closed = false)
+                addTopStrip(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             } else {
                 // A wall or a partition stands on the floor at its real height.
                 addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
-                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                if (solid) addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             }
         }
 
@@ -293,6 +316,37 @@ object SceneBuilder {
         }
     }
 
+    /** A thin top along a drawn path: the wall's own thickness, never a filled cap. */
+    private fun addTopStrip(
+        out: ArrayList<Float>,
+        poly: List<Pt>,
+        z: Double,
+        r: Float,
+        g: Float,
+        b: Float,
+        tris: ArrayList<Tri>,
+        roomId: String
+    ) {
+        val half = 3.0
+        for (i in 0 until poly.size - 1) {
+            val a = poly[i]
+            val c = poly[i + 1]
+            val dx = c.xCm - a.xCm
+            val dy = c.yCm - a.yCm
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-6) continue
+            val nx = -dy / len * half
+            val ny = dx / len * half
+            val quad = listOf(
+                Pt(a.xCm + nx, a.yCm + ny),
+                Pt(c.xCm + nx, c.yCm + ny),
+                Pt(c.xCm - nx, c.yCm - ny),
+                Pt(a.xCm - nx, a.yCm - ny)
+            )
+            addFace(out, quad, z, r, g, b, tris, roomId)
+        }
+    }
+
     /** The vertical faces around a polygon, from z0 to z1. */
     private fun addBand(
         out: ArrayList<Float>,
@@ -303,10 +357,12 @@ object SceneBuilder {
         g: Float,
         b: Float,
         tris: ArrayList<Tri>,
-        roomId: String
+        roomId: String,
+        closed: Boolean = true
     ) {
         if (poly.size < 2) return
-        for (i in poly.indices) {
+        val last = if (closed) poly.size else poly.size - 1
+        for (i in 0 until last) {
             val a = poly[i]
             val c = poly[(i + 1) % poly.size]
             val dx = c.xCm - a.xCm
