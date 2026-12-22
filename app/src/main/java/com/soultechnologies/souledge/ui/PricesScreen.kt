@@ -48,7 +48,13 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
         )
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                // Room for the last card and the last price row to clear the bottom
+                // edge: nothing on this screen should end cut off by the glass.
+                bottom = 120.dp
+            )
         ) {
             item {
                 Column(
@@ -117,6 +123,16 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
             }
             item { CustomMaterialsCard(state) }
+            item {
+                // The list had no heading: a column of numbers with nothing over it
+                // makes him work out what he is looking at. The heading says it.
+                Text(
+                    tr("أسعار الخامات", "Material prices"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi,
+                    modifier = Modifier.padding(top = 18.dp, bottom = 6.dp)
+                )
+            }
             items(state.materials, key = { it.key }) { m: MaterialInfo ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp),

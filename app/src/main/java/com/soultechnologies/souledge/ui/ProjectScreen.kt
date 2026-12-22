@@ -91,7 +91,13 @@ fun ProjectScreen(
         )
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                // Room for the last card and the last price row to clear the bottom
+                // edge: nothing on this screen should end cut off by the glass.
+                bottom = 120.dp
+            )
         ) {
             item {
                 // The 3D editor, right where he opens the job: the first thing he
