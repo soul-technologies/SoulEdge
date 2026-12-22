@@ -44,7 +44,7 @@ fun SoulEdgeShell(
         shot == "templates" -> Dest.Templates
         shot == "cutting" -> Dest.Cutting
         shot == "client" -> Dest.Client
-        shot == "3d" || shot == "3d2" || shot == "nest3d" -> Dest.ThreeD
+        shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }
@@ -135,7 +135,8 @@ fun SoulEdgeShell(
                     ),
                     onBack = { back() },
                     initialYaw = if (shot == "3d2") 145f else 40f,
-                    initialPitch = if (shot == "3d2") 20f else 28f
+                    initialPitch = if (shot == "3d2") 20f else 28f,
+                    initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null
                 )
                 is Dest.Room -> RoomScreen(
                     state = state,

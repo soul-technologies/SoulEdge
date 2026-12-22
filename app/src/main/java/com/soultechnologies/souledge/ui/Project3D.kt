@@ -508,10 +508,14 @@ fun Project3DScreen(
     project: Project,
     onBack: () -> Unit,
     initialYaw: Float = 40f,
-    initialPitch: Float = 28f
+    initialPitch: Float = 28f,
+    /** The shape the screenshot build lands on, so the picking is visible in a picture. */
+    initialSelected: String? = null
 ) {
     var resetKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var selected by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<String?>(initialSelected)
+    }
     var isolated by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var hidden by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())

@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                     state.working = nested
                     state.projects = listOf(nested) + Demo.savedProjects()
                 }
-                "templates", "cutting", "client", "led" -> {
+                "templates", "cutting", "client", "led", "3dsel" -> {
                     val rich = richProject()
                     state.working = rich
                     state.projects = listOf(rich) + Demo.savedProjects()

@@ -76,5 +76,6 @@ shot photo photo
 shot scale scale
 shot led led
 shot snapshot snapshot
+shot 3dsel 3dsel
 adb shell am force-stop $PKG
 ls -l shots
