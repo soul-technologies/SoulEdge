@@ -179,7 +179,13 @@ class AppState(val store: Store) {
     fun addRoom(type: WorkType = WorkType.FLAT_CEILING, shape: ShapeKind = ShapeKind.RECT) {
         val p = working ?: return
         val n = p.rooms.size + 1
-        val base = Room(id = "room-" + System.currentTimeMillis(), name = "شكل $n", type = type, shape = shape)
+        val base = Room(
+            id = "room-" + System.currentTimeMillis(),
+            name = "شكل $n",
+            type = type,
+            shape = shape,
+            surface = com.soultechnologies.souledge.core.surfaceFor(type)
+        )
         val fresh = base.copy(wastePercent = Room.defaultWaste(type))
         val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
         val room = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
@@ -352,6 +358,52 @@ class AppState(val store: Store) {
         }
     }
 
+    /** Where the shape sits: floor, ceiling or wall. His choice, per shape. */
+    fun setSurface(index: Int, surface: com.soultechnologies.souledge.core.Surface) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("مكان ${shapeLabel(room)}", "Placement") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(surface = surface)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /** How far it stands off that surface. His number, and nothing recomputes it. */
+    fun setOffset(index: Int, offsetCm: Int) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("مسافة ${shapeLabel(room)}", "Offset") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(offsetCm = max(0, offsetCm))
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /** Turns it a quarter at a time around its own middle. */
+    fun turn(index: Int, degrees: Int) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("لف ${shapeLabel(room)}", "Turn") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(rotDeg = ((room.rotDeg + degrees) % 360 + 360) % 360)
+            }
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /** Flips it around its own middle. */
+    fun flip(index: Int) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("قلب ${shapeLabel(room)}", "Flip") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(flip = !room.flip)
+            pr.copy(rooms = rooms)
+        }
+    }
+
     /** His switch: take this shape's area off the shape around it, or count it on its own. */
     fun setDeduct(index: Int, deduct: Boolean) {
         val p = working ?: return
@@ -378,7 +430,8 @@ class AppState(val store: Store) {
             type = type,
             shape = shape,
             parentId = parent.id,
-            deductFromParent = true
+            deductFromParent = true,
+            surface = com.soultechnologies.souledge.core.surfaceFor(type)
         ).copy(wastePercent = Room.defaultWaste(type))
         val inner = (parent.lengthCm / 2).coerceAtLeast(60)
         val innerW = (parent.widthCm / 2).coerceAtLeast(60)
@@ -554,7 +607,9 @@ class AppState(val store: Store) {
             name = "شكل $n",
             type = type,
             shape = com.soultechnologies.souledge.core.ShapeKind.POLY,
-            outline = emptyList()
+            outline = emptyList(),
+            // The drawing plane follows the surface he is working on.
+            surface = com.soultechnologies.souledge.core.surfaceFor(type)
         )
         change("رسم في 3D", "Draw in 3D") { it.copy(rooms = it.rooms + room) }
         drawRoomId = room.id

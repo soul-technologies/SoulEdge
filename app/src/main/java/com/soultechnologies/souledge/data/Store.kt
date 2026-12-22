@@ -19,6 +19,7 @@ import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.ShapeKind
+import com.soultechnologies.souledge.core.Surface
 import com.soultechnologies.souledge.core.Suspension
 import com.soultechnologies.souledge.core.WorkType
 import org.json.JSONArray
@@ -350,6 +351,10 @@ class Store(context: Context) {
             .put("obstacles", obstacles)
             .put("details", details)
             .apply { r.colorArgb?.let { put("color", it) } }
+            .put("surface", r.surface.name)
+            .put("offset", r.offsetCm)
+            .put("rot", r.rotDeg)
+            .put("flip", r.flip)
             .put(
                 "led",
                 JSONObject()
@@ -469,7 +474,12 @@ class Store(context: Context) {
             stepWidthCm = o.optInt("stepW", 100),
             stepDepthCm = o.optInt("stepD", 40),
             details = details,
-            colorArgb = if (o.has("color")) o.optInt("color") else null
+            colorArgb = if (o.has("color")) o.optInt("color") else null,
+            surface = runCatching { Surface.valueOf(o.optString("surface", "CEILING")) }
+                .getOrDefault(Surface.CEILING),
+            offsetCm = o.optInt("offset", 0),
+            rotDeg = o.optInt("rot", 0),
+            flip = o.optBoolean("flip", false)
         )
     }
 

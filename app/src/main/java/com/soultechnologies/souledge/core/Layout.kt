@@ -37,20 +37,40 @@ object Layout {
         }
     }
 
-    /** The outline this shape covers on the project plan, position included. */
-    fun footprint(room: Room): List<Pt> {
-        if (room.shape != ShapeKind.POLY && room.shape != ShapeKind.RECT) {
-            val dx = room.xCm.toDouble()
-            val dy = room.yCm.toDouble()
-            return Shapes.outline(room).map { Pt(it.xCm + dx, it.yCm + dy) }
+    /**
+     * The shape's own outline with his turn and his flip applied, around its own
+     * middle, so turning a shape never moves it and never changes its area.
+     */
+    fun placedOutline(room: Room): List<Pt> {
+        val base = Shapes.outline(room)
+        if (base.isEmpty()) return base
+        val cx = (base.minOf { it.xCm } + base.maxOf { it.xCm }) / 2.0
+        val cy = (base.minOf { it.yCm } + base.maxOf { it.yCm }) / 2.0
+        val turns = ((room.rotDeg % 360) + 360) % 360
+        return base.map { p ->
+            var dx = p.xCm - cx
+            var dy = p.yCm - cy
+            if (room.flip) dx = -dx
+            repeat(turns / 90) {
+                val t = dx
+                dx = -dy
+                dy = t
+            }
+            Pt(dx + cx, dy + cy)
         }
-        val (w, h) = localSize(room)
+    }
+
+    /**
+     * The outline this shape covers on the project plan, position included, with
+     * his turn and his flip applied. Everything downstream - the plan, the 3D, the
+     * hit test, the cutting plan - reads this one outline.
+     */
+    fun footprint(room: Room): List<Pt> {
         val dx = room.xCm.toDouble()
         val dy = room.yCm.toDouble()
-        val outline = room.outline
-        if (outline != null && outline.size >= 3) {
-            return outline.map { Pt(it.xCm + dx, it.yCm + dy) }
-        }
+        val local = placedOutline(room)
+        if (local.size >= 3) return local.map { Pt(it.xCm + dx, it.yCm + dy) }
+        val (w, h) = localSize(room)
         return listOf(
             Pt(dx, dy),
             Pt(dx + w, dy),

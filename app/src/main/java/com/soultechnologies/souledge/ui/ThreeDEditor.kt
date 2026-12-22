@@ -74,6 +74,10 @@ fun ThreeDEditorScreen(
     onAddShape: (WorkType) -> Unit = {},
     onSetColor: (String, Int?) -> Unit = { _, _ -> },
     onSetParent: (String, String?) -> Unit = { _, _ -> },
+    onSetSurface: (String, com.soultechnologies.souledge.core.Surface) -> Unit = { _, _ -> },
+    onSetOffset: (String, Int) -> Unit = { _, _ -> },
+    onTurn: (String, Int) -> Unit = { _, _ -> },
+    onFlip: (String) -> Unit = {},
     onOpenRoom: (Room) -> Unit = {},
     /** Adds a shape inside the one he picked. */
     onAddInside: (String) -> Unit = {}
@@ -90,6 +94,13 @@ fun ThreeDEditorScreen(
     val visible: Set<String> = if (isolated != null) setOf(isolated!!) else all - hidden
     val selRoom = project.rooms.firstOrNull { it.id == selected }
     val drawing = drawingId != null
+    // The plane follows the surface of the shape being drawn: a ceiling piece is
+    // drawn on its ceiling, a floor piece on the floor, a wall's run on the floor.
+    val drawnRoom = project.rooms.firstOrNull { it.id == drawingId }
+    val drawnPlaneZ = when (drawnRoom?.surface) {
+        com.soultechnologies.souledge.core.Surface.CEILING -> (drawnRoom.heightCm - drawnRoom.offsetCm).toFloat()
+        else -> 0f
+    }
     if (drawing && tool == 0) tool = 2
 
     Column(Modifier.fillMaxSize().background(Ink)) {
@@ -166,6 +177,7 @@ fun ThreeDEditorScreen(
                     }
                 },
                 drawMode = drawing,
+                drawPlaneZ = drawnPlaneZ,
                 onGround = { p -> onAddPoint(p) }
             )
             if (drawing) {
@@ -221,6 +233,10 @@ fun ThreeDEditorScreen(
                     },
                     onColor = { argb -> onSetColor(selRoom.id, argb) },
                     onParent = { pid -> onSetParent(selRoom.id, pid) },
+                    onSurface = { sf -> onSetSurface(selRoom.id, sf) },
+                    onOffset = { v -> onSetOffset(selRoom.id, v) },
+                    onTurn = { d -> onTurn(selRoom.id, d) },
+                    onFlip = { onFlip(selRoom.id) },
                     onOpen = { onOpenRoom(selRoom) },
                     onAddInside = { onAddInside(selRoom.id) }
                 )
@@ -307,7 +323,11 @@ private fun SelectedPanel(
     onColor: (Int?) -> Unit,
     onParent: (String?) -> Unit,
     onOpen: () -> Unit,
-    onAddInside: () -> Unit
+    onAddInside: () -> Unit,
+    onSurface: (com.soultechnologies.souledge.core.Surface) -> Unit,
+    onOffset: (Int) -> Unit,
+    onTurn: (Int) -> Unit,
+    onFlip: () -> Unit
 ) {
     val index = project.rooms.indexOfFirst { it.id == room.id }
     val name = room.name.ifBlank { typeName(room.type) }
@@ -367,6 +387,53 @@ private fun SelectedPanel(
             ActionChip(tr("أضيق", "Narrower"), TextHi) { onUpdate(room.copy(widthCm = (room.widthCm - 10).coerceAtLeast(10))) }
             ActionChip(tr("ارفع", "Raise"), TextHi) { onUpdate(room.copy(heightCm = room.heightCm + 10)) }
             ActionChip(tr("اوطى", "Lower"), TextHi) { onUpdate(room.copy(heightCm = (room.heightCm - 10).coerceAtLeast(10))) }
+        }
+        Spacer(Modifier.height(10.dp))
+        // Where it sits, and which way it faces: his choice, per shape.
+        Text(tr("مكانه", "Where it sits"), style = MaterialTheme.typography.labelSmall, color = TextLow)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val onFloor = room.surface == com.soultechnologies.souledge.core.Surface.FLOOR
+            val onCeiling = room.surface == com.soultechnologies.souledge.core.Surface.CEILING
+            val onWall = room.surface == com.soultechnologies.souledge.core.Surface.WALL
+            Pill(text = tr("على الأرض", "On the floor"), selected = onFloor) {
+                onSurface(com.soultechnologies.souledge.core.Surface.FLOOR)
+            }
+            Pill(text = tr("على السقف", "On the ceiling"), selected = onCeiling) {
+                onSurface(com.soultechnologies.souledge.core.Surface.CEILING)
+            }
+            Pill(text = tr("على حيطة", "On a wall"), selected = onWall) {
+                onSurface(com.soultechnologies.souledge.core.Surface.WALL)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumField(
+                tr("بعده عن السطح", "Its offset from that surface"),
+                room.offsetCm,
+                "سم",
+                Modifier.weight(1f),
+                hint = tr("رقمك أنت، ومش بيتحسب لوحده", "Your number, never recomputed")
+            ) { v -> onOffset(v) }
+            Column(Modifier.weight(1f)) {
+                Text(tr("لف واقلب", "Turn and flip"), style = MaterialTheme.typography.labelMedium, color = TextMid)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActionChip(tr("لف ٩٠°", "Turn 90°"), TextHi) { onTurn(90) }
+                    ActionChip(tr("اقلب", "Flip"), TextHi) { onFlip() }
+                }
+            }
+        }
+        if (room.rotDeg != 0 || room.flip) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    "ملفوف ${room.rotDeg}°" + if (room.flip) " ومقلوب" else "",
+                    "turned ${room.rotDeg}°" + if (room.flip) " and flipped" else ""
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
         }
         Spacer(Modifier.height(10.dp))
         // Colour, for everything.

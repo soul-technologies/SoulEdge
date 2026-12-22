@@ -163,7 +163,18 @@ data class Room(
     /** The detail pieces he added to this shape, each from his own numbers. */
     val details: List<Detail> = emptyList(),
     /** The colour he picked for this shape, or null for the colour of its kind of work. */
-    val colorArgb: Int? = null
+    val colorArgb: Int? = null,
+    /**
+     * Which surface this shape belongs to. His choice, per shape: a ceiling piece
+     * hangs on a ceiling, a lining stands on a wall, and either of them can be put
+     * on the floor if that is what he is doing.
+     */
+    val surface: Surface = Surface.CEILING,
+    /** How far it stands off that surface, in cm. His number. */
+    val offsetCm: Int = 0,
+    /** Turned in quarter turns, and whether it is flipped, both around its own middle. */
+    val rotDeg: Int = 0,
+    val flip: Boolean = false
 ) {
     val faces: Int get() = type.faces
 

@@ -34,6 +34,7 @@ import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.ShapeKind
+import com.soultechnologies.souledge.core.Surface as Placement
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Mint
@@ -70,6 +71,8 @@ fun Project3DView(
     onPick: (String?) -> Unit = {},
     /** True while he is drawing in 3D: a tap lands on the floor instead of picking. */
     drawMode: Boolean = false,
+    /** The plane he draws on: the floor, or the ceiling he chose, in cm. */
+    drawPlaneZ: Float = 0f,
     /** Called with the point where his finger met the floor, in plan centimetres. */
     onGround: (Pt) -> Unit = {}
 ) {
@@ -79,6 +82,7 @@ fun Project3DView(
     val pickState = rememberUpdatedState(onPick)
     val groundState = rememberUpdatedState(onGround)
     val drawState = rememberUpdatedState(drawMode)
+    val planeState = rememberUpdatedState(drawPlaneZ)
     val view = remember {
         GLSurfaceView(ctx).apply {
             setEGLContextClientVersion(2)
@@ -155,7 +159,8 @@ fun Project3DView(
                                     v.width,
                                     v.height,
                                     e.x,
-                                    e.y
+                                    e.y,
+                                    floorZ = planeState.value
                                 )
                                 // A tap near the horizon would land hundreds of
                                 // metres away; that is a miss, not a corner.
@@ -236,19 +241,27 @@ object SceneBuilder {
             // cove is recessed up into the slab, not stacked on top of it.
             val holder = room.parentId?.let { byId[it] }
             val nestedInCeiling = holder != null && holder.type.isCeiling && room.type.isCeiling
-            // A ceiling is a sheet of board lying on the ground, the way he draws it
-            // and the way a wall stands on it. Its height stays his number and goes
-            // into the quantities; it does not lift the sheet into the air.
-            val baseZ = if (nestedInCeiling) SLAB_CM else floorZ
-            val h = baseZ + SLAB_CM
+            // Where he put this shape decides where it is drawn. Nothing is guessed
+            // from its kind: a ceiling piece on the floor lies on the floor, a floor
+            // piece on a ceiling hangs on the ceiling, and a wall stands on a wall.
+            val off = room.offsetCm.toDouble()
+            val roomTop = room.heightCm.toDouble()
+            val (baseZ, h) = when (room.surface) {
+                Placement.FLOOR -> floorZ + off to floorZ + off + SLAB_CM
+                Placement.CEILING -> {
+                    val top = if (nestedInCeiling) SLAB_CM + off else roomTop - off
+                    (top - SLAB_CM) to top
+                }
+                Placement.WALL -> floorZ + off to floorZ + off + roomTop
+            }
             if (h > topZ) topZ = h
             val c = shapeColor(room)
             val r = c.red
             val g = c.green
             val bl = c.blue
-            if (room.type.isCeiling) {
+            if (room.surface != Placement.WALL) {
+                // A sheet of board: a face, its underside, and the edge between them.
                 if (solid) {
-                    // The top face he sees, and the underside that gives it thickness.
                     addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
                     addFace(out, poly, baseZ, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
                     addBand(out, poly, baseZ, h, r * 0.7f, g * 0.7f, bl * 0.7f, tris, room.id)
@@ -260,16 +273,12 @@ object SceneBuilder {
                 }
             } else if (fence) {
                 // The fence: one face per stretch of his path, no cap across it.
-                val fenceTop = floorZ + room.heightCm.toDouble()
-                if (fenceTop > topZ) topZ = fenceTop
-                addBand(out, poly, floorZ, fenceTop, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id, closed = false)
-                addTopStrip(out, poly, fenceTop, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                addBand(out, poly, baseZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id, closed = false)
+                addTopStrip(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             } else {
-                // A wall or a partition stands on the floor at its real height.
-                val wallTop = floorZ + room.heightCm.toDouble()
-                if (wallTop > topZ) topZ = wallTop
-                addBand(out, poly, floorZ, wallTop, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
-                if (solid) addFace(out, poly, wallTop, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                // A wall or a partition stands up from the floor to its height.
+                addBand(out, poly, baseZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
+                if (solid) addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             }
         }
 

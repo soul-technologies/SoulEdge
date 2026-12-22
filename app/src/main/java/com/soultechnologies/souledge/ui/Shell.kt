@@ -167,6 +167,22 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
                         if (i >= 0) go(Dest.Room(i))
                     },
+                    onSetSurface = { id, sf ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setSurface(i, sf)
+                    },
+                    onSetOffset = { id, v ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setOffset(i, v)
+                    },
+                    onTurn = { id, d ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.turn(i, d)
+                    },
+                    onFlip = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.flip(i)
+                    },
                     onAddInside = { id ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.addRoomInside(i, com.soultechnologies.souledge.core.WorkType.FLAT_CEILING)
