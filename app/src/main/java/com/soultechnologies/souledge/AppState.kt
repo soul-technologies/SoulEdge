@@ -379,6 +379,30 @@ class AppState(val store: Store) {
         }
     }
 
+    /** Pulls one corner of a shape to a point on the plan, live under his finger. */
+    fun pullCorner(index: Int, corner: Int, at: com.soultechnologies.souledge.core.Pt) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val pts = (room.outline ?: com.soultechnologies.souledge.core.Shapes.outline(room)).toMutableList()
+        if (corner !in pts.indices) return
+        pts[corner] = com.soultechnologies.souledge.core.Pt(
+            (at.xCm - room.xCm).coerceAtLeast(0.0),
+            (at.yCm - room.yCm).coerceAtLeast(0.0)
+        )
+        resizeRoomLive(index, room.copy(outline = pts))
+    }
+
+    /** Bows one side by [deltaCm] more than it was bowed, live under his fingers. */
+    fun bendSide(index: Int, side: Int, deltaCm: Double) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val pts = room.outline ?: com.soultechnologies.souledge.core.Shapes.outline(room)
+        if (pts.size < 3) return
+        val current = com.soultechnologies.souledge.core.Geometry.bulgeOf(pts, side)
+        val next = com.soultechnologies.souledge.core.Geometry.withSideBent(pts, side, current + deltaCm)
+        resizeRoomLive(index, room.copy(outline = next))
+    }
+
     /** The colour he picked for one shape. Null puts it back to its kind's colour. */
     fun setColor(index: Int, argb: Int?) {
         val p = working ?: return

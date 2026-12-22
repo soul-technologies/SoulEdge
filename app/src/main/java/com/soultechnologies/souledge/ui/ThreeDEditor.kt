@@ -83,7 +83,10 @@ fun ThreeDEditorScreen(
     onAddInside: (String) -> Unit = {},
     onMoveRoom: (String, Double, Double) -> Unit = { _, _, _ -> },
     onMoveEnd: (String) -> Unit = {},
-    onSetScale: (Int) -> Unit = {}
+    onSetScale: (Int) -> Unit = {},
+    onPullCorner: (String, Int, Pt) -> Unit = { _, _, _ -> },
+    onBendSide: (String, Int, Double) -> Unit = { _, _, _ -> },
+    onEditEnd: (String) -> Unit = {}
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
@@ -215,6 +218,28 @@ fun ThreeDEditorScreen(
                         dragging = true
                         onMoveRoom(id, dx, dy)
                     }
+                },
+                grips = selRoom?.let { com.soultechnologies.souledge.core.Layout.footprint(it) } ?: emptyList(),
+                onCornerDrag = { corner, at ->
+                    val id = selRoom?.id
+                    if (id != null) {
+                        dragging = true
+                        onPullCorner(id, corner, at)
+                    }
+                },
+                onBend = { side, delta ->
+                    val id = selRoom?.id
+                    if (id != null) {
+                        dragging = true
+                        onBendSide(id, side, delta)
+                    }
+                },
+                onEditEnd = {
+                    val id = selRoom?.id
+                    dragging = false
+                    movedX = 0.0
+                    movedY = 0.0
+                    if (id != null) onEditEnd(id)
                 },
                 onMoveEnd = {
                     val id = selRoom?.id

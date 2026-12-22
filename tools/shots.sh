@@ -83,5 +83,17 @@ shot details details
 shot warnings warnings
 shot custommat custommat
 shot draw3d draw3d
+
+# The live readout, captured with a finger still on the screen: a slow swipe runs in
+# the background while the picture is taken in the middle of it.
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null
+sleep 4
+adb shell input swipe 300 760 560 900 5000 &
+SWIPE=$!
+sleep 2
+adb exec-out screencap -p > shots/drag3d.png
+wait $SWIPE
+echo "captured drag3d"
 adb shell am force-stop $PKG
 ls -l shots

@@ -46,7 +46,7 @@ fun SoulEdgeShell(
         shot == "cutting" -> Dest.Cutting
         shot == "client" -> Dest.Client
         shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" ||
-            shot == "draw3d" -> Dest.ThreeD
+            shot == "draw3d" || shot == "3ddrag" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }
@@ -136,7 +136,7 @@ fun SoulEdgeShell(
                         name = ""
                     ),
                     onBack = { back() },
-                    initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null,
+                    initialSelected = if (shot == "3dsel" || shot == "3ddrag") state.working?.rooms?.firstOrNull()?.id else null,
                     drawingId = state.drawRoomId,
                     onStartDraw = { t -> state.startDraw3D(t) },
                     onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },
@@ -176,6 +176,18 @@ fun SoulEdgeShell(
                         if (i >= 0) state.persistMoved(i)
                     },
                     onSetScale = { d -> state.setScaleDenominator(d) },
+                    onPullCorner = { id, corner, at ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.pullCorner(i, corner, at)
+                    },
+                    onBendSide = { id, side, delta ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.bendSide(i, side, delta)
+                    },
+                    onEditEnd = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.persistMoved(i, "تعديل", "Edit a shape")
+                    },
                     onSetSurface = { id, sf ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.setSurface(i, sf)

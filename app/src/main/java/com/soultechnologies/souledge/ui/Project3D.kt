@@ -23,6 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +82,14 @@ fun Project3DView(
     onMoveBy: (Double, Double) -> Unit = { _, _ -> },
     /** Called when his finger lifts. */
     onMoveEnd: () -> Unit = {},
+    /** The grips on the selected shape, in plan centimetres, so he can pull a corner. */
+    grips: List<Pt> = emptyList(),
+    /** A corner is being pulled: its index, and where on the plan it now sits. */
+    onCornerDrag: (Int, Pt) -> Unit = { _, _ -> },
+    /** A side is being bent with two fingers: its index, and how far it bows. */
+    onBend: (Int, Double) -> Unit = { _, _ -> },
+    /** Called when a corner pull or a bend ends. */
+    onEditEnd: () -> Unit = {},
     /** Called with the point where his finger met the floor, in plan centimetres. */
     onGround: (Pt) -> Unit = {}
 ) {
@@ -92,6 +103,12 @@ fun Project3DView(
     val moveState = rememberUpdatedState(moveMode)
     val moveByState = rememberUpdatedState(onMoveBy)
     val moveEndState = rememberUpdatedState(onMoveEnd)
+    val gripsState = rememberUpdatedState(grips)
+    val cornerState = rememberUpdatedState(onCornerDrag)
+    val bendState = rememberUpdatedState(onBend)
+    val editEndState = rememberUpdatedState(onEditEnd)
+    var cornerIndex by remember { mutableStateOf(-1) }
+    var bendSide by remember { mutableStateOf(-1) }
     val view = remember {
         GLSurfaceView(ctx).apply {
             setEGLContextClientVersion(2)
@@ -130,10 +147,93 @@ fun Project3DView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
+                    cornerIndex = -1
+                    bendSide = -1
+                    val sc = scene.value
+                    val gs = gripsState.value
+                    if (sc != null && gs.isNotEmpty() && v.width > 0 && v.height > 0) {
+                        // A corner under his finger wins over everything else.
+                        var best = -1
+                        var bestD = 28f
+                        gs.forEachIndexed { i, g ->
+                            val at = Pick3D.project(
+                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, g
+                            )
+                            if (at != null) {
+                                val d = Math.hypot((at.first - e.x).toDouble(), (at.second - e.y).toDouble()).toFloat()
+                                if (d < bestD) {
+                                    bestD = d
+                                    best = i
+                                }
+                            }
+                        }
+                        cornerIndex = best
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
+                    val sc0 = scene.value
+                    // Pulling a corner: the point follows his finger on the ground.
+                    if (cornerIndex >= 0 && sc0 != null && v.width > 0 && v.height > 0) {
+                        val at = Pick3D.groundPoint(
+                            sc0, renderer.yaw, renderer.pitch, renderer.zoom,
+                            v.width, v.height, e.x, e.y, floorZ = planeState.value
+                        )
+                        if (at != null) {
+                            cornerState.value(cornerIndex, at)
+                            v.tag = floatArrayOf(e.x, e.y, last?.get(2) ?: e.x, last?.get(3) ?: e.y, 1f)
+                            return@OnTouchListener true
+                        }
+                    }
+                    // Two fingers on a side bow it: the further apart they move, the
+                    // more it bends, and bringing them back straightens it.
+                    if (e.pointerCount >= 2 && sc0 != null && gripsState.value.isNotEmpty() && v.width > 0 && v.height > 0) {
+                        val mx = (e.getX(0) + e.getX(1)) / 2f
+                        val my = (e.getY(0) + e.getY(1)) / 2f
+                        val gs = gripsState.value
+                        if (bendSide < 0) {
+                            var best = -1
+                            var bestD = 60f
+                            for (i in 0 until gs.size - 1) {
+                                val a = Pick3D.project(sc0, renderer.yaw, renderer.pitch, renderer.zoom, v.width, v.height, gs[i]) ?: continue
+                                val b = Pick3D.project(sc0, renderer.yaw, renderer.pitch, renderer.zoom, v.width, v.height, gs[i + 1]) ?: continue
+                                val d = distanceToSegment(mx, my, a.first, a.second, b.first, b.second)
+                                if (d < bestD) {
+                                    bestD = d
+                                    best = i
+                                }
+                            }
+                            bendSide = best
+                        }
+                        if (bendSide >= 0 && last != null) {
+                            val prev = Pick3D.groundPoint(
+                                sc0, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, last[0], last[1], floorZ = planeState.value
+                            )
+                            val now = Pick3D.groundPoint(
+                                sc0, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, mx, my, floorZ = planeState.value
+                            )
+                            if (prev != null && now != null) {
+                                val a = gs[bendSide]
+                                val b2 = gs[bendSide + 1]
+                                val dx = b2.xCm - a.xCm
+                                val dy = b2.yCm - a.yCm
+                                val len = Math.hypot(dx, dy)
+                                if (len > 1e-6) {
+                                    // How far he moved across the side, in cm.
+                                    val nx = -dy / len
+                                    val ny = dx / len
+                                    val delta = (now.xCm - prev.xCm) * nx + (now.yCm - prev.yCm) * ny
+                                    bendState.value(bendSide, delta)
+                                }
+                            }
+                        }
+                        v.tag = floatArrayOf(mx, my, last?.get(2) ?: mx, last?.get(3) ?: my, 1f)
+                        return@OnTouchListener true
+                    }
                     // With a shape selected, his finger moves it along the ground.
                     if (last != null && moveState.value && e.pointerCount == 1 &&
                         !scaleDetector.isInProgress && !drawState.value
@@ -164,6 +264,13 @@ fun Project3DView(
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    if (cornerIndex >= 0 || bendSide >= 0) {
+                        cornerIndex = -1
+                        bendSide = -1
+                        editEndState.value()
+                        v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
+                        return@OnTouchListener true
+                    }
                     val last = v.tag as? FloatArray
                     if (last != null && last[4] > 0f && moveState.value) {
                         moveEndState.value()
@@ -947,4 +1054,14 @@ fun Project3DScreen(
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** How far a point is from a stretch of screen, in pixels. */
+private fun distanceToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+    val dx = bx - ax
+    val dy = by - ay
+    val l2 = dx * dx + dy * dy
+    if (l2 <= 0f) return Math.hypot((px - ax).toDouble(), (py - ay).toDouble()).toFloat()
+    val t = (((px - ax) * dx + (py - ay) * dy) / l2).coerceIn(0f, 1f)
+    return Math.hypot((px - (ax + dx * t)).toDouble(), (py - (ay + dy * t)).toDouble()).toFloat()
 }

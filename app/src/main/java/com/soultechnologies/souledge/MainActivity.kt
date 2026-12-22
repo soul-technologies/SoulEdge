@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
                     )
                     state.prices = state.prices.with("custom-shot", 95.0)
                 }
-                "templates", "cutting", "client", "led", "3dsel" -> {
+                "templates", "cutting", "client", "led", "3dsel", "3ddrag" -> {
                     val rich = richProject()
                     state.working = rich
                     state.projects = listOf(rich) + Demo.savedProjects()
