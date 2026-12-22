@@ -102,8 +102,6 @@ fun ThreeDEditorScreen(
     var movedX by remember { mutableStateOf(0.0) }
     // True while the 45° rule is holding the corner he is placing on the diagonal.
     var angleLocked by remember { mutableStateOf(false) }
-    // Once he stops drawing, the marker goes: it describes the corner he is placing now.
-    LaunchedEffect(drawing) { if (!drawing) angleLocked = false }
     var movedY by remember { mutableStateOf(0.0) }
     var dragging by remember { mutableStateOf(false) }
     var drawKind by remember { mutableStateOf(WorkType.FLAT_CEILING) }
@@ -112,6 +110,9 @@ fun ThreeDEditorScreen(
     val visible: Set<String> = if (isolated != null) setOf(isolated!!) else all - hidden
     val selRoom = project.rooms.firstOrNull { it.id == selected }
     val drawing = drawingId != null
+    // Once he stops drawing, the marker goes: it describes the corner he is placing now.
+    LaunchedEffect(drawing) { if (!drawing) angleLocked = false }
+
     // The plane follows the surface of the shape being drawn: a ceiling piece is
     // drawn on its ceiling, a floor piece on the floor, a wall's run on the floor.
     val drawnRoom = project.rooms.firstOrNull { it.id == drawingId }
