@@ -7,6 +7,9 @@ PKG=com.soultechnologies.souledge
 APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p shots
 adb shell settings put system font_scale 1.0
+# A slow emulator likes to pop "Pixel Launcher isn't responding" over the app.
+# That dialog is the emulator's, not the app's, and it must not sit in a screenshot.
+adb shell settings put global hide_error_dialogs 1
 
 shot() {  # $1 = shot extra, $2 = file name
   adb shell am force-stop $PKG
