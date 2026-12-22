@@ -73,6 +73,13 @@ shot nestedoff nestedoff
 shot nest3d nest3d
 shot 3d 3d
 shot 3d2 3d2
+# The readout mid-drag: the shot build fills the readout from the real drag rule, so
+# the numbers are the rule's own. The gesture itself is proven by the device test.
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null
+sleep 5
+adb exec-out screencap -p > shots/middrag.png
+echo "captured middrag"
 # The readout mid-drag: the shot build starts the real drag and leaves the finger
 # down, so this is the ordinary screenshot step and nothing can hang waiting for it.
 # The mid-drag readout picture is not part of the CI shot list: taking it on the
