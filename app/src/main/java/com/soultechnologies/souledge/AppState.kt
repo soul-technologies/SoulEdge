@@ -384,10 +384,10 @@ class AppState(val store: Store) {
             pr.copy(rooms = rooms)
         }
         note(
-            if (subtract) "اتطرح الشكل، والمساحة بقت " + Fmt.n1(out.areaCm2 / 10000.0) + " م²"
-            else "اتضم الشكلين، والمساحة بقت " + Fmt.n1(out.areaCm2 / 10000.0) + " م²",
-            if (subtract) "Subtracted. The area is now " + Fmt.n1(out.areaCm2 / 10000.0) + " m²"
-            else "Joined. The area is now " + Fmt.n1(out.areaCm2 / 10000.0) + " m²"
+            if (subtract) "اتطرح الشكل، والمساحة بقت " + com.soultechnologies.souledge.core.Fmt.n1(out.areaCm2 / 10000.0) + " م²"
+            else "اتضم الشكلين، والمساحة بقت " + com.soultechnologies.souledge.core.Fmt.n1(out.areaCm2 / 10000.0) + " م²",
+            if (subtract) "Subtracted. The area is now " + com.soultechnologies.souledge.core.Fmt.n1(out.areaCm2 / 10000.0) + " m²"
+            else "Joined. The area is now " + com.soultechnologies.souledge.core.Fmt.n1(out.areaCm2 / 10000.0) + " m²"
         )
     }
 
