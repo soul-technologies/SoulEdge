@@ -148,6 +148,19 @@ fun PhotoViewScreen(
                     }
                 }
         ) {
+            if (photo == null) {
+                // No photo on this job: say so plainly instead of showing a black screen.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        tr(
+                            "مفيش صورة على الشغل ده. صوّر الأوضة من شاشة الرسم الأول.",
+                            "This job has no photo yet. Take one from the drawing screen first."
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Tokens.quiet
+                    )
+                }
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val img = photo
                 if (img != null && drawW > 0 && drawH > 0) {

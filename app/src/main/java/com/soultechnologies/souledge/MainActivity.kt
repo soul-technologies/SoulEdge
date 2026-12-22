@@ -77,9 +77,9 @@ class MainActivity : ComponentActivity() {
                     state.working = rich
                     state.projects = listOf(rich) + Demo.savedProjects()
                 }
-                "columns", "grid", "photo", "scale", "history" -> {
+                "columns", "grid", "photo", "scale", "history", "photoview" -> {
                     var p = if (shot == "grid") gridProject() else richProject()
-                    if (shot == "photo" || shot == "scale") {
+                    if (shot == "photo" || shot == "scale" || shot == "photoview") {
                         val path = photoFile(this)
                         if (path != null) {
                             p = p.copy(
