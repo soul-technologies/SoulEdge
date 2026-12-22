@@ -81,20 +81,26 @@ object Geometry {
         val prev = outline[(i - 1 + n) % n]
         val here = outline[i]
         val next = outline[(i + 1) % n]
-        val cross = (here.xCm - prev.xCm) * (next.yCm - here.yCm) -
-            (here.yCm - prev.yCm) * (next.xCm - here.xCm)
-        val sign = if (cross >= 0.0) 1.0 else -1.0
-        val delta = Math.toRadians((target - current) * -sign)
-        val c = cos(delta)
-        val s = sin(delta)
-        val out = outline.toMutableList()
-        for (k in 1 until n) {
-            val idx = (i + k) % n
-            val dx = outline[idx].xCm - here.xCm
-            val dy = outline[idx].yCm - here.yCm
-            out[idx] = Pt(here.xCm + dx * c - dy * s, here.yCm + dx * s + dy * c)
+        // Turn the tail one way, then the other, and keep whichever lands on the
+        // angle he typed. The shape itself decides the direction, not a sign rule.
+        fun turned(step: Double): List<Pt> {
+            val c = cos(step)
+            val s = sin(step)
+            val out = outline.toMutableList()
+            for (k in 1 until n) {
+                val idx = (i + k) % n
+                val dx = outline[idx].xCm - here.xCm
+                val dy = outline[idx].yCm - here.yCm
+                out[idx] = Pt(here.xCm + dx * c - dy * s, here.yCm + dx * s + dy * c)
+            }
+            return out
         }
-        return out
+        val step = Math.toRadians(target - current)
+        val one = turned(step)
+        val two = turned(-step)
+        val e1 = Math.abs(angleAt(one, i) - target)
+        val e2 = Math.abs(angleAt(two, i) - target)
+        return if (e1 <= e2) one else two
     }
 
     /**
@@ -106,24 +112,22 @@ object Geometry {
         val n = outline.size
         if (n < 3) return outline
         val i = ((side % n) + n) % n
+        // The span is corner to corner: if the side is already bent, the far end is
+        // the corner after the bend, and the bend is the point in the middle.
+        val bent = bentIndex(outline, i)
+        val far = if (bent >= 0) (i + 2) % n else (i + 1) % n
         val a = outline[i]
-        val b = outline[(i + 1) % n]
-        val dx = b.xCm - a.xCm
-        val dy = b.yCm - a.yCm
+        val c = outline[far]
+        val dx = c.xCm - a.xCm
+        val dy = c.yCm - a.yCm
         val len = Math.hypot(dx, dy)
         if (len < 1e-9) return outline
-        // The point on the side that already bends it, if it was bent before.
-        val existing = bentIndex(outline, i)
-        val mid = Pt((a.xCm + b.xCm) / 2.0, (a.yCm + b.yCm) / 2.0)
+        val mid = Pt((a.xCm + c.xCm) / 2.0, (a.yCm + c.yCm) / 2.0)
         val nx = -dy / len
         val ny = dx / len
         val target = Pt(mid.xCm + nx * bulgeCm, mid.yCm + ny * bulgeCm)
         val out = outline.toMutableList()
-        if (existing >= 0) {
-            out[existing] = target
-        } else {
-            out.add(i + 1, target)
-        }
+        if (bent >= 0) out[bent] = target else out.add(i + 1, target)
         return out
     }
 
