@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Sanity
-import com.soultechnologies.souledge.ui.theme.Lang
 import com.soultechnologies.souledge.ui.theme.Surface1
 import com.soultechnologies.souledge.ui.theme.TextHi
 import com.soultechnologies.souledge.ui.theme.TextLow

@@ -492,11 +492,11 @@ fun EditorScreen(
                                     }
                                 }
                                 DetailKind.TIGHT_CENTRE -> {
-                                    val inset = d.widthCm.toFloat()
-                                    val x = ox + (bx.minX + inset) * scale
-                                    val y = oy + (bx.minY + inset) * scale
-                                    val w = ((bx.wCm - 2f * inset) * scale).coerceAtLeast(1f)
-                                    val h = ((bx.hCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                    val inset = d.widthCm.toDouble()
+                                    val x = (ox + (bx.minX + inset) * scale).toFloat()
+                                    val y = (oy + (bx.minY + inset) * scale).toFloat()
+                                    val w = ((bx.wCm - 2.0 * inset) * scale).toFloat().coerceAtLeast(1f)
+                                    val h = ((bx.hCm - 2.0 * inset) * scale).toFloat().coerceAtLeast(1f)
                                     drawRect(
                                         Blue.copy(alpha = 0.8f),
                                         topLeft = Offset(x, y),
@@ -507,11 +507,11 @@ fun EditorScreen(
                                 DetailKind.STEPPED_DECOR -> {
                                     val n = d.levels.coerceIn(1, 10)
                                     for (k in 1..n) {
-                                        val inset = d.widthCm.toFloat() * k
-                                        val x = ox + (bx.minX + inset) * scale
-                                        val y = oy + (bx.minY + inset) * scale
-                                        val w = ((bx.wCm - 2f * inset) * scale).coerceAtLeast(1f)
-                                        val h = ((bx.hCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                        val inset = d.widthCm.toDouble() * k
+                                        val x = (ox + (bx.minX + inset) * scale).toFloat()
+                                        val y = (oy + (bx.minY + inset) * scale).toFloat()
+                                        val w = ((bx.wCm - 2.0 * inset) * scale).toFloat().coerceAtLeast(1f)
+                                        val h = ((bx.hCm - 2.0 * inset) * scale).toFloat().coerceAtLeast(1f)
                                         drawRect(
                                             Warn.copy(alpha = 0.7f),
                                             topLeft = Offset(x, y),
