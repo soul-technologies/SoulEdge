@@ -22,10 +22,31 @@ object SpokenShape {
         val refused: Boolean
     )
 
-    /** The sentence as he said it, parsed with the unit he is already working in. */
+    /**
+     * The sentence as he said it.
+     *
+     * A single bare number is refused: 95 could be centimetres or metres, and picking
+     * one silently would move his price. A pair of bare numbers joined as a size
+     * ("سقف ٤ في ٣") is read in metres, because that is the only thing it can be, and
+     * the line he confirms says so in words.
+     */
     fun read(text: String, defaultUnit: ArabicMeasureParser.LengthUnit? = null): Understood {
-        val p = ArabicMeasureParser.parse(text, defaultUnit)
-        return from(p)
+        val first = ArabicMeasureParser.parse(text, defaultUnit)
+        if (first.accepted || defaultUnit != null) return from(first)
+        val bare = first.refusal?.reason == ArabicMeasureParser.RefusalReason.MISSING_UNIT
+        if (bare && first.measurements.size >= 2) {
+            val inMetres = ArabicMeasureParser.parse(text, ArabicMeasureParser.LengthUnit.METRE)
+            if (inMetres.accepted) {
+                val out = from(inMetres)
+                if (out.room != null) {
+                    return out.copy(
+                        lineAr = out.lineAr.replace("فهمت:", "فهمت (بالمتر):"),
+                        lineEn = out.lineEn.replace("Understood:", "Understood (in metres):")
+                    )
+                }
+            }
+        }
+        return from(first)
     }
 
     fun from(p: MeasureParse): Understood {

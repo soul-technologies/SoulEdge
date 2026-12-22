@@ -32,8 +32,12 @@ class SpokenShapeTest {
 
     @Test
     fun aCeilingFourByThreeKeepsBothNumbers() {
-        val r = room("سقف ٤ في ٣")
-        assertTrue(r != null)
+        // Two bare numbers as a size pair can only be metres, and the line he confirms
+        // says so: "فهمت (بالمتر)".
+        val out = SpokenShape.read("سقف ٤ في ٣")
+        val r = out.room
+        assertTrue("a 4 by 3 ceiling must be understood", r != null)
+        assertTrue("and must say the unit was read as metres", out.lineAr.contains("بالمتر"))
         assertEquals(WorkType.FLAT_CEILING, r!!.type)
         assertEquals(400, r.lengthCm)
         assertEquals(300, r.widthCm)
