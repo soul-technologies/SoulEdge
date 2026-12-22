@@ -150,6 +150,7 @@ class Store(context: Context) {
             .put("photos", photos)
             .put("notes", notes)
             .put("template", p.templateId ?: "")
+            .put("dismissed", JSONArray().also { arr -> p.dismissedWarnings.forEach { arr.put(it) } })
             .put("extras", JSONArray().also { arr ->
                 p.extras.forEach { e ->
                     arr.put(
@@ -235,6 +236,9 @@ class Store(context: Context) {
             notes = notes,
             backdrop = backdrop,
             templateId = o.optString("template", "").ifBlank { null },
+            dismissedWarnings = (0 until (o.optJSONArray("dismissed")?.length() ?: 0))
+                .map { i -> o.optJSONArray("dismissed")!!.getString(i) }
+                .toSet(),
             extras = (0 until (o.optJSONArray("extras")?.length() ?: 0)).map { i ->
                 val j = o.optJSONArray("extras")!!.getJSONObject(i)
                 ExtraLine(

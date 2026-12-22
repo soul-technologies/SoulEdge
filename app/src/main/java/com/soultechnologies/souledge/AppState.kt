@@ -524,6 +524,11 @@ class AppState(val store: Store) {
         }
     }
 
+    /** Puts a warning away for this job. Nothing else changes. */
+    fun dismissWarning(id: String) {
+        change("إخفاء تنبيه", "Dismiss a warning") { it.copy(dismissedWarnings = it.dismissedWarnings + id) }
+    }
+
     // ---------- extra lines he adds himself ----------
 
     /** Adds a line to the open job: his material, his quantity. */

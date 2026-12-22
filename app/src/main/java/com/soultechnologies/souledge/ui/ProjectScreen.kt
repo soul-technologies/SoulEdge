@@ -92,6 +92,16 @@ fun ProjectScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)
         ) {
             item {
+                WarningsStrip(
+                    project = project,
+                    prices = state.prices,
+                    onDismiss = { state.dismissWarning(it) },
+                    onOpenRoom = { onOpenRoom(it) }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
+            item {
                 Column(
                     Modifier
                         .fillMaxWidth()

@@ -73,7 +73,9 @@ data class Project(
     /** The template this job started from, so the screen can say where it came from. */
     val templateId: String? = null,
     /** Extra lines he adds to this job by hand: his material, his quantity. */
-    val extras: List<ExtraLine> = emptyList()
+    val extras: List<ExtraLine> = emptyList(),
+    /** The warnings he has already read and put away. His dismissals, kept with the job. */
+    val dismissedWarnings: Set<String> = emptySet()
 ) {
     /** Every shape's takeoff, with what is nested inside it taken off first. */
     val takeoffs: List<Takeoff> get() = Calc.projectTakeoffs(rooms)
