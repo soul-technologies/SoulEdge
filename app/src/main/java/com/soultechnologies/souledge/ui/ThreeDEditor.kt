@@ -66,7 +66,7 @@ fun ThreeDEditorScreen(
     onBack: () -> Unit,
     initialSelected: String? = null,
     drawingId: String? = null,
-    onStartDraw: (WorkType) -> Unit = {},
+    onStartDraw: (WorkType, String?) -> Unit = { _, _ -> },
     onAddPoint: (Pt) -> Unit = {},
     onUndoPoint: () -> Unit = {},
     onFinishDraw: () -> Unit = {},
@@ -116,7 +116,13 @@ fun ThreeDEditorScreen(
     // The plane follows the surface of the shape being drawn: a ceiling piece is
     // drawn on its ceiling, a floor piece on the floor, a wall's run on the floor.
     val drawnRoom = project.rooms.firstOrNull { it.id == drawingId }
-    val drawnPlaneZ = when (drawnRoom?.surface) {
+    // Drawn inside a shape, the corners land on that shape's top face, exactly the
+    // face the scene draws for it. Otherwise they land on the surface he chose.
+    val drawnParent = drawnRoom?.parentId?.let { pid -> project.rooms.firstOrNull { it.id == pid } }
+    val drawnPlaneZ = if (drawnParent != null) {
+        val grandParent = drawnParent.parentId?.let { pid -> project.rooms.firstOrNull { it.id == pid } }
+        com.soultechnologies.souledge.ui.SceneBuilder.topOf(drawnParent, grandParent).toFloat()
+    } else when (drawnRoom?.surface) {
         com.soultechnologies.souledge.core.Surface.CEILING -> (drawnRoom.heightCm - drawnRoom.offsetCm).toFloat()
         else -> 0f
     }
@@ -158,17 +164,17 @@ fun ThreeDEditorScreen(
             Pill(text = tr("ارسم سقف", "Draw ceiling"), selected = tool == 1) {
                 tool = 1
                 drawKind = WorkType.FLAT_CEILING
-                onStartDraw(WorkType.FLAT_CEILING)
+                onStartDraw(WorkType.FLAT_CEILING, selRoom?.id)
             }
             Pill(text = tr("ارسم حيطة", "Draw wall"), selected = tool == 3) {
                 tool = 3
                 drawKind = WorkType.LINING_WALL
-                onStartDraw(WorkType.LINING_WALL)
+                onStartDraw(WorkType.LINING_WALL, selRoom?.id)
             }
             Pill(text = tr("ارسم قاطع", "Draw partition"), selected = tool == 4) {
                 tool = 4
                 drawKind = WorkType.PARTITION
-                onStartDraw(WorkType.PARTITION)
+                onStartDraw(WorkType.PARTITION, selRoom?.id)
             }
             Pill(text = tr("+ سقف مستطيل", "+ Rectangular ceiling"), selected = false) {
                 tool = 0

@@ -440,6 +440,21 @@ object SceneBuilder {
      * isolating a shape is only a filter here - every shape's triangles come from
      * its own footprint, so nothing has to be rebuilt or booleaned.
      */
+    /**
+     * The height of the shape's top face, in centimetres above the floor. The scene
+     * is built with this number, and the 3D editor draws new corners on this number,
+     * so what he taps on is the surface he can see.
+     */
+    fun topOf(room: Room, parent: Room? = null): Double {
+        val off = room.offsetCm.toDouble()
+        val nestedInCeiling = parent != null && parent.type.isCeiling && room.type.isCeiling
+        return when (room.surface) {
+            Placement.FLOOR -> off + SLAB_CM
+            Placement.CEILING -> if (nestedInCeiling) SLAB_CM + off else room.heightCm - off
+            Placement.WALL -> off + room.heightCm
+        }
+    }
+
     fun build(project: Project, visible: Set<String>? = null): Scene {
         val out = ArrayList<Float>(4096)
         val tris = ArrayList<Tri>(1024)
@@ -476,13 +491,13 @@ object SceneBuilder {
             // piece on a ceiling hangs on the ceiling, and a wall stands on a wall.
             val off = room.offsetCm.toDouble()
             val roomTop = room.heightCm.toDouble()
-            val (baseZ, h) = when (room.surface) {
-                Placement.FLOOR -> floorZ + off to floorZ + off + SLAB_CM
-                Placement.CEILING -> {
-                    val top = if (nestedInCeiling) SLAB_CM + off else roomTop - off
-                    (top - SLAB_CM) to top
-                }
-                Placement.WALL -> floorZ + off to floorZ + off + roomTop
+            // The top face comes from topOf, the same call the drawing plane uses, so
+            // the corner he places and the surface he sees can never disagree.
+            val h = floorZ + topOf(room, holder)
+            val baseZ = when (room.surface) {
+                Placement.FLOOR -> floorZ + off
+                Placement.CEILING -> h - SLAB_CM
+                Placement.WALL -> floorZ + off
             }
             if (h > topZ) topZ = h
             val c = shapeColor(room)

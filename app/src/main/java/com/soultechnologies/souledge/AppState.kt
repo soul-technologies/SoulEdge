@@ -682,7 +682,7 @@ class AppState(val store: Store) {
     var drawRoomId by mutableStateOf<String?>(null)
 
     /** Starts a shape he draws in 3D: a free outline, corner by corner. */
-    fun startDraw3D(type: com.soultechnologies.souledge.core.WorkType) {
+    fun startDraw3D(type: com.soultechnologies.souledge.core.WorkType, parentId: String? = null) {
         val p = working ?: return
         val n = p.rooms.size + 1
         val room = com.soultechnologies.souledge.core.Room(
@@ -692,7 +692,10 @@ class AppState(val store: Store) {
             shape = com.soultechnologies.souledge.core.ShapeKind.POLY,
             outline = emptyList(),
             // The drawing plane follows the surface he is working on.
-            surface = com.soultechnologies.souledge.core.surfaceFor(type)
+            surface = com.soultechnologies.souledge.core.surfaceFor(type),
+            // Drawn while a shape is selected, the new piece belongs to that shape,
+            // so it sits inside it instead of landing loose on the floor.
+            parentId = parentId
         )
         change("رسم في 3D", "Draw in 3D") { it.copy(rooms = it.rooms + room) }
         drawRoomId = room.id
