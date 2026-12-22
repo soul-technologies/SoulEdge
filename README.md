@@ -107,3 +107,71 @@ pins that.
 
 In 3D a nested ceiling sits at its own level inside the one around it - the cove is
 recessed up into the slab, not stacked on top of it.
+
+## The thirteen he chose (2.2)
+
+The rule over all of it: **nothing happens on its own.** Wherever the app could decide
+or compute something for him, it asks, or it lets him overwrite, and his number wins.
+
+**2. The customer, kept with the job.** Name, phone and address are fields on the job
+and they are saved with it. They print on the quote and on the client page, so sending
+an offer does not need a second look at the phone.
+
+**3. Ready layouts.** Four starting points - a three-bedroom flat, a small flat, a shop
+and a villa floor - each a real set of shapes with real sizes laid out on the plan. He
+picks one and it opens as an ordinary job: every shape editable, every number his. A
+template is never applied on its own and it locks nothing.
+
+**4. The 3D picture with the quote.** The 3D view is drawn into a bitmap on the CPU, not
+grabbed from the GL surface, so the picture is exactly the model with the job's name,
+the customer and the total on it, and it goes out on WhatsApp with the quote. No cost
+and no margin on it: it is the customer's page.
+
+**9. Photos and notes.** Photos of the job live in the app's own folder - not in the
+gallery cache - so a quote from three weeks ago still has its pictures. Notes are typed
+on the job and stay with it; they never appear on the client page.
+
+**10. Drawing over a photo.** Photograph the room or a printed plan (camera or gallery)
+and it goes under the plan at its own scale, with the drawing on top of it. The shapes
+are still centimetres; the photo is just underneath.
+
+**11. Columns and obstacles, each with its own switch.** A column or a beam is drawn
+inside the shape on the plan. It comes off the ceiling **only when its switch is on**;
+off, it is drawn and counted as nothing. The formula shows the deduction
+(`22.5 - 0.16 (عائق) = 22.34`), and the column moves with the shape when the shape moves.
+
+**12. Undo and redo that he picks from.** Not one button that walks the whole drawing
+backwards. Every change is one line in **السجل**, with **رجّعها** on it, and undoing a
+line puts back that change and nothing else: the shape that was made wider goes back,
+the shape added after it stays. **أعدها** puts it back again.
+
+**13. Openings on the wall.** A door or a window is drawn on the wall it sits in, at
+the distance he types from the wall's corner, and its area comes off that wall. Moving
+the opening along the wall changes the drawing and never changes the quantity.
+
+**14. Repeating a shape in a grid.** Rows, columns and the gap between them, typed on
+the drawing. The shape he selected is the first cell and the copies are ordinary
+shapes - movable, editable, deletable one at a time.
+
+**15. The cutting plan.** Three ways to cut the same shape are drawn board by board:
+strips along the length, strips across, and the same pieces turned to use fewer boards.
+Each proposal shows its board count and its waste, the one with the fewest boards is
+marked, and **he picks**. A piece he types himself is packed with the rest. The pieces
+come from the shape's own size and the board he chose; a hand-drawn shape is cut on the
+box around it and the screen says so.
+
+**16. The light cove's LED.** Off until he turns it on. Then the strip runs the cove's
+length plus the spare he types, the rolls are counted from the roll length, and the
+drivers from the watts per metre and what one driver carries. Every one of those numbers
+is editable, and the line says plainly that they are his numbers.
+
+**17. The scale from a photo.** He marks a length he knows on the photo - a 90 cm door -
+and types it. The photo's scale changes and every shape is multiplied by the same
+factor, so the plan and the photo agree from then on. Until he measures, the app says
+the scale is not set.
+
+**18. The client view.** A page with the job's name, the customer, the work with its
+areas, and the total. No cost, no margin, no profit, no editing, and none of his notes.
+
+**What is still not in it:** the PDF quote, labour cost, deposit and tax, the expected
+duration and the tickable buying list. He was asked and said he does not want them.

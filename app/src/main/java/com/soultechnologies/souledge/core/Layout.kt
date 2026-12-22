@@ -202,12 +202,22 @@ object Layout {
         }
     }
 
-    /** Moves one shape on the plan, snapping to whole centimetres. */
-    fun moved(room: Room, dxCm: Double, dyCm: Double): Room =
-        room.copy(
-            xCm = Math.round(room.xCm + dxCm).toInt(),
-            yCm = Math.round(room.yCm + dyCm).toInt()
+    /**
+     * Moves one shape on the plan, snapping to whole centimetres. The columns
+     * drawn inside it travel with it: an obstacle that stayed behind would take
+     * its area off the wrong ceiling.
+     */
+    fun moved(room: Room, dxCm: Double, dyCm: Double): Room {
+        val dxi = Math.round(dxCm).toInt()
+        val dyi = Math.round(dyCm).toInt()
+        return room.copy(
+            xCm = room.xCm + dxi,
+            yCm = room.yCm + dyi,
+            obstacles = if (room.obstacles.isEmpty()) room.obstacles else room.obstacles.map {
+                it.copy(xCm = it.xCm + dxi, yCm = it.yCm + dyi)
+            }
         )
+    }
 
     /**
      * Ear clipping: any simple polygon, convex or not, becomes triangles.

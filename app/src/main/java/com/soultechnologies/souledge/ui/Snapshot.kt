@@ -3,11 +3,30 @@ package com.soultechnologies.souledge.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AColor
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.ui.theme.Ink
+import com.soultechnologies.souledge.ui.theme.TextMid
 import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.Project
 import java.io.File
@@ -231,6 +250,44 @@ object Snapshot3D {
             context.startActivity(Intent.createChooser(intent, null))
         } catch (e: Exception) {
             // nothing to share with; the quote is still on screen
+        }
+    }
+}
+
+/**
+ * The picture the quote button produces, shown on its own. The emulator screenshot
+ * of this screen is the proof that the 3D picture really comes out with the job's
+ * name, the customer and the total on it - not a claim in a report.
+ */
+@Composable
+fun SnapshotProof(state: AppState) {
+    val project = state.working ?: return
+    val context = LocalContext.current
+    val file = remember(project) {
+        Snapshot3D.quoteImage(context, project, project.quote(state.prices))
+    }
+    val image = remember(file?.absolutePath) {
+        file?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
+    }
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(
+            title = "صورة الـ3D مع العرض",
+            subtitle = "اللي بتتبعت مع العرض على واتساب"
+        )
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Text(
+                "الصورة مطلعتش",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextMid,
+                modifier = Modifier.padding(20.dp)
+            )
         }
     }
 }

@@ -25,6 +25,12 @@ fun SoulEdgeShell(
     startRoom: Int = -1,
     autoSheet: Boolean = false
 ) {
+    // The screenshot build shows the picture the quote button makes, on its own.
+    if (shot == "snapshot") {
+        SnapshotProof(state)
+        return
+    }
+
     val initial: Dest = when {
         shot == null -> Dest.Home
         startRoom >= 0 -> Dest.Room(startRoom)

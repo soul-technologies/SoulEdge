@@ -75,5 +75,6 @@ shot grid grid
 shot photo photo
 shot scale scale
 shot led led
+shot snapshot snapshot
 adb shell am force-stop $PKG
 ls -l shots

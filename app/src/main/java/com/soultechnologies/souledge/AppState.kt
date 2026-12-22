@@ -17,6 +17,7 @@ import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.ProjectNote
 import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Scaling
 import com.soultechnologies.souledge.core.Template
 import com.soultechnologies.souledge.core.Templates
 import com.soultechnologies.souledge.core.WorkType
@@ -180,14 +181,19 @@ class AppState(val store: Store) {
                 if (row == 0 && col == 0) continue
                 val x = src.xCm + col * (w + gapXCm)
                 val y = src.yCm + row * (h + gapYCm)
+                val dxi = Math.round(x).toInt() - src.xCm
+                val dyi = Math.round(y).toInt() - src.yCm
                 made.add(
                     src.copy(
                         id = src.id + "-g" + stamp + "-$row$col",
                         name = shapeLabel(src) + " $row-$col",
-                        xCm = Math.round(x).toInt(),
-                        yCm = Math.round(y).toInt(),
+                        xCm = src.xCm + dxi,
+                        yCm = src.yCm + dyi,
                         parentId = null,
-                        obstacles = src.obstacles.map { it.copy(id = it.id + "-$row$col") },
+                        // The copy's columns move with the copy.
+                        obstacles = src.obstacles.map {
+                            it.copy(id = it.id + "-$row$col", xCm = it.xCm + dxi, yCm = it.yCm + dyi)
+                        },
                         openings = src.openings.map { it.copy(id = it.id + "-$row$col") }
                     )
                 )
@@ -538,22 +544,7 @@ class AppState(val store: Store) {
         if (pxDist < 1.0 || knownCm <= 0.0) return
         val newCmPerPx = knownCm / pxDist
         val old = if (b.cmPerPx > 0.0) b.cmPerPx else Backdrop.GUESS_CM_PER_PX
-        val k = newCmPerPx / old
-        fun s(cm: Int): Int = Math.round(cm * k).toInt()
-        val scaled = p.rooms.map { r ->
-            r.copy(
-                lengthCm = s(r.lengthCm),
-                widthCm = s(r.widthCm),
-                xCm = s(r.xCm),
-                yCm = s(r.yCm),
-                coveBandCm = s(r.coveBandCm),
-                outline = r.outline?.map { pt -> com.soultechnologies.souledge.core.Pt(pt.xCm * k, pt.yCm * k) },
-                obstacles = r.obstacles.map { o ->
-                    o.copy(xCm = s(o.xCm), yCm = s(o.yCm), wCm = s(o.wCm), hCm = s(o.hCm))
-                },
-                openings = r.openings.map { o -> o.copy(widthCm = s(o.widthCm), offsetCm = s(o.offsetCm)) }
-            )
-        }
+        val scaled = Scaling.rooms(p.rooms, Scaling.factor(old, newCmPerPx))
         val next = b.copy(
             cmPerPx = newCmPerPx,
             refAX = axPx,

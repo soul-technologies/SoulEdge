@@ -54,6 +54,23 @@ class TwentyTwoTest {
     }
 
     @Test
+    fun a_column_moves_with_the_shape_it_sits_in() {
+        val room = Room(
+            lengthCm = 500,
+            widthCm = 450,
+            xCm = 100,
+            yCm = 100,
+            obstacles = listOf(Obstacle(id = "c", xCm = 300, yCm = 300, wCm = 40, hCm = 40))
+        )
+        val moved = com.soultechnologies.souledge.core.Layout.moved(room, 50.0, -20.0)
+        assertEquals(150, moved.xCm)
+        assertEquals(80, moved.yCm)
+        assertEquals("the column travels with the shape", 350, moved.obstacles[0].xCm)
+        assertEquals(280, moved.obstacles[0].yCm)
+        assertEquals("its size never changes", 0.16, moved.obstacles[0].areaM2, 1e-9)
+    }
+
+    @Test
     fun a_switched_on_column_buys_fewer_boards() {
         val plain = Room(lengthCm = 500, widthCm = 450, wastePercent = 0)
         val withColumn = plain.copy(
@@ -227,6 +244,36 @@ class TwentyTwoTest {
         assertEquals(1, list.size)
         assertEquals(500, list[0].after.rooms[0].lengthCm)
         assertEquals(400, list[0].before.rooms[0].lengthCm)
+    }
+
+    // ---------- 17. the scale from one known length ----------
+
+    @Test
+    fun one_known_length_scales_every_measurement() {
+        val rooms = listOf(
+            Room(id = "a", lengthCm = 400, widthCm = 300, xCm = 100, yCm = 50, dropCm = 20),
+            Room(
+                id = "b",
+                lengthCm = 200,
+                widthCm = 100,
+                xCm = 0,
+                yCm = 0,
+                obstacles = listOf(Obstacle(id = "c", xCm = 50, yCm = 40, wCm = 40, hCm = 40)),
+                openings = listOf(Opening(id = "d", widthCm = 90, heightCm = 210, offsetCm = 30))
+            )
+        )
+        // The photo says 1 px = 2 cm where it used to read 1 px = 1 cm.
+        val k = com.soultechnologies.souledge.core.Scaling.factor(1.0, 2.0)
+        assertEquals(2.0, k, 1e-9)
+        val scaled = com.soultechnologies.souledge.core.Scaling.rooms(rooms, k)
+        assertEquals(800, scaled[0].lengthCm)
+        assertEquals(600, scaled[0].widthCm)
+        assertEquals(200, scaled[0].xCm)
+        assertEquals("the drop is a site decision, not a measurement", 20, scaled[0].dropCm)
+        assertEquals(80, scaled[1].obstacles[0].wCm)
+        assertEquals(180, scaled[1].openings[0].widthCm)
+        assertEquals(60, scaled[1].openings[0].offsetCm)
+        assertEquals("the door's height is not a plan measurement", 210, scaled[1].openings[0].heightCm)
     }
 
     // ---------- 3. ready layouts ----------
