@@ -136,7 +136,17 @@ fun Project3DView(
                         val dragged = last[4] > 0f
                         if (!dragged && moved < 18f && !scaleDetector.isInProgress) {
                             val sc = scene.value
-                            if (sc != null && v.width > 0 && v.height > 0 && drawState.value) {
+                            // Even with a building tool in his hand, a tap on a shape
+                            // selects it. Only empty floor puts a corner down.
+                            val hit = if (sc != null && v.width > 0 && v.height > 0) {
+                                Pick3D.pick(
+                                    sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                    v.width, v.height, e.x, e.y
+                                )
+                            } else null
+                            if (hit != null) {
+                                pickState.value(hit)
+                            } else if (sc != null && v.width > 0 && v.height > 0 && drawState.value) {
                                 val p = Pick3D.groundPoint(
                                     sc,
                                     renderer.yaw,
@@ -157,18 +167,7 @@ fun Project3DView(
                                     if (far <= sc.radius * 4.0) groundState.value(p)
                                 }
                             } else if (sc != null && v.width > 0 && v.height > 0) {
-                                pickState.value(
-                                    Pick3D.pick(
-                                        sc,
-                                        renderer.yaw,
-                                        renderer.pitch,
-                                        renderer.zoom,
-                                        v.width,
-                                        v.height,
-                                        e.x,
-                                        e.y
-                                    )
-                                )
+                                pickState.value(null)
                             }
                         }
                     }
@@ -240,7 +239,7 @@ object SceneBuilder {
             val baseZ = if (nestedInCeiling) holder!!.heightCm.toDouble() else floorZ
             val h = if (nestedInCeiling) baseZ + room.dropCm.toDouble() else room.heightCm.toDouble()
             if (h > topZ) topZ = h
-            val c = shapeColor(room.type)
+            val c = shapeColor(room)
             val r = c.red
             val g = c.green
             val bl = c.blue

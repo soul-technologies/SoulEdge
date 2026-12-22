@@ -161,7 +161,9 @@ data class Room(
     /** Stepped: how much deeper each step goes than the one before it. */
     val stepDepthCm: Int = 40,
     /** The detail pieces he added to this shape, each from his own numbers. */
-    val details: List<Detail> = emptyList()
+    val details: List<Detail> = emptyList(),
+    /** The colour he picked for this shape, or null for the colour of its kind of work. */
+    val colorArgb: Int? = null
 ) {
     val faces: Int get() = type.faces
 

@@ -341,6 +341,17 @@ class AppState(val store: Store) {
         }
     }
 
+    /** The colour he picked for one shape. Null puts it back to its kind's colour. */
+    fun setColor(index: Int, argb: Int?) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("لون ${shapeLabel(room)}", "Colour") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(colorArgb = argb)
+            pr.copy(rooms = rooms)
+        }
+    }
+
     /** His switch: take this shape's area off the shape around it, or count it on its own. */
     fun setDeduct(index: Int, deduct: Boolean) {
         val p = working ?: return

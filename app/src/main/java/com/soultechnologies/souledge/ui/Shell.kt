@@ -130,14 +130,12 @@ fun SoulEdgeShell(
                     onBack = { back() }
                 )
                 Dest.Client -> ClientScreen(state = state, onBack = { back() })
-                Dest.ThreeD -> Project3DScreen(
+                Dest.ThreeD -> ThreeDEditorScreen(
                     project = state.working ?: com.soultechnologies.souledge.core.Project(
                         id = "empty",
                         name = ""
                     ),
                     onBack = { back() },
-                    initialYaw = if (shot == "3d2") 145f else 40f,
-                    initialPitch = if (shot == "3d2") 20f else 28f,
                     initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null,
                     drawingId = state.drawRoomId,
                     onStartDraw = { t -> state.startDraw3D(t) },
@@ -147,6 +145,23 @@ fun SoulEdgeShell(
                     onUpdateRoom = { room ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
                         if (i >= 0) state.updateRoom(i, room)
+                    },
+                    onDeleteRoom = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.removeRoom(i)
+                    },
+                    onDuplicateRoom = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.duplicateRoom(i)
+                    },
+                    onAddShape = { t -> state.addRoom(t) },
+                    onSetColor = { id, argb ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setColor(i, argb)
+                    },
+                    onSetParent = { id, pid ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setParent(i, pid)
                     },
                     onOpenRoom = { room ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1

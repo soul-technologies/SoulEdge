@@ -1,0 +1,446 @@
+package com.soultechnologies.souledge.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.Fmt
+import com.soultechnologies.souledge.core.Layout
+import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.WorkType
+import com.soultechnologies.souledge.ui.theme.Bad
+import com.soultechnologies.souledge.ui.theme.Ink
+import com.soultechnologies.souledge.ui.theme.Mint
+import com.soultechnologies.souledge.ui.theme.Surface1
+import com.soultechnologies.souledge.ui.theme.Surface2
+import com.soultechnologies.souledge.ui.theme.TextHi
+import com.soultechnologies.souledge.ui.theme.TextLow
+import com.soultechnologies.souledge.ui.theme.TextMid
+import com.soultechnologies.souledge.ui.theme.Warn
+
+/**
+ * The 3D editor.
+ *
+ * The rule, learned the hard way: a tap selects, it never builds. Building is a
+ * tool he picks, and it stays picked until he puts it down. Whatever is selected
+ * has its own panel right there - its sizes, its colour, what it sits inside, and
+ * every way to change or remove it.
+ */
+@Composable
+fun ThreeDEditorScreen(
+    project: Project,
+    onBack: () -> Unit,
+    initialSelected: String? = null,
+    drawingId: String? = null,
+    onStartDraw: (WorkType) -> Unit = {},
+    onAddPoint: (Pt) -> Unit = {},
+    onUndoPoint: () -> Unit = {},
+    onFinishDraw: () -> Unit = {},
+    onUpdateRoom: (Room) -> Unit = {},
+    onDeleteRoom: (String) -> Unit = {},
+    onDuplicateRoom: (String) -> Unit = {},
+    onAddShape: (WorkType) -> Unit = {},
+    onSetColor: (String, Int?) -> Unit = { _, _ -> },
+    onSetParent: (String, String?) -> Unit = { _, _ -> },
+    onOpenRoom: (Room) -> Unit = {}
+) {
+    var resetKey by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<String?>(initialSelected) }
+    var isolated by remember { mutableStateOf<String?>(null) }
+    var hidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // The tool he picked. Select is the default, and it is what a tap means.
+    var tool by remember { mutableStateOf(0) }
+    var drawKind by remember { mutableStateOf(WorkType.FLAT_CEILING) }
+
+    val all = project.rooms.map { it.id }.toSet()
+    val visible: Set<String> = if (isolated != null) setOf(isolated!!) else all - hidden
+    val selRoom = project.rooms.firstOrNull { it.id == selected }
+    val drawing = drawingId != null
+    if (drawing && tool == 0) tool = 2
+
+    Column(Modifier.fillMaxSize().background(Ink)) {
+        TopBar(
+            title = tr("محرر 3D", "3D editor"),
+            subtitle = tr(
+                "دوس على أي حاجة تختارها، والأدوات تحت",
+                "Tap anything to select it; the tools are below"
+            ),
+            onBack = onBack,
+            action = {
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { resetKey++ },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("زاوية تانية", "Reset view"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = TextHi,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        )
+
+        // The tools: one for choosing, the rest for building. Only one is armed.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Pill(text = tr("اختار", "Select"), selected = tool == 0) {
+                tool = 0
+            }
+            Pill(text = tr("ارسم سقف", "Draw ceiling"), selected = tool == 1) {
+                tool = 1
+                drawKind = WorkType.FLAT_CEILING
+                onStartDraw(WorkType.FLAT_CEILING)
+            }
+            Pill(text = tr("ارسم حيطة", "Draw wall"), selected = tool == 3) {
+                tool = 3
+                drawKind = WorkType.LINING_WALL
+                onStartDraw(WorkType.LINING_WALL)
+            }
+            Pill(text = tr("ارسم قاطع", "Draw partition"), selected = tool == 4) {
+                tool = 4
+                drawKind = WorkType.PARTITION
+                onStartDraw(WorkType.PARTITION)
+            }
+            Pill(text = tr("+ سقف مستطيل", "+ Rectangular ceiling"), selected = false) {
+                tool = 0
+                onAddShape(WorkType.FLAT_CEILING)
+            }
+            Pill(text = tr("+ حيطة", "+ Wall"), selected = false) {
+                tool = 0
+                onAddShape(WorkType.LINING_WALL)
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp))) {
+            Project3DView(
+                project = project,
+                modifier = Modifier.fillMaxSize(),
+                resetKey = resetKey,
+                visible = visible,
+                onPick = { id ->
+                    // A tap on a shape selects it, whatever tool is in his hand.
+                    if (id != null) {
+                        selected = id
+                        if (tool != 0) tool = 0
+                    } else if (tool == 0) {
+                        selected = null
+                    }
+                },
+                drawMode = drawing,
+                onGround = { p -> onAddPoint(p) }
+            )
+            if (drawing) {
+                val corners = project.rooms.firstOrNull { it.id == drawingId }?.outline?.size ?: 0
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
+                    color = Ink.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        tr(
+                            "$corners نقطة · دوس على الأرض تحط نقطة، وعلى أي شكل تختاره",
+                            "$corners corners · tap the floor to put one, tap a shape to select it"
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mint
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 330.dp).padding(horizontal = 12.dp)
+        ) {
+            if (drawing) {
+                DrawingPanel(
+                    corners = project.rooms.firstOrNull { it.id == drawingId }?.outline?.size ?: 0,
+                    onUndo = onUndoPoint,
+                    onDone = {
+                        onFinishDraw()
+                        tool = 0
+                    }
+                )
+            } else if (selRoom != null) {
+                SelectedPanel(
+                    project = project,
+                    room = selRoom,
+                    isolated = isolated == selRoom.id,
+                    hidden = hidden.contains(selRoom.id),
+                    onUpdate = { onUpdateRoom(it) },
+                    onDelete = {
+                        onDeleteRoom(selRoom.id)
+                        selected = null
+                    },
+                    onDuplicate = { onDuplicateRoom(selRoom.id) },
+                    onIsolate = { isolated = if (isolated == selRoom.id) null else selRoom.id },
+                    onHide = {
+                        hidden = if (hidden.contains(selRoom.id)) hidden - selRoom.id else hidden + selRoom.id
+                        if (hidden.contains(selRoom.id)) selected = null
+                    },
+                    onColor = { argb -> onSetColor(selRoom.id, argb) },
+                    onParent = { pid -> onSetParent(selRoom.id, pid) },
+                    onOpen = { onOpenRoom(selRoom) }
+                )
+            } else {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(
+                        tr("مفيش حاجة مختارة", "Nothing is selected"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextHi
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        tr(
+                            "دوس على أي شكل في الصورة تشوف مقاساته وألوانه وتعدّلها أو تمسحها.",
+                            "Tap any shape in the picture to see its sizes and colour, change it, or delete it."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextLow
+                    )
+                    if (hidden.isNotEmpty() || isolated != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (isolated != null) tr("شكل واحد باين", "One shape is showing")
+                                else tr("${hidden.size} شكل مخفي", "${hidden.size} hidden"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Mint,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Pill(text = tr("ورّي الكل", "Show everything"), selected = false) {
+                                isolated = null
+                                hidden = emptySet()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun DrawingPanel(corners: Int, onUndo: () -> Unit, onDone: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(18.dp)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            tr("$corners نقطة", "$corners corners"),
+            style = MaterialTheme.typography.titleSmall,
+            color = TextHi,
+            modifier = Modifier.weight(1f)
+        )
+        Pill(text = tr("امسح آخر نقطة", "Undo a corner"), selected = false) { onUndo() }
+        Surface(
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onDone() },
+            color = Mint,
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(
+                tr("خلصت", "Done"),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFF07130C)
+            )
+        }
+    }
+}
+
+/** Everything about the shape he tapped, in one place. */
+@Composable
+private fun SelectedPanel(
+    project: Project,
+    room: Room,
+    isolated: Boolean,
+    hidden: Boolean,
+    onUpdate: (Room) -> Unit,
+    onDelete: () -> Unit,
+    onDuplicate: () -> Unit,
+    onIsolate: () -> Unit,
+    onHide: () -> Unit,
+    onColor: (Int?) -> Unit,
+    onParent: (String?) -> Unit,
+    onOpen: () -> Unit
+) {
+    val index = project.rooms.indexOfFirst { it.id == room.id }
+    val name = room.name.ifBlank { typeName(room.type) }
+    val area = Calc.netArea(room, project.rooms)
+    Column(
+        Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(18.dp))
+            .padding(12.dp).verticalScroll(rememberScrollState())
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = MaterialTheme.typography.titleSmall, color = TextHi, modifier = Modifier.weight(1f))
+            Text(
+                Fmt.n1(area) + " م²",
+                style = MaterialTheme.typography.labelMedium,
+                color = Mint
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        // Actions first: what he does to the whole object.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionChip(tr("نسخة", "Duplicate"), Mint, onDuplicate)
+            ActionChip(if (hidden) tr("رجّعه", "Show it") else tr("شيله", "Hide it"), TextHi, onHide)
+            ActionChip(if (isolated) tr("ورّي الكل", "Show all") else tr("لوحده", "Alone"), TextHi, onIsolate)
+            ActionChip(tr("افتحه", "Open it"), TextHi, onOpen)
+            ActionChip(tr("امسح", "Delete"), Bad, onDelete)
+        }
+        Spacer(Modifier.height(10.dp))
+        // Sizes: his numbers, typed or nudged.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumField(tr("الطول", "Length"), room.lengthCm, "سم", Modifier.weight(1f)) {
+                onUpdate(room.copy(lengthCm = it.coerceAtLeast(10)))
+            }
+            NumField(tr("العرض", "Width"), room.widthCm, "سم", Modifier.weight(1f)) {
+                onUpdate(room.copy(widthCm = it.coerceAtLeast(10)))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumField(tr("الارتفاع", "Height"), room.heightCm, "سم", Modifier.weight(1f)) {
+                onUpdate(room.copy(heightCm = it.coerceAtLeast(10)))
+            }
+            NumField(tr("النزول", "Drop"), room.dropCm, "سم", Modifier.weight(1f)) {
+                onUpdate(room.copy(dropCm = it.coerceAtLeast(1)))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ActionChip(tr("كبّر", "Bigger"), TextHi) {
+                onUpdate(room.copy(lengthCm = room.lengthCm + 10, widthCm = room.widthCm + 10))
+            }
+            ActionChip(tr("صغّر", "Smaller"), TextHi) {
+                onUpdate(room.copy(lengthCm = (room.lengthCm - 10).coerceAtLeast(10), widthCm = (room.widthCm - 10).coerceAtLeast(10)))
+            }
+            ActionChip(tr("أطول", "Longer"), TextHi) { onUpdate(room.copy(lengthCm = room.lengthCm + 10)) }
+            ActionChip(tr("أقصر", "Shorter"), TextHi) { onUpdate(room.copy(lengthCm = (room.lengthCm - 10).coerceAtLeast(10))) }
+            ActionChip(tr("أوسع", "Wider"), TextHi) { onUpdate(room.copy(widthCm = room.widthCm + 10)) }
+            ActionChip(tr("أضيق", "Narrower"), TextHi) { onUpdate(room.copy(widthCm = (room.widthCm - 10).coerceAtLeast(10))) }
+            ActionChip(tr("ارفع", "Raise"), TextHi) { onUpdate(room.copy(heightCm = room.heightCm + 10)) }
+            ActionChip(tr("اوطى", "Lower"), TextHi) { onUpdate(room.copy(heightCm = (room.heightCm - 10).coerceAtLeast(10))) }
+        }
+        Spacer(Modifier.height(10.dp))
+        // Colour, for everything.
+        Text(tr("اللون", "Colour"), style = MaterialTheme.typography.labelSmall, color = TextLow)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Palette.forEach { c ->
+                Box(
+                    Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(c)
+                        .clickable { onColor(c.value.toLong().let { (it shr 32).toInt() } and 0xFFFFFFFF.toInt()) }
+                )
+            }
+            ActionChip(tr("لون نوعه", "Its kind's colour"), TextHi) { onColor(null) }
+        }
+        Spacer(Modifier.height(10.dp))
+        // What it sits inside.
+        Text(tr("جوّه", "Inside"), style = MaterialTheme.typography.labelSmall, color = TextLow)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val holders = project.rooms.filter { it.id != room.id && Layout.inside(room, it) }
+            Pill(text = tr("بره", "Outside"), selected = room.parentId == null) { onParent(null) }
+            holders.forEach { h ->
+                Pill(
+                    text = h.name.ifBlank { typeName(h.type) },
+                    selected = room.parentId == h.id
+                ) { onParent(h.id) }
+            }
+        }
+        if (holders.isEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    "لو حطيت الشكل جوّه شكل تاني، هتلاقيه هنا.",
+                    "When this shape sits inside another one, it shows here."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+        }
+        if (room.parentId != null) {
+            Spacer(Modifier.height(8.dp))
+            ActionChip(
+                if (room.deductFromParent) tr("بيتخصم من اللي جوّه", "Deducted from the parent")
+                else tr("بيتحسب لوحده", "Counted on its own"),
+                Warn
+            ) { onUpdate(room.copy(deductFromParent = !room.deductFromParent)) }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr("رقم الشكل: $index", "Shape number: $index"),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextLow
+        )
+    }
+}
+
+@Composable
+private fun ActionChip(text: String, color: Color, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onClick() },
+        color = Surface2,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = color
+        )
+    }
+}
+
+/** The colours he can paint any shape with. */
+private val Palette = listOf(
+    Color(0xFF5CE39B),
+    Color(0xFF4FC3F7),
+    Color(0xFFFFC107),
+    Color(0xFFB388FF),
+    Color(0xFFFF8A80),
+    Color(0xFF9E9E9E),
+    Color(0xFF26C6DA),
+    Color(0xFFF06292)
+)

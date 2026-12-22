@@ -109,6 +109,9 @@ fun shapeKindNameEn(k: ShapeKind): String = when (k) {
     ShapeKind.ARC -> "Arc"
 }
 
+/** His colour when he picked one, otherwise the colour of the kind of work. */
+fun shapeColor(room: Room): Color = room.colorArgb?.let { Color(it) } ?: shapeColor(room.type)
+
 /** One colour per kind of work, so a project of several shapes reads at a glance. */
 fun shapeColor(t: WorkType): Color = when (t) {
     WorkType.FLAT_CEILING -> Mint
@@ -418,7 +421,7 @@ fun EditorScreen(
                         if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
                     path.close()
-                    val c = shapeColor(room.type)
+                    val c = shapeColor(room)
                     val isSel = i == selected
                     drawPath(path, color = c.copy(alpha = if (isSel) 0.26f else 0.12f))
                     drawPath(

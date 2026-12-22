@@ -349,6 +349,7 @@ class Store(context: Context) {
             .put("stepD", r.stepDepthCm)
             .put("obstacles", obstacles)
             .put("details", details)
+            .apply { colorArgb?.let { put("color", it) } }
             .put(
                 "led",
                 JSONObject()
@@ -467,7 +468,8 @@ class Store(context: Context) {
             stepCount = o.optInt("steps", 3),
             stepWidthCm = o.optInt("stepW", 100),
             stepDepthCm = o.optInt("stepD", 40),
-            details = details
+            details = details,
+            colorArgb = if (o.has("color")) o.optInt("color") else null
         )
     }
 
