@@ -67,6 +67,8 @@ fun ThreeDEditorScreen(
     onBack: () -> Unit,
     initialSelected: String? = null,
     drawingId: String? = null,
+    /** Screenshot build: start a real drag and leave the finger down for the picture. */
+    demoDrag: Boolean = false,
     onStartDraw: (WorkType, String?) -> Unit = { _, _ -> },
     onAddPoint: (Pt) -> Unit = {},
     onUndoPoint: () -> Unit = {},
@@ -301,6 +303,7 @@ fun ThreeDEditorScreen(
                 project = project,
                 modifier = Modifier.fillMaxSize(),
                 resetKey = resetKey,
+                demoDrag = demoDrag,
                 initialPitch = pitch,
                 visible = visible,
                 onPick = { id ->

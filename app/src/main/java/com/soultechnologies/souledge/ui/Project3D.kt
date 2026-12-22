@@ -78,6 +78,13 @@ fun Project3DView(
     drawPlaneZ: Float = 0f,
     /** True when dragging should move the selected shape along the ground. */
     moveMode: Boolean = false,
+    /**
+     * Screenshot builds only: once the scene is ready, the view receives the same
+     * real MotionEvents a finger would send, and the finger is left down so the
+     * picture shows the readout mid-drag. The gesture path is the real one; only the
+     * finger that starts it is the harness.
+     */
+    demoDrag: Boolean = false,
     /** Called with the distance to move the shape, in centimetres, every frame. */
     onMoveBy: (Double, Double) -> Unit = { _, _ -> },
     /** Called when his finger lifts. */
@@ -163,6 +170,25 @@ fun Project3DView(
                 }
             }
         )
+    }
+    LaunchedEffect(project, visible, demoDrag) {
+        if (demoDrag) {
+            kotlinx.coroutines.delay(1600)
+            val w = view.width.toFloat()
+            val h = view.height.toFloat()
+            if (w > 0 && h > 0) {
+                fun send(action: Int, x: Float, y: Float, at: Long) {
+                    val e = MotionEvent.obtain(at, at, action, x, y, 0)
+                    e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
+                    view.dispatchTouchEvent(e)
+                    e.recycle()
+                }
+                val t0 = android.os.SystemClock.uptimeMillis()
+                send(MotionEvent.ACTION_DOWN, w * 0.5f, h * 0.55f, t0)
+                send(MotionEvent.ACTION_MOVE, w * 0.5f + 24f, h * 0.55f, t0 + 40)
+                send(MotionEvent.ACTION_MOVE, w * 0.5f + 170f, h * 0.55f + 40f, t0 + 90)
+            }
+        }
     }
     LaunchedEffect(project, visible) {
         val built = SceneBuilder.build(project, visible)

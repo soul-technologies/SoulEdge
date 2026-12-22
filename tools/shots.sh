@@ -73,6 +73,9 @@ shot nestedoff nestedoff
 shot nest3d nest3d
 shot 3d 3d
 shot 3d2 3d2
+# The readout mid-drag: the shot build starts the real drag and leaves the finger
+# down, so this is the ordinary screenshot step and nothing can hang waiting for it.
+shot 3ddrag middrag
 shot quote quote
 shot prices prices
 shot about about
