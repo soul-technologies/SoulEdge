@@ -210,6 +210,7 @@ fun ThreeDEditorScreen(
                 drawMode = drawing,
                 drawPlaneZ = drawnPlaneZ,
                 onGround = { p -> onAddPoint(p) },
+                lastCorner = drawnRoom?.outline?.lastOrNull(),
                 moveMode = !drawing && tool == 0 && selRoom != null,
                 onMoveBy = { dx, dy ->
                     val id = selRoom?.id

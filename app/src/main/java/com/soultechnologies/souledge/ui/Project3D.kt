@@ -90,6 +90,8 @@ fun Project3DView(
     onBend: (Int, Double) -> Unit = { _, _ -> },
     /** Called when a corner pull or a bend ends. */
     onEditEnd: () -> Unit = {},
+    /** The last corner of the shape being drawn, so the next one can be squared. */
+    lastCorner: Pt? = null,
     /** Called with the point where his finger met the floor, in plan centimetres. */
     onGround: (Pt) -> Unit = {}
 ) {
@@ -107,6 +109,7 @@ fun Project3DView(
     val cornerState = rememberUpdatedState(onCornerDrag)
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
+    val lastCornerState = rememberUpdatedState(lastCorner)
     var cornerIndex by remember { mutableStateOf(-1) }
     // The framing is frozen while his finger is down. Otherwise the scene reframes as
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
@@ -353,7 +356,39 @@ fun Project3DView(
                                         p.xCm - sc.centerX.toDouble(),
                                         p.yCm - sc.centerY.toDouble()
                                     )
-                                    if (far <= sc.radius * 4.0) groundState.value(p)
+                                    if (far <= sc.radius * 4.0) {
+                                        // What his finger caught: a corner, an edge, a
+                                        // grid line - with the tolerance in screen
+                                        // pixels, so it feels the same at any zoom.
+                                        val pxPerCm = run {
+                                            val a = Pick3D.project(
+                                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                                v.width, v.height, p
+                                            )
+                                            val b = Pick3D.project(
+                                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                                v.width, v.height, Pt(p.xCm + 100.0, p.yCm)
+                                            )
+                                            if (a != null && b != null) {
+                                                Math.hypot(
+                                                    (a.first - b.first).toDouble(),
+                                                    (a.second - b.second).toDouble()
+                                                ) / 100.0
+                                            } else 0.0
+                                        }
+                                        val hit = com.soultechnologies.souledge.core.Snap.nearest(
+                                            project.rooms,
+                                            p.xCm,
+                                            p.yCm,
+                                            toleranceCm = if (pxPerCm > 0.0) 16.0 / pxPerCm else 0.0,
+                                            excludeId = null
+                                        )
+                                        val from = lastCornerState.value
+                                        val at = if (from != null) {
+                                            com.soultechnologies.souledge.core.Snap.constrain45(from, hit.at)
+                                        } else hit.at
+                                        groundState.value(at)
+                                    }
                                 }
                             } else if (sc != null && v.width > 0 && v.height > 0) {
                                 pickState.value(null)
