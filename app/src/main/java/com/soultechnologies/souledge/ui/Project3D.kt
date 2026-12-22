@@ -110,26 +110,6 @@ fun Project3DView(
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
     val lastCornerState = rememberUpdatedState(lastCorner)
-    // The drag rule lives in ShapeDrag, which is unit tested on numbers; the view
-    // only feeds it his finger.
-    val dragSceneRef = remember { java.util.concurrent.atomic.AtomicReference<Scene?>(null) }
-    val dragger = remember {
-        ShapeDrag(
-            ground = { x, y ->
-                val sc = dragSceneRef.get() ?: scene.value
-                if (sc != null && view.width > 0 && view.height > 0) {
-                    Pick3D.groundPoint(
-                        sc, renderer.yaw, renderer.pitch, renderer.zoom,
-                        view.width, view.height, x, y, floorZ = planeState.value
-                    )?.takeIf { p ->
-                        Math.hypot(p.xCm - sc.centerX.toDouble(), p.yCm - sc.centerY.toDouble()) <=
-                            sc.radius * 3.0
-                    }
-                } else null
-            },
-            moveBy = { dx, dy -> moveByState.value(dx, dy) }
-        )
-    }
     var cornerIndex by remember { mutableStateOf(-1) }
     // The framing is frozen while his finger is down. Otherwise the scene reframes as
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
@@ -149,6 +129,26 @@ fun Project3DView(
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         }
+    }
+    // The drag rule lives in ShapeDrag, which is unit tested on numbers; the view
+    // only feeds it his finger.
+    val dragSceneRef = remember { java.util.concurrent.atomic.AtomicReference<Scene?>(null) }
+    val dragger = remember {
+        ShapeDrag(
+            ground = { x, y ->
+                val sc = dragSceneRef.get() ?: scene.value
+                if (sc != null && view.width > 0 && view.height > 0) {
+                    Pick3D.groundPoint(
+                        sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                        view.width, view.height, x, y, floorZ = planeState.value
+                    )?.takeIf { p ->
+                        Math.hypot(p.xCm - sc.centerX.toDouble(), p.yCm - sc.centerY.toDouble()) <=
+                            sc.radius * 3.0
+                    }
+                } else null
+            },
+            moveBy = { dx, dy -> moveByState.value(dx, dy) }
+        )
     }
     // Two fingers change how close the camera stands; nothing about the shapes moves.
     val scaleDetector = remember {
