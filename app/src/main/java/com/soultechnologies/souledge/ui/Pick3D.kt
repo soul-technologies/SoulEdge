@@ -91,6 +91,53 @@ object Pick3D {
         return Pt((r[0] + r[3] * t).toDouble(), (r[1] + r[4] * t).toDouble())
     }
 
+    /**
+     * Where a point on the drawing lands on the screen, so a grip can be drawn on it
+     * and found by a finger. The inverse of [ray], same camera, same numbers.
+     */
+    fun project(
+        scene: Scene,
+        yawDeg: Float,
+        pitchDeg: Float,
+        zoom: Float,
+        w: Int,
+        h: Int,
+        p: Pt
+    ): Pair<Float, Float>? {
+        val yaw = Math.toRadians(yawDeg.toDouble())
+        val pitch = Math.toRadians(pitchDeg.toDouble())
+        val dist = scene.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
+        val ex = scene.centerX + (dist * cos(pitch) * cos(yaw)).toFloat()
+        val ey = scene.centerY + (dist * cos(pitch) * sin(yaw)).toFloat()
+        val ez = scene.centerZ + (dist * sin(pitch)).toFloat()
+        var fx = scene.centerX - ex
+        var fy = scene.centerY - ey
+        var fz = scene.centerZ - ez
+        val fl = sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-5f)
+        fx /= fl; fy /= fl; fz /= fl
+        var rx = fy
+        var ry = -fx
+        var rz = 0f
+        val rl = sqrt(rx * rx + ry * ry + rz * rz).coerceAtLeast(1e-5f)
+        rx /= rl; ry /= rl; rz /= rl
+        val ux = ry * fz - rz * fy
+        val uy = rz * fx - rx * fz
+        val uz = rx * fy - ry * fx
+        // The point in the camera's own axes.
+        val px = p.xCm.toFloat() - ex
+        val py = p.yCm.toFloat() - ey
+        val pz = 0f - ez
+        val cx = px * rx + py * ry + pz * rz
+        val cy = px * ux + py * uy + pz * uz
+        val cz = px * fx + py * fy + pz * fz
+        if (cz <= 1e-4f) return null
+        val tanHalf = tan(Math.toRadians(21.0)).toFloat()
+        val aspect = w.toFloat() / h.toFloat()
+        val ndcX = (cx / cz) / (tanHalf * aspect)
+        val ndcY = (cy / cz) / tanHalf
+        return ((ndcX + 1f) / 2f * w) to ((1f - ndcY) / 2f * h)
+    }
+
     fun pick(
         scene: Scene,
         yawDeg: Float,

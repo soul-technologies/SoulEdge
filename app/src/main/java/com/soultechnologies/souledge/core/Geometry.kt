@@ -97,6 +97,72 @@ object Geometry {
         return out
     }
 
+    /**
+     * A side bowed into a curve: the side's two ends stay exactly where they are and
+     * a new middle is pushed out by [bulgeCm] at right angles to it. Pull it back to
+     * zero and the side is straight again, because the point sits on the line.
+     */
+    fun withSideBent(outline: List<Pt>, side: Int, bulgeCm: Double): List<Pt> {
+        val n = outline.size
+        if (n < 3) return outline
+        val i = ((side % n) + n) % n
+        val a = outline[i]
+        val b = outline[(i + 1) % n]
+        val dx = b.xCm - a.xCm
+        val dy = b.yCm - a.yCm
+        val len = Math.hypot(dx, dy)
+        if (len < 1e-9) return outline
+        // The point on the side that already bends it, if it was bent before.
+        val existing = bentIndex(outline, i)
+        val mid = Pt((a.xCm + b.xCm) / 2.0, (a.yCm + b.yCm) / 2.0)
+        val nx = -dy / len
+        val ny = dx / len
+        val target = Pt(mid.xCm + nx * bulgeCm, mid.yCm + ny * bulgeCm)
+        val out = outline.toMutableList()
+        if (existing >= 0) {
+            out[existing] = target
+        } else {
+            out.add(i + 1, target)
+        }
+        return out
+    }
+
+    /**
+     * Where the bend point of a side sits in the outline, or -1 when the side is
+     * straight. A side is bent when the point after its start is not on the line
+     * between its ends.
+     */
+    fun bentIndex(outline: List<Pt>, side: Int): Int {
+        val n = outline.size
+        if (n < 4) return -1
+        val i = ((side % n) + n) % n
+        val a = outline[i]
+        val b = outline[(i + 1) % n]
+        val c = outline[(i + 2) % n]
+        val cross = (b.xCm - a.xCm) * (c.yCm - a.yCm) - (b.yCm - a.yCm) * (c.xCm - a.xCm)
+        val scale = Math.hypot(b.xCm - a.xCm, b.yCm - a.yCm) * Math.hypot(c.xCm - a.xCm, c.yCm - a.yCm)
+        if (scale <= 0.0) return -1
+        return if (Math.abs(cross) / scale > 0.02) i + 1 else -1
+    }
+
+    /** How far a side is bowed out from its own ends, in cm. Zero when it is straight. */
+    fun bulgeOf(outline: List<Pt>, side: Int): Double {
+        val n = outline.size
+        if (n < 4) return 0.0
+        val i = ((side % n) + n) % n
+        val a = outline[i]
+        val b = outline[(i + 1) % n]
+        val c = outline[(i + 2) % n]
+        val dx = b.xCm - a.xCm
+        val dy = b.yCm - a.yCm
+        val len = Math.hypot(dx, dy)
+        if (len < 1e-9) return 0.0
+        // The distance from the middle of the chord to the bend point.
+        val mx = (a.xCm + c.xCm) / 2.0
+        val my = (a.yCm + c.yCm) / 2.0
+        return Math.hypot(b.xCm - mx, b.yCm - my)
+    }
+
     /** The straight distance between an arc's two ends, from its radius and sweep. */
     fun arcSpanCm(radiusCm: Double, sweepDeg: Double): Double {
         val half = Math.toRadians(sweepDeg.coerceIn(1.0, 359.0) / 2.0)

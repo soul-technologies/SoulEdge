@@ -71,3 +71,37 @@ class GeometryTypingTest {
         assertEquals(200.0 * (1.0 - Math.cos(Math.toRadians(45.0))), bulge, 1e-9)
     }
 }
+
+/** Bending a side with two fingers, and what it does to the shape. */
+class BendTest {
+
+    private val square = listOf(Pt(0.0, 0.0), Pt(400.0, 0.0), Pt(400.0, 300.0), Pt(0.0, 300.0))
+
+    @Test
+    fun bendingASideAddsOnePointAndKeepsTheEndsStill() {
+        val bent = Geometry.withSideBent(square, 0, 80.0)
+        assertEquals(5, bent.size)
+        assertEquals(0.0, bent[0].xCm, 1e-9)
+        assertEquals(400.0, bent[2].xCm, 1e-9)
+        assertEquals(80.0, Geometry.bulgeOf(bent, 0), 1e-9)
+    }
+
+    @Test
+    fun bendingFurtherAndBackAgainFollowsHisFingers() {
+        var bent = Geometry.withSideBent(square, 0, 40.0)
+        assertEquals(40.0, Geometry.bulgeOf(bent, 0), 1e-9)
+        bent = Geometry.withSideBent(bent, 0, 120.0)
+        assertEquals(120.0, Geometry.bulgeOf(bent, 0), 1e-9)
+        // Straightening it puts the point back on the line, not a second point.
+        val straight = Geometry.withSideBent(bent, 0, 0.0)
+        assertEquals(5, straight.size)
+        assertEquals(0.0, Geometry.bulgeOf(straight, 0), 1e-9)
+    }
+
+    @Test
+    fun aBentShapeIsBilledFromItsOwnOutline() {
+        val bent = Geometry.withSideBent(square, 0, 100.0)
+        // Bowing one side out adds area, and the takeoff sees it.
+        assertTrue(Calc.polyAreaM2(bent) > Calc.polyAreaM2(square))
+    }
+}
