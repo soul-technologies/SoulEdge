@@ -1,5 +1,6 @@
 package com.soultechnologies.souledge
 
+import com.soultechnologies.souledge.core.Placement
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.ShapeKind
@@ -19,7 +20,13 @@ import org.junit.Test
  */
 class DrawPlaneTest {
 
-    private fun square(id: String, type: WorkType, heightCm: Int = 300, offsetCm: Int = 0) = Room(
+    private fun square(
+        id: String,
+        type: WorkType,
+        heightCm: Int = 300,
+        offsetCm: Int = 0,
+        surface: Placement? = null
+    ) = Room(
         id = id,
         name = id,
         type = type,
@@ -27,7 +34,10 @@ class DrawPlaneTest {
         lengthCm = 400,
         widthCm = 300,
         heightCm = heightCm,
-        offsetCm = offsetCm
+        offsetCm = offsetCm,
+        // A floor piece is a ceiling piece he placed on the floor: the placement is
+        // what says so, not the kind of work.
+        surface = surface ?: com.soultechnologies.souledge.core.surfaceFor(type)
     )
 
     /** The highest point the scene actually draws for this shape. */
@@ -53,7 +63,7 @@ class DrawPlaneTest {
 
     @Test
     fun aFloorPieceIsDrawnAtTheFloor() {
-        val room = square("f1", WorkType.FLOOR_TILE, heightCm = 300)
+        val room = square("f1", WorkType.FLAT_CEILING, heightCm = 300, surface = Placement.FLOOR)
         val project = Project(id = "p", name = "p", rooms = listOf(room))
         assertEquals(12.0, SceneBuilder.topOf(room), 1e-6)
         assertEquals(SceneBuilder.topOf(room), drawnTop(project, "f1"), 1e-6)
