@@ -156,6 +156,8 @@ class Store(context: Context) {
             .put("arcLen", r.arcLengthCm)
             .put("x", r.xCm)
             .put("y", r.yCm)
+            .put("parent", r.parentId ?: "")
+            .put("deduct", r.deductFromParent)
             .apply { if (outline != null) put("outline", outline) }
     }
 
@@ -215,7 +217,9 @@ class Store(context: Context) {
             bataniaPerM = o.optDouble("batania", 1.0),
             arcLengthCm = o.optInt("arcLen", 0),
             xCm = o.optInt("x", 0),
-            yCm = o.optInt("y", 0)
+            yCm = o.optInt("y", 0),
+            parentId = o.optString("parent", "").ifBlank { null },
+            deductFromParent = o.optBoolean("deduct", true)
         )
     }
 

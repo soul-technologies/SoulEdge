@@ -3,6 +3,7 @@ package com.soultechnologies.souledge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.soultechnologies.souledge.core.Calc
 import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
@@ -106,8 +107,14 @@ class AppState(val store: Store) {
         }
     }
 
-    /** Saves the working project after a drag. */
+    /** Saves the working project after a drag, and lets the plan set the nesting. */
     fun persist() {
+        store.saveProjects(projects)
+    }
+
+    /** Saves the working project after a drag and re-reads where the shape landed. */
+    fun persistMoved(index: Int) {
+        autoParent(index)
         store.saveProjects(projects)
     }
 
@@ -126,9 +133,127 @@ class AppState(val store: Store) {
 
     fun removeRoom(index: Int) {
         val p = working ?: return
-        val rooms = p.rooms.toMutableList()
-        if (index in rooms.indices) rooms.removeAt(index)
+        val gone = p.rooms.getOrNull(index) ?: return
+        val rooms = p.rooms.filterIndexed { i, _ -> i != index }
+            .map { if (it.parentId == gone.id) it.copy(parentId = null) else it }
         setProject(p.copy(rooms = rooms))
+    }
+
+    /** Puts a shape inside another, or takes it out when [parentId] is null. */
+    fun setParent(index: Int, parentId: String?) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        if (!Calc.canBeParent(p.rooms, room.id, parentId)) return
+        val rooms = p.rooms.toMutableList()
+        rooms[index] = room.copy(parentId = parentId)
+        setProject(p.copy(rooms = rooms))
+    }
+
+    /** His switch: take this shape's area off the shape around it, or count it on its own. */
+    fun setDeduct(index: Int, deduct: Boolean) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val rooms = p.rooms.toMutableList()
+        rooms[index] = room.copy(deductFromParent = deduct)
+        setProject(p.copy(rooms = rooms))
+    }
+
+    /**
+     * A new shape drawn inside [parentIndex]: it lands on the parent's corner with
+     * the parent set and the deduction on, so a cove inside a ceiling reads right
+     * from the first tap. He can move it, resize it or switch the deduction off.
+     */
+    fun addRoomInside(parentIndex: Int, type: WorkType) {
+        val p = working ?: return
+        val parent = p.rooms.getOrNull(parentIndex) ?: return
+        val n = p.rooms.size + 1
+        val fresh = Room(
+            id = "room-" + System.currentTimeMillis(),
+            name = "شكل $n",
+            type = type,
+            parentId = parent.id,
+            deductFromParent = true
+        ).copy(wastePercent = Room.defaultWaste(type))
+        val inner = (parent.lengthCm / 2).coerceAtLeast(60)
+        val innerW = (parent.widthCm / 2).coerceAtLeast(60)
+        val room = fresh.copy(
+            lengthCm = inner,
+            widthCm = innerW,
+            xCm = parent.xCm + (parent.lengthCm - inner) / 2,
+            yCm = parent.yCm + (parent.widthCm - innerW) / 2
+        )
+        setProject(p.copy(rooms = p.rooms + room))
+    }
+
+    /**
+     * After a shape moves, the plan says whether it now sits inside another one.
+     * Only the plan decides - he never has to set this by hand - and his own
+     * choice of parent is kept while the shape stays inside it.
+     */
+    fun autoParent(index: Int) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val current = room.parentId
+        if (current != null) {
+            val holder = p.rooms.firstOrNull { it.id == current }
+            if (holder != null && Layout.inside(room, holder)) return
+        }
+        val found = Layout.containerFor(p.rooms, index)
+        val newParent = if (found >= 0) p.rooms[found].id else null
+        if (newParent == current) return
+        val rooms = p.rooms.toMutableList()
+        rooms[index] = room.copy(parentId = newParent)
+        val moved = p.copy(rooms = rooms)
+        working = moved
+        val list = projects.toMutableList()
+        val i = list.indexOfFirst { it.id == moved.id }
+        if (i >= 0) {
+            list[i] = moved
+            projects = list
+        }
+    }
+
+    // ---------- the project itself ----------
+
+    fun renameProject(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val list = projects.toMutableList()
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return
+        list[i] = list[i].copy(name = clean)
+        projects = list
+        if (working?.id == id) working = list[i]
+        store.saveProjects(list)
+    }
+
+    /** Copies a whole job, its shapes and their nesting, and opens the copy. */
+    fun duplicateProject(id: String): Project? {
+        val src = projects.firstOrNull { it.id == id } ?: return null
+        val stamp = System.currentTimeMillis()
+        val map = HashMap<String, String>()
+        src.rooms.forEach { map[it.id] = it.id + "-c" + stamp }
+        val copy = src.copy(
+            id = "p-" + stamp,
+            name = src.name + " (نسخة)",
+            dateMs = stamp,
+            rooms = src.rooms.map { r ->
+                r.copy(id = map[r.id] ?: r.id, parentId = r.parentId?.let { map[it] })
+            }
+        )
+        val list = projects.toMutableList()
+        list.add(0, copy)
+        projects = list
+        store.saveProjects(list)
+        working = copy
+        return copy
+    }
+
+    fun deleteProject(id: String) {
+        val list = projects.filterNot { it.id == id }
+        projects = list
+        if (working?.id == id) working = null
+        store.saveProjects(list)
     }
 
     fun newProject(name: String = "مشروع جديد"): Project {

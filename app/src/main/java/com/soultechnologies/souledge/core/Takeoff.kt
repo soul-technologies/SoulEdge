@@ -164,8 +164,60 @@ object Calc {
     private fun cut(totalMetres: Double, lengthM: Double): Int =
         if (lengthM <= 0.0) 0 else ceil(totalMetres / lengthM - 1e-9).toInt()
 
-    fun takeoff(room: Room): Takeoff {
-        val a = area(room)
+    /**
+     * The shape's own area from its geometry, before anything nested inside it.
+     * [area] stays the gross area so old numbers and tests keep their meaning.
+     */
+    fun grossArea(room: Room): Double = area(room)
+
+    /** The shapes that sit directly inside [room]. */
+    fun children(rooms: List<Room>, room: Room): List<Room> =
+        rooms.filter { it.id != room.id && it.parentId == room.id }
+
+    /**
+     * What the shapes nested inside [room] take off it: only the ones he set to
+     * deduct. A shape counted on its own takes nothing off its parent.
+     */
+    fun deduction(room: Room, rooms: List<Room>): Double =
+        children(rooms, room).filter { it.deductFromParent }.sumOf { grossArea(it) }
+
+    /** What the shape bills: its own area minus what he asked to deduct, never below zero. */
+    fun netArea(room: Room, rooms: List<Room>): Double =
+        max(0.0, grossArea(room) - deduction(room, rooms))
+
+    /** True when [parentId] can hold [childId] without making a loop. */
+    fun canBeParent(rooms: List<Room>, childId: String, parentId: String?): Boolean {
+        if (parentId == null) return true
+        if (parentId == childId) return false
+        val byId = rooms.associateBy { it.id }
+        if (!byId.containsKey(parentId)) return false
+        var walk = byId[parentId]
+        var guard = 0
+        while (walk != null && guard < 200) {
+            guard++
+            if (walk.id == childId) return false
+            walk = walk.parentId?.let { byId[it] }
+        }
+        return true
+    }
+
+    /** Every shape's takeoff, each with what is nested inside it taken off first. */
+    fun projectTakeoffs(rooms: List<Room>): List<Takeoff> =
+        rooms.map { room ->
+            val off = deduction(room, rooms)
+            val label = children(rooms, room).filter { it.deductFromParent }
+                .joinToString("، ") { if (it.name.isBlank()) "شكل" else it.name }
+            takeoff(room, netArea(room, rooms), off, label.ifBlank { null })
+        }
+
+    fun takeoff(room: Room): Takeoff = takeoff(room, area(room), 0.0, null)
+
+    /**
+     * One shape's takeoff. [netM2] is what it bills and [deductedM2] is what the
+     * shapes nested inside it took off, shown in the steps so the arithmetic reads.
+     */
+    fun takeoff(room: Room, netM2: Double, deductedM2: Double, deductLabel: String?): Takeoff {
+        val a = netM2
         val p = perimeter(room)
         val wf = 1.0 + room.wastePercent / 100.0
         val faces = room.faces
@@ -175,7 +227,16 @@ object Calc {
         val lines = mutableListOf<TakeoffLine>()
 
         fun areaStep(): Step =
-            if (room.type == WorkType.CURVE && room.arcLengthCm > 0 && room.outline == null) {
+            if (deductedM2 > 0.0) {
+                Step(
+                    "المساحة",
+                    "Area",
+                    "${Fmt.n2(a + deductedM2)} - ${Fmt.n2(deductedM2)}" +
+                        (if (deductLabel != null) " ($deductLabel)" else "") + " = ${Fmt.n2(a)}",
+                    "م²",
+                    "m²"
+                )
+            } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0 && room.outline == null) {
                 Step(
                     "المساحة",
                     "Area",

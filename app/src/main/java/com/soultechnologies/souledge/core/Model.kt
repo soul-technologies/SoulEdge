@@ -84,7 +84,15 @@ data class Room(
     val arcLengthCm: Int = 0,
     /** Where this shape sits on the project plan, top left corner in cm. The editor moves it. */
     val xCm: Int = 0,
-    val yCm: Int = 0
+    val yCm: Int = 0,
+    /** The shape this one sits inside, if any. A light cove inside a flat ceiling. */
+    val parentId: String? = null,
+    /**
+     * His switch: true means this shape's area comes off the shape around it,
+     * false means it is counted on its own. Default is the deducted reading,
+     * because a cove inside a ceiling means fewer flat boards there.
+     */
+    val deductFromParent: Boolean = true
 ) {
     val faces: Int get() = type.faces
 

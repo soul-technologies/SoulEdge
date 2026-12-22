@@ -12,8 +12,11 @@ data class Project(
     /** Quantities the contractor changed by hand, keyed by takeoff line. His numbers, not ours. */
     val overrides: Map<String, Int> = emptyMap()
 ) {
-    val takeoffs: List<Takeoff> get() = rooms.map { Calc.takeoff(it) }
-    val areaM2: Double get() = rooms.sumOf { Calc.area(it) }
+    /** Every shape's takeoff, with what is nested inside it taken off first. */
+    val takeoffs: List<Takeoff> get() = Calc.projectTakeoffs(rooms)
+
+    /** What the job really bills: each shape's own area minus what he asked to deduct. */
+    val areaM2: Double get() = rooms.sumOf { Calc.netArea(it, rooms) }
 
     fun lines(): List<TakeoffLine> = Calc.aggregate(takeoffs).map { l ->
         val mine = overrides[l.key]

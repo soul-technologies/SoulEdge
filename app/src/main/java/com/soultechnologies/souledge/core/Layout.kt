@@ -107,6 +107,52 @@ object Layout {
         return -1
     }
 
+    /** True when every corner of [inner] lies inside [outer]: a drawing inside a drawing. */
+    fun inside(inner: Room, outer: Room): Boolean {
+        if (inner.id == outer.id) return false
+        val poly = footprint(inner)
+        if (poly.isEmpty()) return false
+        return poly.all { contains(outer, it.xCm, it.yCm) }
+    }
+
+    /**
+     * The shape under the finger, deepest first: a cove drawn inside a ceiling
+     * wins over the ceiling it sits in, so it can be picked and edited on its own.
+     */
+    fun hitTestDeep(rooms: List<Room>, xCm: Double, yCm: Double): Int {
+        var best = -1
+        var bestArea = Double.MAX_VALUE
+        for (i in rooms.indices) {
+            if (!contains(rooms[i], xCm, yCm)) continue
+            val b = box(rooms[i])
+            val area = b.wCm * b.hCm
+            if (area <= bestArea) {
+                bestArea = area
+                best = i
+            }
+        }
+        return best
+    }
+
+    /** The smallest shape that holds [index], or -1. Never one of its own children. */
+    fun containerFor(rooms: List<Room>, index: Int): Int {
+        val room = rooms.getOrNull(index) ?: return -1
+        var best = -1
+        var bestArea = Double.MAX_VALUE
+        for (i in rooms.indices) {
+            if (i == index) continue
+            if (!inside(room, rooms[i])) continue
+            if (!Calc.canBeParent(rooms, room.id, rooms[i].id)) continue
+            val b = box(rooms[i])
+            val area = b.wCm * b.hCm
+            if (area < bestArea) {
+                bestArea = area
+                best = i
+            }
+        }
+        return best
+    }
+
     /** A free spot for a new shape: to the right of everything, with a gap. */
     fun placeNew(rooms: List<Room>, wCm: Double, hCm: Double): Pt {
         if (rooms.isEmpty()) return Pt(0.0, 0.0)
