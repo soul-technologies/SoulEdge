@@ -119,6 +119,7 @@ fun Project3DView(
     // far. The movement is always measured from that first point, so no single bad
     // frame can compound into a shape that runs away.
     var downGround by remember { mutableStateOf<Pt?>(null) }
+    var slopPassed by remember { mutableStateOf(false) }
     var appliedX by remember { mutableStateOf(0.0) }
     var appliedY by remember { mutableStateOf(0.0) }
     var bendSide by remember { mutableStateOf(-1) }
@@ -173,6 +174,7 @@ fun Project3DView(
                     v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
                     cornerIndex = -1
                     bendSide = -1
+                    slopPassed = false
                     dragScene = scene.value
                     appliedX = 0.0
                     appliedY = 0.0
@@ -270,6 +272,28 @@ fun Project3DView(
                         }
                         v.tag = floatArrayOf(mx, my, last?.get(2) ?: mx, last?.get(3) ?: my, 1f)
                         return@OnTouchListener true
+                    }
+                    // Sixteen pixels of travel before anything moves: a tap, or the
+                    // tiny wobble of a finger resting on the glass, must never move a
+                    // shape. This is the rule every good editor uses.
+                    if (!slopPassed && last != null) {
+                        val travel = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
+                        if (travel < 16f) {
+                            v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4])
+                            return@OnTouchListener true
+                        }
+                        slopPassed = true
+                        // The drag is measured from where the slop ended, so the shape
+                        // does not jump by the slop distance when it starts moving.
+                        dragScene = scene.value
+                        downGround = if (scene.value != null && v.width > 0 && v.height > 0) {
+                            Pick3D.groundPoint(
+                                scene.value!!, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, e.x, e.y, floorZ = planeState.value
+                            )
+                        } else null
+                        appliedX = 0.0
+                        appliedY = 0.0
                     }
                     // With a shape selected, his finger moves it along the ground.
                     if (last != null && moveState.value && e.pointerCount == 1 &&
