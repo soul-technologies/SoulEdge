@@ -20,9 +20,10 @@ class GeometryTypingTest {
     fun aTypedSideLandsExactly() {
         val out = Geometry.withSideLength(square, 0, 500.0)
         assertEquals(500.0, Geometry.sideLength(out, 0), 1e-9)
-        // Its middle did not move: it grew both ways.
-        assertEquals(250.0, out[0].xCm + 250.0, 1e-9)
-        assertEquals(250.0, out[1].xCm - 250.0, 1e-9)
+        // It grew both ways from its own middle at 200: 50 out each side.
+        assertEquals(-50.0, out[0].xCm, 1e-9)
+        assertEquals(450.0, out[1].xCm, 1e-9)
+        assertEquals(0.0, out[0].yCm, 1e-9)
     }
 
     @Test
@@ -31,9 +32,10 @@ class GeometryTypingTest {
         assertTrue(closed(out))
         // Every side still has a length: nothing collapsed to a point.
         for (i in out.indices) assertTrue(Geometry.sideLength(out, i) > 1.0)
-        // The two neighbours took the difference, and the opposite side is untouched.
-        assertEquals(300.0, Geometry.sideLength(out, 1), 1e-9)
-        assertEquals(500.0, Geometry.sideLength(out, 2), 1e-9)
+        // The two neighbours took the difference, and the far side is untouched.
+        assertEquals(Math.hypot(50.0, 300.0), Geometry.sideLength(out, 1), 1e-9)
+        assertEquals(400.0, Geometry.sideLength(out, 2), 1e-9)
+        assertEquals(Math.hypot(50.0, 300.0), Geometry.sideLength(out, 3), 1e-9)
     }
 
     @Test

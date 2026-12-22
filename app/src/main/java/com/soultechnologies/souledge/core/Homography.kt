@@ -48,7 +48,7 @@ class Homography private constructor(private val m: DoubleArray) {
          */
         fun fromFourPoints(plane: List<Pt>, photo: List<Pt>): Homography? {
             if (plane.size != 4 || photo.size != 4) return null
-            val a = DoubleArray(8) { 0.0 }
+            val a = DoubleArray(64) { 0.0 }
             val b = DoubleArray(8) { 0.0 }
             for (i in 0 until 4) {
                 val x = plane[i].xCm

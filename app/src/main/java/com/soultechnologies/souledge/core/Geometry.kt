@@ -84,7 +84,7 @@ object Geometry {
         val cross = (here.xCm - prev.xCm) * (next.yCm - here.yCm) -
             (here.yCm - prev.yCm) * (next.xCm - here.xCm)
         val sign = if (cross >= 0.0) 1.0 else -1.0
-        val delta = Math.toRadians((target - current) * sign)
+        val delta = Math.toRadians((target - current) * -sign)
         val c = cos(delta)
         val s = sin(delta)
         val out = outline.toMutableList()
@@ -139,10 +139,14 @@ object Geometry {
         val a = outline[i]
         val b = outline[(i + 1) % n]
         val c = outline[(i + 2) % n]
-        val cross = (b.xCm - a.xCm) * (c.yCm - a.yCm) - (b.yCm - a.yCm) * (c.xCm - a.xCm)
-        val scale = Math.hypot(b.xCm - a.xCm, b.yCm - a.yCm) * Math.hypot(c.xCm - a.xCm, c.yCm - a.yCm)
-        if (scale <= 0.0) return -1
-        return if (Math.abs(cross) / scale > 0.02) i + 1 else -1
+        // A bend sits near the middle of the side's own ends. A corner does not: it
+        // is at one end, so it can never be mistaken for a bend.
+        val acx = c.xCm - a.xCm
+        val acy = c.yCm - a.yCm
+        val l2 = acx * acx + acy * acy
+        if (l2 <= 0.0) return -1
+        val t = ((b.xCm - a.xCm) * acx + (b.yCm - a.yCm) * acy) / l2
+        return if (t > 0.35 && t < 0.65) i + 1 else -1
     }
 
     /** How far a side is bowed out from its own ends, in cm. Zero when it is straight. */
