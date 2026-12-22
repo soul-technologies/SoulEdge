@@ -163,6 +163,24 @@ fun RoomScreen(
             )
         ) {
             item {
+                // His own name for the shape, so the workshop reads "بيت نور الصالة"
+                // on the sheet instead of a type name that fits every room alike.
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Surface1,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    TextFieldRow(
+                        label = tr("اسم الشكل", "Shape name"),
+                        value = room.name,
+                        placeholder = typeName(room.type),
+                        modifier = Modifier.padding(16.dp),
+                        onChange = { onChange(room.copy(name = it)) }
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            item {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
