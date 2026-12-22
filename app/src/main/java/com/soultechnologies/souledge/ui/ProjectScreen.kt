@@ -334,6 +334,38 @@ fun ProjectScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            // Drawings only: the plan, its dimensions and the shape
+                            // names. No prices and no quantities on this sheet.
+                            val f = DrawingSheet.build(context, project)
+                            if (f != null) Snapshot3D.share(context, f, "application/pdf")
+                        },
+                    color = Surface2,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            tr("PDF للرسمة — خطة بالمقاسات", "PDF of the drawing - the plan with its sizes"),
+                            color = TextHi,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "الرسمة بس: المقاسات وأسماء الأشكال. مفيش أسعار ولا كميات ولا قايمة مواد.",
+                        "The drawing only: sizes and shape names. No prices, no quantities, no material list."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
                 Spacer(Modifier.height(18.dp))
             }
 
