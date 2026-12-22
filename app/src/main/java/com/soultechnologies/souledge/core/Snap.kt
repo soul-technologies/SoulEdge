@@ -82,6 +82,17 @@ object Snap {
      * The point pulled onto the nearest 45 degree line from [from], when he is close
      * to one. That is how a hand-drawn wall comes out square without him aiming.
      */
+    /**
+     * True when the 45° rule actually caught this point: the corner he is about to
+     * place would have sat off the diagonal and was pulled onto it. The screen shows
+     * a marker so he can see the constraint working instead of guessing why the line
+     * jumped.
+     */
+    fun lockedTo45(from: Pt, to: Pt, toleranceDeg: Double = 7.0): Boolean {
+        val snapped = constrain45(from, to, toleranceDeg)
+        return Math.hypot(snapped.xCm - to.xCm, snapped.yCm - to.yCm) > 0.05
+    }
+
     fun constrain45(from: Pt, to: Pt, toleranceDeg: Double = 7.0): Pt {
         val dx = to.xCm - from.xCm
         val dy = to.yCm - from.yCm

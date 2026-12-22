@@ -5,6 +5,8 @@ import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.Snap
 import com.soultechnologies.souledge.core.WorkType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -83,5 +85,17 @@ class SnapTest {
         val out = Snap.constrain45(from, at30)
         assertEquals(at30.xCm, out.xCm, 1e-9)
         assertEquals(at30.yCm, out.yCm, 1e-9)
+    }
+
+    @Test
+    fun theMarkerShowsOnlyWhenTheDiagonalActuallyCaughtThePoint() {
+        val from = Pt(0.0, 0.0)
+        // Nearly square: the rule pulls it flat, so the marker is on.
+        assertTrue(Snap.lockedTo45(from, Pt(300.0, 12.0)))
+        // A deliberate 30°: the rule left it alone, so the marker is off.
+        val at30 = Pt(Math.cos(Math.toRadians(30.0)) * 100, Math.sin(Math.toRadians(30.0)) * 100)
+        assertFalse(Snap.lockedTo45(from, at30))
+        // Exactly on the diagonal: nothing was changed, so nothing is claimed.
+        assertFalse(Snap.lockedTo45(from, Pt(100.0, 100.0)))
     }
 }

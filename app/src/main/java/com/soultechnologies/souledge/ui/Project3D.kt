@@ -86,6 +86,8 @@ fun Project3DView(
     grips: List<Pt> = emptyList(),
     /** A corner is being pulled: its index, and where on the plan it now sits. */
     onCornerDrag: (Int, Pt) -> Unit = { _, _ -> },
+    /** True while the 45° rule is holding the corner he is placing on the diagonal. */
+    onAngleLock: (Boolean) -> Unit = {},
     /** A side is being bent with two fingers: its index, and how far it bows. */
     onBend: (Int, Double) -> Unit = { _, _ -> },
     /** Called when a corner pull or a bend ends. */
@@ -104,6 +106,7 @@ fun Project3DView(
     val planeState = rememberUpdatedState(drawPlaneZ)
     val moveState = rememberUpdatedState(moveMode)
     val moveByState = rememberUpdatedState(onMoveBy)
+    val angleLockState = rememberUpdatedState(onAngleLock)
     val moveEndState = rememberUpdatedState(onMoveEnd)
     val gripsState = rememberUpdatedState(grips)
     val cornerState = rememberUpdatedState(onCornerDrag)
@@ -391,6 +394,10 @@ fun Project3DView(
                                         val at = if (from != null) {
                                             com.soultechnologies.souledge.core.Snap.constrain45(from, hit.at)
                                         } else hit.at
+                                        angleLockState.value(
+                                            from != null &&
+                                                com.soultechnologies.souledge.core.Snap.lockedTo45(from, hit.at)
+                                        )
                                         groundState.value(at)
                                     }
                                 }

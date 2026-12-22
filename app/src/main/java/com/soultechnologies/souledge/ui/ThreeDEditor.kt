@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +100,10 @@ fun ThreeDEditorScreen(
     var tool by remember { mutableStateOf(0) }
     // The live readout: what he is doing right now, in numbers that change with him.
     var movedX by remember { mutableStateOf(0.0) }
+    // True while the 45° rule is holding the corner he is placing on the diagonal.
+    var angleLocked by remember { mutableStateOf(false) }
+    // Once he stops drawing, the marker goes: it describes the corner he is placing now.
+    LaunchedEffect(drawing) { if (!drawing) angleLocked = false }
     var movedY by remember { mutableStateOf(0.0) }
     var dragging by remember { mutableStateOf(false) }
     var drawKind by remember { mutableStateOf(WorkType.FLAT_CEILING) }
@@ -214,6 +219,7 @@ fun ThreeDEditorScreen(
                 onGround = { p -> onAddPoint(p) },
                 lastCorner = drawnRoom?.outline?.lastOrNull(),
                 moveMode = !drawing && tool == 0 && selRoom != null,
+                onAngleLock = { angleLocked = it },
                 onMoveBy = { dx, dy ->
                     val id = selRoom?.id
                     if (id != null) {
@@ -263,6 +269,13 @@ fun ThreeDEditorScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(Modifier.padding(horizontal = Tokens.x3, vertical = Tokens.x2)) {
+                        if (angleLocked) {
+                            Text(
+                                tr("٤٥° مقفول", "45° locked"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Tokens.touching
+                            )
+                        }
                         readout.forEachIndexed { i, line ->
                             if (i == 0) {
                                 // The number he is changing, in the instrument face.
