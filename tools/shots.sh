@@ -89,11 +89,16 @@ shot draw3d draw3d
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null
 sleep 4
-adb shell input swipe 364 700 500 760 5000 &
-SWIPE=$!
-sleep 2
+# A real finger is a stream of move events, so the capture is taken between two of
+# them: down, several moves, then the picture, then up.
+adb shell input motionevent DOWN 364 700
+sleep 0.4
+for i in 1 2 3 4 5 6; do
+  adb shell input motionevent MOVE $((364 + i * 22)) $((700 + i * 9))
+  sleep 0.2
+done
 adb exec-out screencap -p > shots/drag3d.png
-wait $SWIPE
+adb shell input motionevent UP $((364 + 6 * 22)) $((700 + 6 * 9))
 echo "captured drag3d"
 adb shell am force-stop $PKG
 ls -l shots
