@@ -88,6 +88,9 @@ object Pick3D {
         if (abs(dz) < 1e-6f) return null
         val t = (floorZ - r[2]) / dz
         if (t <= 0f) return null
+        // A ray that runs almost level with the floor meets it miles away. That is a
+        // finger pointing at the horizon, not a place to put a corner or a shape.
+        if (t > scene.radius * 12f) return null
         return Pt((r[0] + r[3] * t).toDouble(), (r[1] + r[4] * t).toDouble())
     }
 

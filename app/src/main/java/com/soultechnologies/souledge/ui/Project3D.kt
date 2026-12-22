@@ -180,7 +180,11 @@ fun Project3DView(
                         Pick3D.groundPoint(
                             scene.value!!, renderer.yaw, renderer.pitch, renderer.zoom,
                             v.width, v.height, e.x, e.y, floorZ = planeState.value
-                        )
+                        )?.takeIf { p ->
+                            val sc = scene.value!!
+                            Math.hypot(p.xCm - sc.centerX.toDouble(), p.yCm - sc.centerY.toDouble()) <=
+                                sc.radius * 3.0
+                        }
                     } else null
                     val sc = scene.value
                     val gs = gripsState.value
@@ -289,7 +293,11 @@ fun Project3DView(
                                 val totalY = b.yCm - start.yCm
                                 val dx = totalX - appliedX
                                 val dy = totalY - appliedY
-                                if (dx != 0.0 || dy != 0.0) {
+                                // One frame of a finger cannot move a shape metres.
+                                // Anything bigger is a bad ray, and it is dropped.
+                                val sane = dx.isFinite() && dy.isFinite() &&
+                                    Math.hypot(dx, dy) <= 250.0
+                                if (sane && (dx != 0.0 || dy != 0.0)) {
                                     appliedX = totalX
                                     appliedY = totalY
                                     moveByState.value(dx, dy)

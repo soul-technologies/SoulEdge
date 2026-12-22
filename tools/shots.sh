@@ -89,7 +89,7 @@ shot draw3d draw3d
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null
 sleep 4
-adb shell input swipe 364 600 540 700 5000 &
+adb shell input swipe 364 700 500 760 5000 &
 SWIPE=$!
 sleep 2
 adb exec-out screencap -p > shots/drag3d.png
