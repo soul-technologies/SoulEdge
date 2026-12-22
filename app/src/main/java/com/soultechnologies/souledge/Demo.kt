@@ -2,6 +2,8 @@ package com.soultechnologies.souledge
 
 import com.soultechnologies.souledge.core.Detail
 import com.soultechnologies.souledge.core.DetailKind
+import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.ShapeKind
 
 import com.soultechnologies.souledge.core.LedSpec
 import com.soultechnologies.souledge.core.MaterialKeys
