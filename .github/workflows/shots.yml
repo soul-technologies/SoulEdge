@@ -52,6 +52,9 @@ jobs:
           script: |
             bash tools/shots.sh
             bash ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
+            # The readout during a drag is taken by the instrumented test, which holds a
+            # real finger on the view; this pulls the picture it took while it was down.
+            adb pull /sdcard/Android/data/com.soultechnologies.souledge/files/shots/middrag.png shots/middrag.png || true
 
       - name: Upload the test report
         if: always()
