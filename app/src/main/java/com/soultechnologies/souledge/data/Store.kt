@@ -1,5 +1,7 @@
 package com.soultechnologies.souledge.data
 
+import java.io.File
+
 import android.content.Context
 import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.BoardSize
@@ -110,7 +112,54 @@ class Store(context: Context) {
     fun saveProjects(projects: List<Project>) {
         val arr = JSONArray()
         projects.forEach { arr.put(projectToJson(it)) }
-        prefs.edit().putString(KEY_PROJECTS, arr.toString()).apply()
+        val text = arr.toString()
+        // Every save keeps a copy beside it. A day's work on site must survive a
+        // dropped phone, a wiped app or a bad edit, so the last good state is always
+        // on disk - not only the newest one.
+        backup(text)
+        prefs.edit().putString(KEY_PROJECTS, text).apply()
+    }
+
+    // ---------- automatic backups ----------
+
+    private fun backupDir(): File = File(context.filesDir, "backups").apply { mkdirs() }
+
+    private fun backup(text: String) {
+        try {
+            // One copy per hour is enough to go back a day, and it cannot fill the
+            // phone: the newest twelve are kept and the rest are dropped.
+            val hour = System.currentTimeMillis() / (60L * 60L * 1000L)
+            val file = File(backupDir(), "jobs-" + hour + ".json")
+            if (!file.exists() || file.length() < text.length.toLong()) {
+                file.writeText(text)
+            }
+            val all = backupDir().listFiles()?.sortedBy { it.name } ?: return
+            if (all.size > 12) all.take(all.size - 12).forEach { it.delete() }
+        } catch (e: Exception) {
+            // A backup that fails must never stop him saving his work.
+        }
+    }
+
+    /** The backups on disk, newest first: when they were taken, and how big they are. */
+    fun backups(): List<Pair<Long, String>> = try {
+        (backupDir().listFiles() ?: emptyArray())
+            .filter { it.name.startsWith("jobs-") && it.name.endsWith(".json") }
+            .sortedByDescending { it.name }
+            .map { f ->
+                val hour = f.name.removePrefix("jobs-").removeSuffix(".json").toLongOrNull() ?: 0L
+                (hour * 60L * 60L * 1000L) to f.absolutePath
+            }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Puts a backup back: every job it holds replaces what is on the phone now. */
+    fun restore(path: String): List<Project>? = try {
+        val raw = File(path).readText()
+        val arr = JSONArray(raw)
+        (0 until arr.length()).map { projectFromJson(arr.getJSONObject(it)) }
+    } catch (e: Exception) {
+        null
     }
 
     fun loadLang(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"

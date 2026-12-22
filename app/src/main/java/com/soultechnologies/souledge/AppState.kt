@@ -1122,6 +1122,22 @@ class AppState(val store: Store) {
         return p
     }
 
+    /** The backups the phone keeps: newest first, as (time in ms, path). */
+    fun backups(): List<Pair<Long, String>> = store.backups()
+
+    /**
+     * Puts a backup back. The jobs on the phone are replaced by the ones in the copy,
+     * so a day's work comes back exactly as it was when the copy was taken.
+     */
+    fun restoreBackup(path: String): Boolean {
+        val list = store.restore(path) ?: return false
+        projects = list
+        store.saveProjects(list)
+        working = null
+        history = emptyList()
+        return true
+    }
+
     fun setOverride(key: String, pieces: Int?) {
         val p = working ?: return
         val map = p.overrides.toMutableMap()

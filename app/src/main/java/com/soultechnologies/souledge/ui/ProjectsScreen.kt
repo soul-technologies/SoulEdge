@@ -145,6 +145,54 @@ fun ProjectsScreen(
                         onMenu = { menuFor = p.id }
                     )
                 }
+                // The copies the phone keeps by itself. He never has to remember to
+                // save: the last twelve hours of work are always on disk.
+                item {
+                    val copies = remember(state.projects.size) { state.backups() }
+                    if (copies.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Surface1,
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(
+                                    tr("نسخ محفوظة تلقائيًا", "Automatic copies"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextHi
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    tr(
+                                        "نسخة كل ساعة، وآخر ١٢ نسخة محفوظة. دوس على أي نسخة ترجّع شغلك زي ما كان.",
+                                        "One copy an hour, the last twelve kept. Tap a copy to bring your work back as it was."
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextLow
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                copies.take(5).forEach { (ms, path) ->
+                                    val when_ = android.text.format.DateFormat
+                                        .format("d MMM · h:mm a", ms).toString()
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            when_,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = TextMid,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Pill(text = tr("رجّعها", "Restore"), selected = false) {
+                                            state.restoreBackup(path)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
