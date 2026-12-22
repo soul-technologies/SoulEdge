@@ -17,12 +17,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.AppState
 import com.soultechnologies.souledge.core.MaterialInfo
 import com.soultechnologies.souledge.core.Materials
+import com.soultechnologies.souledge.ui.theme.Bad
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Mint
 import com.soultechnologies.souledge.ui.theme.Surface1
@@ -110,7 +116,8 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            items(Materials.all, key = { it.key }) { m: MaterialInfo ->
+            item { CustomMaterialsCard(state) }
+            items(state.materials, key = { it.key }) { m: MaterialInfo ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -225,5 +232,76 @@ private fun FactCard(title: String, body: String) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = Mint)
         Spacer(Modifier.height(6.dp))
         Text(body, style = MaterialTheme.typography.bodySmall, color = TextMid)
+    }
+}
+
+/**
+ * The materials the app does not know about. He types the name, the unit he buys
+ * it in and the price; it stays in his own storage, so an update never loses it.
+ */
+@Composable
+private fun CustomMaterialsCard(state: AppState) {
+    var name by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf(0.0) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Surface1, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Text(
+            tr("خاماتك انت", "Your own materials"),
+            style = MaterialTheme.typography.titleSmall,
+            color = Mint
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr(
+                "أي خامة بتشتريها ومش موجودة في القايمة، اكتبها هنا بالسعر والوحدة، وهتفضل محفوظة بعد أي تحديث.",
+                "Anything you buy that is not in the list: type it here with its unit and price, and it stays after any update."
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextLow
+        )
+        if (state.customMaterials.isNotEmpty()) {
+            state.customMaterials.forEach { c ->
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        c.nameAr + " · " + c.unitAr,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextHi,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        tr("امسح", "Remove"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Bad,
+                        modifier = Modifier.clickable { state.removeCustomMaterial(c.key) }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        TextFieldRow(tr("اسم الخامة", "Material name"), name, Modifier.fillMaxWidth()) { name = it }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextFieldRow(tr("الوحدة", "Unit"), unit, Modifier.weight(1f), placeholder = tr("قطعة، متر، لفة", "pc, m, roll")) { unit = it }
+            Column(Modifier.weight(1f)) {
+                Text(tr("السعر", "Price"), style = MaterialTheme.typography.labelMedium, color = TextMid)
+                Spacer(Modifier.height(6.dp))
+                PriceField(value = price, modifier = Modifier.fillMaxWidth()) { price = it }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Pill(text = tr("أضف الخامة", "Add the material"), selected = false) {
+            if (name.isNotBlank()) {
+                state.addCustomMaterial(name, unit, price)
+                name = ""
+                unit = ""
+                price = 0.0
+            }
+        }
     }
 }

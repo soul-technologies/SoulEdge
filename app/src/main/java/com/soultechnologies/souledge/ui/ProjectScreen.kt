@@ -501,6 +501,8 @@ fun ProjectScreen(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line.copy(alpha = 0.5f)))
             }
 
+            item { ExtraLinesCard(state, project) }
+
             item {
                 Spacer(Modifier.height(20.dp))
                 Row(
@@ -609,6 +611,102 @@ private fun NoteDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Lines he adds to this job by hand, for the things the takeoff cannot know about.
+ * His material, his quantity, and the quantity stays his.
+ */
+@Composable
+private fun ExtraLinesCard(state: AppState, project: com.soultechnologies.souledge.core.Project) {
+    var open by remember { mutableStateOf(false) }
+    var qty by remember { mutableStateOf(1) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Surface1, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("بنود إضافية", "Extra lines"),
+                style = MaterialTheme.typography.titleSmall,
+                color = TextHi,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (open) tr("اقفل", "Close") else tr("أضف بند", "Add a line"),
+                style = MaterialTheme.typography.labelMedium,
+                color = Mint,
+                modifier = Modifier.clickable { open = !open }
+            )
+        }
+        if (project.extras.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            project.extras.forEach { e ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        e.nameAr + " × " + e.qty + " " + e.unitAr,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextHi,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        tr("امسح", "Remove"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Bad,
+                        modifier = Modifier.clickable { state.removeExtra(e.id) }
+                    )
+                }
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr("اختار الخامة", "Pick the material"),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.materials.forEach { m ->
+                    Pill(
+                        text = if (LocalLang.current == Lang.AR) m.nameAr else m.nameEn,
+                        selected = picked == m.key
+                    ) { picked = m.key }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumField(tr("الكمية", "Quantity"), qty, "", Modifier.weight(1f)) { qty = it.coerceAtLeast(1) }
+            }
+            Spacer(Modifier.height(10.dp))
+            val chosen = state.materials.firstOrNull { it.key == picked }
+            Pill(text = tr("أضف البند", "Add the line"), selected = false) {
+                if (chosen != null) {
+                    state.addExtra(
+                        chosen.nameAr, chosen.nameEn, chosen.unitAr, chosen.unitEn,
+                        qty, chosen.key
+                    )
+                    picked = null
+                    qty = 1
+                    open = false
+                }
+            }
+            if (chosen == null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr("اختار خامة الأول.", "Pick a material first."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
             }
         }
     }
