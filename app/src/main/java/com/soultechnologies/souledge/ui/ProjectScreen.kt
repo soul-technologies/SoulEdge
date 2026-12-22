@@ -54,6 +54,7 @@ import com.soultechnologies.souledge.ui.theme.Surface2
 import com.soultechnologies.souledge.ui.theme.TextHi
 import com.soultechnologies.souledge.ui.theme.TextLow
 import com.soultechnologies.souledge.ui.theme.TextMid
+import com.soultechnologies.souledge.ui.theme.Warn
 
 @Composable
 fun ProjectScreen(
