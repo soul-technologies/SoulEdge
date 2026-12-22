@@ -176,7 +176,12 @@ data class Room(
     val rotDeg: Int = 0,
     val flip: Boolean = false,
     /** Locked: it cannot be dragged or deleted by accident, but it can still be edited by number. */
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    /**
+     * A voice note he recorded for the workshop, as a file path on the phone. It
+     * travels with the shape, so the man on site hears his words about that piece.
+     */
+    val noteAudio: String? = null
 ) {
     val faces: Int get() = type.faces
 

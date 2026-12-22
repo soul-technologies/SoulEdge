@@ -415,6 +415,7 @@ class Store(private val context: Context) {
             .put("arcLen", r.arcLengthCm)
             .put("x", r.xCm)
             .put("y", r.yCm)
+            .put("note", r.noteAudio ?: "")
             .put("parent", r.parentId ?: "")
             .put("deduct", r.deductFromParent)
             .put("shape", r.shape.name)
@@ -539,6 +540,7 @@ class Store(private val context: Context) {
             xCm = o.optInt("x", 0),
             yCm = o.optInt("y", 0),
             parentId = o.optString("parent", "").ifBlank { null },
+            noteAudio = o.optString("note", "").ifBlank { null },
             deductFromParent = o.optBoolean("deduct", true),
             obstacles = obstacles,
             led = led,

@@ -1401,6 +1401,8 @@ private fun ShapeToolsCard(
                 Pill(text = tr("اقسم بالعرض", "Split across"), selected = false) { onSplit(false) }
             }
             Spacer(Modifier.height(10.dp))
+            VoiceNoteRow(room = room, onChange = { onChange(it) })
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill(text = tr("احفظه كقالب", "Save as a template"), selected = false) { onSaveTemplate() }
                 Text(
