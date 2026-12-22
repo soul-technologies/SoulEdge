@@ -221,7 +221,8 @@ fun ThreeDEditorScreen(
                     },
                     onColor = { argb -> onSetColor(selRoom.id, argb) },
                     onParent = { pid -> onSetParent(selRoom.id, pid) },
-                    onOpen = { onOpenRoom(selRoom) }
+                    onOpen = { onOpenRoom(selRoom) },
+                    onAddInside = { onAddInside(selRoom.id) }
                 )
             } else {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
