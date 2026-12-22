@@ -172,8 +172,12 @@ fun Project3DView(
         )
     }
     LaunchedEffect(project, visible, demoDrag) {
-        if (demoDrag) {
-            kotlinx.coroutines.delay(1600)
+        if (!demoDrag) return@LaunchedEffect
+        // Posted to the view rather than dispatched from the composition: the drag has
+        // to happen on a laid-out view, after its first frame, or the touch lands on
+        // nothing. The finger is left down so the screenshot step catches the readout
+        // while it is still moving.
+        view.postDelayed({
             val w = view.width.toFloat()
             val h = view.height.toFloat()
             if (w > 0 && h > 0) {
@@ -188,8 +192,9 @@ fun Project3DView(
                 send(MotionEvent.ACTION_MOVE, w * 0.5f + 24f, h * 0.55f, t0 + 40)
                 send(MotionEvent.ACTION_MOVE, w * 0.5f + 170f, h * 0.55f + 40f, t0 + 90)
             }
-        }
+        }, 1500)
     }
+
     LaunchedEffect(project, visible) {
         val built = SceneBuilder.build(project, visible)
         scene.value = built

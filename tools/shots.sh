@@ -75,7 +75,13 @@ shot 3d 3d
 shot 3d2 3d2
 # The readout mid-drag: the shot build starts the real drag and leaves the finger
 # down, so this is the ordinary screenshot step and nothing can hang waiting for it.
-shot 3ddrag middrag
+# The drag build needs its scene up and its finger down before the picture means
+# anything, so it gets its own longer wait rather than the standard four seconds.
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null
+sleep 9
+adb exec-out screencap -p > shots/middrag.png
+echo "captured middrag"
 shot quote quote
 shot prices prices
 shot about about
