@@ -338,15 +338,17 @@ private fun BoardCanvas(board: CutBoard) {
                 val pw = (p.wCm.toFloat() * s).coerceAtLeast(1f)
                 val ph = (p.hCm.toFloat() * s).coerceAtLeast(1f)
                 drawRect(
-                    color = if (p.piece.mine) Blue.copy(alpha = 0.35f) else Mint.copy(alpha = 0.22f),
+                    color = if (p.piece.mine) Blue.copy(alpha = 0.30f) else Mint.copy(alpha = 0.14f),
                     topLeft = Offset(x, y),
                     size = Size(pw, ph)
                 )
+                // The cut itself: a light line on a dark board, thick enough to
+                // read on a phone and on a printed sheet.
                 drawRect(
-                    color = if (p.piece.mine) Blue else Mint.copy(alpha = 0.75f),
+                    color = if (p.piece.mine) TextHi else Mint,
                     topLeft = Offset(x, y),
                     size = Size(pw, ph),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
                 )
                 if (pw > 40f && ph > 22f) {
                     val st = TextStyle(fontFamily = Arabic, fontSize = 8.sp, color = TextHi)
