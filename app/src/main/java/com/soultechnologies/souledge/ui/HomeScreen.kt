@@ -234,6 +234,43 @@ fun HomeScreen(
                 onTemplates
             )
 
+            Spacer(Modifier.height(12.dp))
+            // Site mode: one switch for a phone held in the sun, at arm's length.
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { state.setSiteMode(!state.siteMode) },
+                color = if (state.siteMode) Mint.copy(alpha = 0.12f) else Surface1,
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("وضع الموقع", "Site mode"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (state.siteMode) Mint else TextHi
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            tr(
+                                "كل حاجة أكبر، تقراها من بعيد والشمس عليك.",
+                                "Everything bigger, readable at arm's length in the sun."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextLow
+                        )
+                    }
+                    Pill(
+                        text = if (state.siteMode) tr("شغّال", "On") else tr("مقفول", "Off"),
+                        selected = state.siteMode
+                    ) { state.setSiteMode(!state.siteMode) }
+                }
+            }
+
             Spacer(Modifier.height(30.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

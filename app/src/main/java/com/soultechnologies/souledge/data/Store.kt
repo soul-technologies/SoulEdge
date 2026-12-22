@@ -180,6 +180,12 @@ class Store(private val context: Context) {
         prefs.edit().putString(KEY_SHAPE_TEMPLATES, arr.toString()).apply()
     }
 
+    fun loadSiteMode(): Boolean = prefs.getBoolean(KEY_SITE_MODE, false)
+
+    fun saveSiteMode(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SITE_MODE, on).apply()
+    }
+
     fun loadLang(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"
 
     fun saveLang(lang: String) {
@@ -558,6 +564,7 @@ class Store(private val context: Context) {
         private const val KEY_PRICES = "prices"
         private const val KEY_PROJECTS = "projects"
         private const val KEY_SHAPE_TEMPLATES = "shapeTemplates"
+        private const val KEY_SITE_MODE = "siteMode"
         private const val KEY_LANG = "lang"
         private const val KEY_CUSTOM_MATERIALS = "custom_materials"
     }

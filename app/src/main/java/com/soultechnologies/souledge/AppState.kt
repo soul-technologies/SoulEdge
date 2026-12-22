@@ -52,6 +52,18 @@ class AppState(val store: Store) {
     )
     var projects by mutableStateOf(store.loadProjects())
     var lang by mutableStateOf(if (store.loadLang() == "en") Lang.EN else Lang.AR)
+    /**
+     * Site mode: every control and every label bigger, for a phone held at arm's
+     * length in the sun. It is one switch, it stays on until he turns it off, and it
+     * changes nothing about his numbers.
+     */
+    var siteMode by mutableStateOf(store.loadSiteMode())
+
+    fun setSiteMode(on: Boolean) {
+        siteMode = on
+        store.saveSiteMode(on)
+    }
+
     var working by mutableStateOf<Project?>(null)
 
     /** The changes to the open job, newest last. Not saved to disk: it is a session thing. */

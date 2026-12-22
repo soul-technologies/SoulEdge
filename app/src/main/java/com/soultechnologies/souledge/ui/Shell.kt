@@ -70,7 +70,18 @@ fun SoulEdgeShell(
 
     val dir = if (state.lang == Lang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-    CompositionLocalProvider(LocalLang provides state.lang, LocalLayoutDirection provides dir) {
+    // Site mode: everything on the screen grows, because a phone in the sun is held
+    // further away and looked at through gloves.
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = if (state.siteMode) {
+        androidx.compose.ui.unit.Density(base.density * 1.18f, base.fontScale * 1.18f)
+    } else base
+
+    CompositionLocalProvider(
+        LocalLang provides state.lang,
+        LocalLayoutDirection provides dir,
+        androidx.compose.ui.platform.LocalDensity provides scaled
+    ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Ink)) {
             when (val d = dest) {
                 Dest.Home -> HomeScreen(
