@@ -60,9 +60,10 @@ class SnapTest {
 
     @Test
     fun theToleranceIsInCentimetresSoItShrinksWhenHeZoomsIn() {
-        // Two centimetres away: caught with a loose tolerance, free with a tight one.
-        assertEquals(Snap.Kind.CORNER, Snap.nearest(listOf(room), 1402.0, 1000.0, 3.0).kind)
-        assertEquals(Snap.Kind.EDGE, Snap.nearest(listOf(room), 1402.0, 1000.0, 0.5).kind)
+        // Half a centimetre from the corner: caught with a loose tolerance, and with
+        // a tight one the finger is believed instead.
+        assertEquals(Snap.Kind.CORNER, Snap.nearest(listOf(room), 1400.4, 1000.2, 3.0).kind)
+        assertEquals(Snap.Kind.FREE, Snap.nearest(listOf(room), 1400.4, 1000.2, 0.1).kind)
     }
 
     @Test
