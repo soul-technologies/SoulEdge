@@ -17,6 +17,14 @@ object Readout {
     /** The digits he reads for the distance: "120". */
     fun movedValue(movedX: Double, movedY: Double): String = Fmt.n0(movedCm(movedX, movedY))
 
+    /**
+     * The whole centimetres a step really moves the shape. The plan moves in whole
+     * centimetres, so the readout counts the same whole centimetres: adding the
+     * finger's raw fraction made the number sit a centimetre away from the shape,
+     * which the device test caught as "readout 115, geometry 116".
+     */
+    fun applied(stepCm: Double): Double = Math.round(stepCm).toDouble()
+
     /** The digits he reads for the angle: "30". */
     fun angleValue(movedX: Double, movedY: Double): String = Fmt.n0(movedDeg(movedX, movedY))
 }

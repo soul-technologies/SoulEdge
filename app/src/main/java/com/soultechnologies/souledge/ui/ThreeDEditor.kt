@@ -234,8 +234,8 @@ fun ThreeDEditorScreen(
                         // whole centimetres it actually moved. Adding the finger's raw
                         // fraction here let the number drift a centimetre away from the
                         // shape, which the device test caught: readout 115, geometry 116.
-                        movedX += Math.round(dx).toDouble()
-                        movedY += Math.round(dy).toDouble()
+                        movedX += Readout.applied(dx)
+                        movedY += Readout.applied(dy)
                         dragging = true
                         onMoveRoom(id, dx, dy)
                     }

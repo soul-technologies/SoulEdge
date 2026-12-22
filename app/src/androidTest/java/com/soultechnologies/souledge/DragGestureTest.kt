@@ -51,8 +51,10 @@ class DragGestureTest {
                 Pick3D.groundPoint(scene, 35f, 55f, 1f, w, h, x, y, floorZ = 0f)
             },
             moveBy = { dx, dy ->
-                movedX += dx
-                movedY += dy
+                // The same accumulation the editor uses, so the readout number here is
+                // the number he would read on the phone.
+                movedX += Readout.applied(dx)
+                movedY += Readout.applied(dy)
                 project = project.copy(
                     rooms = project.rooms.map { if (it.id == "r1") Layout.moved(it, dx, dy) else it }
                 )
