@@ -95,6 +95,9 @@ fun ThreeDEditorScreen(
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
     var isolated by remember { mutableStateOf<String?>(null) }
+    // The layer he is looking at. It changes what the picture shows and nothing else:
+    // the quantities and the price are always the whole job.
+    var layer by remember { mutableStateOf(0) }
     var hidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     // The tool he picked. Select is the default, and it is what a tap means.
     var tool by remember { mutableStateOf(0) }
@@ -107,7 +110,9 @@ fun ThreeDEditorScreen(
     var drawKind by remember { mutableStateOf(WorkType.FLAT_CEILING) }
 
     val all = project.rooms.map { it.id }.toSet()
-    val visible: Set<String> = if (isolated != null) setOf(isolated!!) else all - hidden
+    val inLayer: Set<String> = com.soultechnologies.souledge.core.Layers.idsFor(project.rooms, layer)
+    val visible: Set<String> =
+        (if (isolated != null) setOf(isolated!!) else all - hidden) intersect inLayer
     val selRoom = project.rooms.firstOrNull { it.id == selected }
     val drawing = drawingId != null
     // Once he stops drawing, the marker goes: it describes the corner he is placing now.
@@ -184,6 +189,39 @@ fun ThreeDEditorScreen(
                 tool = 0
                 onAddShape(WorkType.LINING_WALL)
             }
+
+        // Layers: what the picture shows, never what the job costs. The line beside
+        // the chips says so, because a hidden shape must never look like a deleted one.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Pill(
+                text = tr("الكل", "Everything"),
+                selected = layer == com.soultechnologies.souledge.core.Layers.ALL
+            ) { layer = com.soultechnologies.souledge.core.Layers.ALL }
+            Pill(
+                text = tr("السقوف", "Ceilings"),
+                selected = layer == com.soultechnologies.souledge.core.Layers.CEILINGS
+            ) { layer = com.soultechnologies.souledge.core.Layers.CEILINGS }
+            Pill(
+                text = tr("النقط", "Spots"),
+                selected = layer == com.soultechnologies.souledge.core.Layers.SPOTS
+            ) { layer = com.soultechnologies.souledge.core.Layers.SPOTS }
+            Pill(
+                text = tr("الحوائط", "Walls"),
+                selected = layer == com.soultechnologies.souledge.core.Layers.WALLS
+            ) { layer = com.soultechnologies.souledge.core.Layers.WALLS }
+            if (layer != com.soultechnologies.souledge.core.Layers.ALL) {
+                Text(
+                    tr("العرض بس · الحساب للشغل كله", "View only · the price is the whole job"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Tokens.quiet
+                )
+            }
+        }
         }
 
         // The scale in force, always visible: what one centimetre on the drawing means.
