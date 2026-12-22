@@ -319,7 +319,7 @@ fun EditorScreen(
             val holder = sel.parentId?.let { id -> rooms.firstOrNull { it.id == id } }
             NestingCard(
                 room = sel,
-                holderName = holder?.name?.ifBlank { typeName(holder.type) },
+                holderName = holder?.let { h -> h.name.ifBlank { typeName(h.type) } },
                 holderArea = holder?.let { Calc.grossArea(it) } ?: 0.0,
                 ownArea = Calc.grossArea(sel),
                 onDeduct = { on -> state.setDeduct(selected, on) },
@@ -581,7 +581,6 @@ private fun NestingCard(
                 ) { onDeduct(false) }
             }
             Spacer(Modifier.height(8.dp))
-            val net = if (room.deductFromParent) (ownArea - holderArea).coerceAtLeast(0.0) else ownArea
             Text(
                 tr(
                     if (room.deductFromParent)
