@@ -35,5 +35,32 @@ object Materials {
         MaterialInfo(MaterialKeys.LED_DRIVER, "محول ليد", "LED driver", "قطعة", "pc", "بيت نور", "Light cove")
     )
 
+    /**
+     * A material he adds himself. It lives in his own storage rather than in this
+     * list, so an app update never wipes it.
+     */
     fun info(key: String): MaterialInfo? = all.firstOrNull { it.key == key }
+
+    /** Everything he can price: the built-in list plus his own materials. */
+    fun allWith(customs: List<CustomMaterial>): List<MaterialInfo> = all + customs.map { it.info }
+
+    fun info(key: String, customs: List<CustomMaterial>): MaterialInfo? =
+        info(key) ?: customs.firstOrNull { it.key == key }?.info
+}
+
+/**
+ * A material he typed himself: his name, his unit, his price. The key never
+ * changes, so his prices and his jobs keep pointing at it across updates.
+ */
+data class CustomMaterial(
+    val key: String,
+    val nameAr: String,
+    val nameEn: String = nameAr,
+    val unitAr: String = "قطعة",
+    val unitEn: String = "pc",
+    val groupAr: String = "خاماتك",
+    val groupEn: String = "Your materials"
+) {
+    val info: MaterialInfo
+        get() = MaterialInfo(key, nameAr, nameEn, unitAr, unitEn, groupAr, groupEn)
 }

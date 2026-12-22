@@ -72,6 +72,39 @@ class AppState(val store: Store) {
         store.savePrices(p)
     }
 
+    /** His own materials, kept across app updates. */
+    var customMaterials by mutableStateOf(store.loadCustomMaterials())
+
+    /** Everything he can price: the built-in list and his own. */
+    val materials: List<com.soultechnologies.souledge.core.MaterialInfo>
+        get() = com.soultechnologies.souledge.core.Materials.allWith(customMaterials)
+
+    /**
+     * Adds a material he buys that the app does not know about, with its unit and
+     * its price. It keeps the same key forever, so his jobs keep their prices.
+     */
+    fun addCustomMaterial(name: String, unit: String, price: Double) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val key = "custom-" + System.currentTimeMillis()
+        val list = customMaterials + com.soultechnologies.souledge.core.CustomMaterial(
+            key = key,
+            nameAr = clean,
+            nameEn = clean,
+            unitAr = unit.ifBlank { "قطعة" },
+            unitEn = unit.ifBlank { "pc" }
+        )
+        customMaterials = list
+        store.saveCustomMaterials(list)
+        if (price > 0.0) updatePrices(prices.with(key, price))
+    }
+
+    fun removeCustomMaterial(key: String) {
+        val list = customMaterials.filter { it.key != key }
+        customMaterials = list
+        store.saveCustomMaterials(list)
+    }
+
     /** One tap: drop the starter list and start from blank, his own numbers only. */
     fun clearStarterPrices() {
         updatePrices(Prices(map = emptyMap(), marginPercent = prices.marginPercent, starter = false))
@@ -489,6 +522,27 @@ class AppState(val store: Store) {
             if (index in rooms.indices) rooms[index] = room.copy(led = led)
             pr.copy(rooms = rooms)
         }
+    }
+
+    // ---------- extra lines he adds himself ----------
+
+    /** Adds a line to the open job: his material, his quantity. */
+    fun addExtra(nameAr: String, nameEn: String, unitAr: String, unitEn: String, qty: Int, priceKey: String) {
+        val p = working ?: return
+        val e = com.soultechnologies.souledge.core.ExtraLine(
+            id = "x-" + System.currentTimeMillis(),
+            nameAr = nameAr.trim().ifBlank { "بند إضافي" },
+            nameEn = nameEn.trim().ifBlank { nameAr.trim().ifBlank { "Extra line" } },
+            unitAr = unitAr.ifBlank { "قطعة" },
+            unitEn = unitEn.ifBlank { "pc" },
+            qty = qty.coerceAtLeast(1),
+            priceKey = priceKey
+        )
+        change("إضافة بند", "Add a line") { it.copy(extras = it.extras + e) }
+    }
+
+    fun removeExtra(id: String) {
+        change("مسح بند", "Remove a line") { it.copy(extras = it.extras.filter { e -> e.id != id }) }
     }
 
     // ---------- the customer ----------

@@ -3,11 +3,13 @@ package com.soultechnologies.souledge.data
 import android.content.Context
 import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.CustomMaterial
 import com.soultechnologies.souledge.core.Detail
 import com.soultechnologies.souledge.core.DetailKind
 import com.soultechnologies.souledge.core.LedSpec
 import com.soultechnologies.souledge.core.Obstacle
 import com.soultechnologies.souledge.core.Opening
+import com.soultechnologies.souledge.core.ExtraLine
 import com.soultechnologies.souledge.core.Packs
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.ProfileLengths
@@ -50,6 +52,48 @@ class Store(context: Context) {
         prices.map.forEach { (k, v) -> m.put(k, v) }
         val o = JSONObject().put("map", m).put("margin", prices.marginPercent).put("starter", prices.starter)
         prefs.edit().putString(KEY_PRICES, o.toString()).apply()
+    }
+
+    /**
+     * His own materials. Kept in the same storage as his prices and apart from the
+     * built-in list, so an app update never takes them away.
+     */
+    fun loadCustomMaterials(): List<CustomMaterial> {
+        val raw = prefs.getString(KEY_CUSTOM_MATERIALS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val j = arr.getJSONObject(i)
+                CustomMaterial(
+                    key = j.optString("key"),
+                    nameAr = j.optString("ar"),
+                    nameEn = j.optString("en", j.optString("ar")),
+                    unitAr = j.optString("unitAr", "قطعة"),
+                    unitEn = j.optString("unitEn", "pc"),
+                    groupAr = j.optString("groupAr", "خاماتك"),
+                    groupEn = j.optString("groupEn", "Your materials")
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveCustomMaterials(list: List<CustomMaterial>) {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(
+                JSONObject()
+                    .put("key", it.key)
+                    .put("ar", it.nameAr)
+                    .put("en", it.nameEn)
+                    .put("unitAr", it.unitAr)
+                    .put("unitEn", it.unitEn)
+                    .put("groupAr", it.groupAr)
+                    .put("groupEn", it.groupEn)
+            )
+        }
+        prefs.edit().putString(KEY_CUSTOM_MATERIALS, arr.toString()).apply()
     }
 
     fun loadProjects(): List<Project> {
@@ -106,6 +150,20 @@ class Store(context: Context) {
             .put("photos", photos)
             .put("notes", notes)
             .put("template", p.templateId ?: "")
+            .put("extras", JSONArray().also { arr ->
+                p.extras.forEach { e ->
+                    arr.put(
+                        JSONObject()
+                            .put("id", e.id)
+                            .put("ar", e.nameAr)
+                            .put("en", e.nameEn)
+                            .put("unitAr", e.unitAr)
+                            .put("unitEn", e.unitEn)
+                            .put("qty", e.qty)
+                            .put("priceKey", e.priceKey)
+                    )
+                }
+            })
             .apply {
                 val ov = JSONObject()
                 p.overrides.forEach { (k, v) -> ov.put(k, v) }
@@ -177,6 +235,18 @@ class Store(context: Context) {
             notes = notes,
             backdrop = backdrop,
             templateId = o.optString("template", "").ifBlank { null },
+            extras = (0 until (o.optJSONArray("extras")?.length() ?: 0)).map { i ->
+                val j = o.optJSONArray("extras")!!.getJSONObject(i)
+                ExtraLine(
+                    id = j.optString("id", "x-$i"),
+                    nameAr = j.optString("ar", ""),
+                    nameEn = j.optString("en", j.optString("ar", "")),
+                    unitAr = j.optString("unitAr", "قطعة"),
+                    unitEn = j.optString("unitEn", "pc"),
+                    qty = j.optInt("qty", 1),
+                    priceKey = j.optString("priceKey", "")
+                )
+            },
             overrides = run {
                 val ov = o.optJSONObject("overrides") ?: JSONObject()
                 val map = mutableMapOf<String, Int>()
@@ -401,5 +471,6 @@ class Store(context: Context) {
         private const val KEY_PRICES = "prices"
         private const val KEY_PROJECTS = "projects"
         private const val KEY_LANG = "lang"
+        private const val KEY_CUSTOM_MATERIALS = "custom_materials"
     }
 }
