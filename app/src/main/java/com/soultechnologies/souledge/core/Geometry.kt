@@ -88,9 +88,10 @@ object Geometry {
             val s = sin(step)
             val out = outline.toMutableList()
             // Everything after the corner turns; the corner itself and everything
-            // before it stay exactly where they are.
-            for (k in 1 until n - 1) {
-                val idx = (i + k) % n
+            // before it stay exactly where they are, so only the side that closes
+            // the shape takes up the turn.
+            for (k in 1 until n - i) {
+                val idx = i + k
                 val dx = outline[idx].xCm - here.xCm
                 val dy = outline[idx].yCm - here.yCm
                 out[idx] = Pt(here.xCm + dx * c - dy * s, here.yCm + dx * s + dy * c)
