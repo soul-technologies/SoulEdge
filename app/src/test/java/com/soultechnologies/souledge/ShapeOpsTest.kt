@@ -94,4 +94,39 @@ class ShapeOpsTest {
         assertTrue(pieces.size >= 2)
         assertEquals(whole, pieces.sumOf { ShapeOps.area(it) }, 1e-6)
     }
+
+    @Test
+    fun joiningTwoShapesBillsTheUnionAndNotTheSum() {
+        val left = listOf(Pt(0.0, 0.0), Pt(300.0, 0.0), Pt(300.0, 300.0), Pt(0.0, 300.0))
+        val right = listOf(Pt(150.0, 0.0), Pt(450.0, 0.0), Pt(450.0, 300.0), Pt(150.0, 300.0))
+        val joined = ShapeOps.combine(left, right, subtract = false)
+        assertTrue("the boundary must close", !joined.refused)
+        // 300 + 300 with 150 of overlap: 450 x 300 = 135,000 cm², not 180,000.
+        assertEquals(135000.0, joined.areaCm2, 1e-6)
+        assertEquals(1, joined.rings.size)
+        assertEquals(450.0, ShapeOps.box(joined.rings[0]).wCm, 1e-6)
+    }
+
+    @Test
+    fun takingOneShapeOutOfAnotherLeavesTheHoleOutOfTheBill() {
+        val right = listOf(Pt(200.0, 100.0), Pt(600.0, 100.0), Pt(600.0, 200.0), Pt(200.0, 200.0))
+        val cut = ShapeOps.combine(square, right, subtract = true)
+        assertTrue(!cut.refused)
+        // The room is 400 x 300 = 120,000; the piece taken out is 200 x 100 = 20,000.
+        assertEquals(100000.0, cut.areaCm2, 1e-6)
+    }
+
+    @Test
+    fun aRefusedOverlayGivesHimNoShapeRatherThanAWrongArea() {
+        // A sliver that misses by less than the tolerance is the case the module
+        // refuses; whatever it decides, it must never hand back a shape whose area is
+        // bigger than the two inputs together.
+        val sliver = listOf(
+            Pt(0.0, 0.0), Pt(400.0, 1e-7), Pt(400.0, 300.0), Pt(0.0, 300.0)
+        )
+        val out = ShapeOps.combine(square, sliver, subtract = false)
+        if (!out.refused) {
+            assertTrue("a union cannot be larger than both shapes", out.areaCm2 <= 120000.0 + 1.0)
+        }
+    }
 }

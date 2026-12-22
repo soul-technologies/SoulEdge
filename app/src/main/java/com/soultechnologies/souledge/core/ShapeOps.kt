@@ -177,6 +177,40 @@ object ShapeOps {
         return out
     }
 
+    /** What came out of a union or a subtraction. */
+    data class Combined(
+        /** The areas that came out. More than one means the shape was cut apart. */
+        val rings: List<List<Pt>>,
+        /** The net area, in square centimetres, with holes taken off. */
+        val areaCm2: Double,
+        /** True when the geometry refused to close the boundary. He gets no shape. */
+        val refused: Boolean
+    )
+
+    /**
+     * Joins two outlines, or takes the second out of the first.
+     *
+     * The area comes from the result rings with the holes subtracted, so a shape with
+     * a hole in it cannot be billed as if the hole were board. When the boundary
+     * cannot be closed the result is [Combined.refused] and empty: he is told to nudge
+     * the shape, because a wrong area would go straight into his price.
+     */
+    fun combine(a: List<Pt>, b: List<Pt>, subtract: Boolean): Combined {
+        if (a.size < 3 || b.size < 3) return Combined(emptyList(), 0.0, false)
+        return try {
+            val res = if (subtract) {
+                PolygonBoolean.difference(toBool(a), toBool(b))
+            } else {
+                PolygonBoolean.union(toBool(a), toBool(b))
+            }
+            val rings = res.polygons.map { poly -> poly.outer.map { Pt(it.x, it.y) } }
+                .filter { it.size >= 3 }
+            Combined(rings, res.area, false)
+        } catch (e: com.soultechnologies.souledge.core.bool.GeometryOverlayException) {
+            Combined(emptyList(), 0.0, true)
+        }
+    }
+
     /** The area of an outline, by the shoelace rule, in square centimetres. */
     fun area(outline: List<Pt>): Double {
         if (outline.size < 3) return 0.0
