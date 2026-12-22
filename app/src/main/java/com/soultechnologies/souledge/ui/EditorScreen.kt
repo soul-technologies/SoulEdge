@@ -159,6 +159,7 @@ fun EditorScreen(
     onQuantities: () -> Unit,
     onQuote: () -> Unit,
     onThreeD: () -> Unit,
+    onPhotoView: () -> Unit = {},
     onCutting: (Int) -> Unit = {},
     onDeleted: () -> Unit = onBack,
     selectFirst: Boolean = false
