@@ -210,6 +210,48 @@ class AppState(val store: Store) {
         change("إضافة ${shapeLabel(room)}", "Add a shape") { pr -> pr.copy(rooms = pr.rooms + room) }
     }
 
+    /**
+     * Cuts a shape in two along a line through it, and keeps both pieces.
+     *
+     * The two pieces are cut from his own outline, so their areas add back to the
+     * shape he had: nothing is invented and nothing is lost. If the cut misses the
+     * shape, or the geometry refuses, he keeps his shape whole rather than getting
+     * half of it in his price.
+     */
+    fun splitRoom(index: Int, vertical: Boolean) {
+        val p = working ?: return
+        val r = p.rooms.getOrNull(index) ?: return
+        val outline = com.soultechnologies.souledge.core.Shapes.outline(r)
+        if (outline.size < 3) return
+        val b = com.soultechnologies.souledge.core.ShapeOps.box(outline)
+        val p1 = if (vertical) {
+            com.soultechnologies.souledge.core.Pt((b.minX + b.maxX) / 2.0, b.minY - 10.0)
+        } else {
+            com.soultechnologies.souledge.core.Pt(b.minX - 10.0, (b.minY + b.maxY) / 2.0)
+        }
+        val p2 = if (vertical) {
+            com.soultechnologies.souledge.core.Pt((b.minX + b.maxX) / 2.0, b.maxY + 10.0)
+        } else {
+            com.soultechnologies.souledge.core.Pt(b.maxX + 10.0, (b.minY + b.maxY) / 2.0)
+        }
+        val pieces = com.soultechnologies.souledge.core.ShapeOps.split(outline, p1, p2)
+        if (pieces.size < 2) return
+        val made = pieces.mapIndexed { i, piece ->
+            r.copy(
+                id = r.id + "-" + (i + 1) + "-" + System.currentTimeMillis(),
+                name = (if (r.name.isBlank()) "" else r.name + " ") + (i + 1),
+                outline = piece,
+                shape = ShapeKind.POLY
+            )
+        }
+        change("قسم الشكل", "Split the shape") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            rooms.removeAt(index)
+            rooms.addAll(index, made)
+            pr.copy(rooms = rooms)
+        }
+    }
+
     /** Copies a shape and puts the copy beside it. */
     fun duplicateRoom(index: Int) {
         val p = working ?: return

@@ -214,7 +214,11 @@ fun RoomScreen(
             }
 
             item {
-                ShapeToolsCard(room = room, onChange = { update(it) })
+                ShapeToolsCard(
+                    room = room,
+                    onChange = { update(it) },
+                    onSplit = { vertical -> state.splitRoom(index, vertical) }
+                )
                 Spacer(Modifier.height(14.dp))
             }
 
@@ -1318,7 +1322,11 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
  * a box.
  */
 @Composable
-private fun ShapeToolsCard(room: Room, onChange: (Room) -> Unit) {
+private fun ShapeToolsCard(
+    room: Room,
+    onChange: (Room) -> Unit,
+    onSplit: (Boolean) -> Unit = {}
+) {
     var radius by remember { mutableStateOf(20) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1375,6 +1383,20 @@ private fun ShapeToolsCard(room: Room, onChange: (Room) -> Unit) {
                         )
                     )
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                tr(
+                    "القسم بيقسّم الشكل نصين، ومساحة النصين بتساوي الشكل الأصلي.",
+                    "A split makes two pieces whose areas add back to the original shape."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(text = tr("اقسم بالطول", "Split lengthways"), selected = false) { onSplit(true) }
+                Pill(text = tr("اقسم بالعرض", "Split across"), selected = false) { onSplit(false) }
             }
         }
     }
