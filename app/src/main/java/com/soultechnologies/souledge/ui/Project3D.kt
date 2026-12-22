@@ -73,6 +73,12 @@ fun Project3DView(
     drawMode: Boolean = false,
     /** The plane he draws on: the floor, or the ceiling he chose, in cm. */
     drawPlaneZ: Float = 0f,
+    /** True when dragging should move the selected shape along the ground. */
+    moveMode: Boolean = false,
+    /** Called with the distance to move the shape, in centimetres, every frame. */
+    onMoveBy: (Double, Double) -> Unit = { _, _ -> },
+    /** Called when his finger lifts. */
+    onMoveEnd: () -> Unit = {},
     /** Called with the point where his finger met the floor, in plan centimetres. */
     onGround: (Pt) -> Unit = {}
 ) {
@@ -83,6 +89,9 @@ fun Project3DView(
     val groundState = rememberUpdatedState(onGround)
     val drawState = rememberUpdatedState(drawMode)
     val planeState = rememberUpdatedState(drawPlaneZ)
+    val moveState = rememberUpdatedState(moveMode)
+    val moveByState = rememberUpdatedState(onMoveBy)
+    val moveEndState = rememberUpdatedState(onMoveEnd)
     val view = remember {
         GLSurfaceView(ctx).apply {
             setEGLContextClientVersion(2)
@@ -125,6 +134,27 @@ fun Project3DView(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
+                    // With a shape selected, his finger moves it along the ground.
+                    if (last != null && moveState.value && e.pointerCount == 1 &&
+                        !scaleDetector.isInProgress && !drawState.value
+                    ) {
+                        val sc = scene.value
+                        if (sc != null && v.width > 0 && v.height > 0) {
+                            val a = Pick3D.groundPoint(
+                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, last[0], last[1], floorZ = planeState.value
+                            )
+                            val b = Pick3D.groundPoint(
+                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                v.width, v.height, e.x, e.y, floorZ = planeState.value
+                            )
+                            if (a != null && b != null) {
+                                moveByState.value(b.xCm - a.xCm, b.yCm - a.yCm)
+                                v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
+                                return@OnTouchListener true
+                            }
+                        }
+                    }
                     if (last != null && e.pointerCount == 1 && !scaleDetector.isInProgress) {
                         renderer.yaw += (e.x - last[0]) * 0.35f
                         renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
@@ -135,6 +165,9 @@ fun Project3DView(
                 }
                 MotionEvent.ACTION_UP -> {
                     val last = v.tag as? FloatArray
+                    if (last != null && last[4] > 0f && moveState.value) {
+                        moveEndState.value()
+                    }
                     if (last != null) {
                         val moved = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
                         val dragged = last[4] > 0f

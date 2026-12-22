@@ -152,6 +152,7 @@ class Store(context: Context) {
             .put("notes", notes)
             .put("template", p.templateId ?: "")
             .put("dismissed", JSONArray().also { arr -> p.dismissedWarnings.forEach { arr.put(it) } })
+            .put("scaleDen", p.scaleDenominator)
             .put("extras", JSONArray().also { arr ->
                 p.extras.forEach { e ->
                     arr.put(
@@ -237,6 +238,7 @@ class Store(context: Context) {
             notes = notes,
             backdrop = backdrop,
             templateId = o.optString("template", "").ifBlank { null },
+            scaleDenominator = o.optInt("scaleDen", 100),
             dismissedWarnings = (0 until (o.optJSONArray("dismissed")?.length() ?: 0))
                 .map { i -> o.optJSONArray("dismissed")!!.getString(i) }
                 .toSet(),

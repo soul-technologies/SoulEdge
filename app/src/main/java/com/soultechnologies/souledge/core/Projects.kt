@@ -75,7 +75,13 @@ data class Project(
     /** Extra lines he adds to this job by hand: his material, his quantity. */
     val extras: List<ExtraLine> = emptyList(),
     /** The warnings he has already read and put away. His dismissals, kept with the job. */
-    val dismissedWarnings: Set<String> = emptySet()
+    val dismissedWarnings: Set<String> = emptySet(),
+    /**
+     * The drawing scale: one centimetre on the paper is this many centimetres in the
+     * room. 100 means 1 cm on paper = 1 m. It governs the drawing and the readout;
+     * the quantities stay real, because a board is a board.
+     */
+    val scaleDenominator: Int = 100
 ) {
     /** Every shape's takeoff, with what is nested inside it taken off first. */
     val takeoffs: List<Takeoff> get() = Calc.projectTakeoffs(rooms)

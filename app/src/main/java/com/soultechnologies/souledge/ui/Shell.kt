@@ -167,6 +167,15 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
                         if (i >= 0) go(Dest.Room(i))
                     },
+                    onMoveRoom = { id, dx, dy ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.moveRoomLive(i, dx, dy)
+                    },
+                    onMoveEnd = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.persistMoved(i)
+                    },
+                    onSetScale = { d -> state.setScaleDenominator(d) },
                     onSetSurface = { id, sf ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.setSurface(i, sf)

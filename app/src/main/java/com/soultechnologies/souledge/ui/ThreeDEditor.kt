@@ -80,7 +80,10 @@ fun ThreeDEditorScreen(
     onFlip: (String) -> Unit = {},
     onOpenRoom: (Room) -> Unit = {},
     /** Adds a shape inside the one he picked. */
-    onAddInside: (String) -> Unit = {}
+    onAddInside: (String) -> Unit = {},
+    onMoveRoom: (String, Double, Double) -> Unit = { _, _, _ -> },
+    onMoveEnd: (String) -> Unit = {},
+    onSetScale: (Int) -> Unit = {}
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
@@ -88,6 +91,10 @@ fun ThreeDEditorScreen(
     var hidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     // The tool he picked. Select is the default, and it is what a tap means.
     var tool by remember { mutableStateOf(0) }
+    // The live readout: what he is doing right now, in numbers that change with him.
+    var movedX by remember { mutableStateOf(0.0) }
+    var movedY by remember { mutableStateOf(0.0) }
+    var dragging by remember { mutableStateOf(false) }
     var drawKind by remember { mutableStateOf(WorkType.FLAT_CEILING) }
 
     val all = project.rooms.map { it.id }.toSet()
@@ -161,6 +168,26 @@ fun ThreeDEditorScreen(
             }
         }
 
+        // The scale in force, always visible: what one centimetre on the drawing means.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                tr(
+                    "المقياس: ١ سم على الورق = ${Fmt.n0(project.scaleDenominator / 100.0)} م",
+                    "Scale: 1 cm on paper = ${Fmt.n0(project.scaleDenominator / 100.0)} m"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow,
+                modifier = Modifier.weight(1f)
+            )
+            listOf(20, 50, 100, 200).forEach { d ->
+                Pill(text = "1:$d", selected = project.scaleDenominator == d) { onSetScale(d) }
+                Spacer(Modifier.width(6.dp))
+            }
+        }
+
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp))) {
             Project3DView(
                 project = project,
@@ -178,8 +205,46 @@ fun ThreeDEditorScreen(
                 },
                 drawMode = drawing,
                 drawPlaneZ = drawnPlaneZ,
-                onGround = { p -> onAddPoint(p) }
+                onGround = { p -> onAddPoint(p) },
+                moveMode = !drawing && tool == 0 && selRoom != null,
+                onMoveBy = { dx, dy ->
+                    val id = selRoom?.id
+                    if (id != null) {
+                        movedX += dx
+                        movedY += dy
+                        dragging = true
+                        onMoveRoom(id, dx, dy)
+                    }
+                },
+                onMoveEnd = {
+                    val id = selRoom?.id
+                    dragging = false
+                    movedX = 0.0
+                    movedY = 0.0
+                    if (id != null) onMoveEnd(id)
+                }
             )
+            // The readout follows what he is doing: the sizes of the shape he is
+            // moving, the distance he has moved it, and the angle of his drag.
+            val readout = buildReadout(selRoom, movedX, movedY, dragging, drawing)
+            if (readout != null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                    color = Ink.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        readout.forEachIndexed { i, line ->
+                            Text(
+                                line,
+                                style = if (i == 0) MaterialTheme.typography.titleSmall
+                                else MaterialTheme.typography.labelMedium,
+                                color = if (i == 0) Mint else TextHi
+                            )
+                        }
+                    }
+                }
+            }
             if (drawing) {
                 val corners = project.rooms.firstOrNull { it.id == drawingId }?.outline?.size ?: 0
                 Surface(
@@ -517,3 +582,43 @@ private val Palette = listOf(
     Color(0xFF26C6DA),
     Color(0xFFF06292)
 )
+
+/**
+ * The numbers he reads while his finger is down. They come from the same geometry the
+ * takeoff uses, so what he sees is what he gets: the true sizes of the shape he is
+ * moving, the distance his finger has travelled, and the angle of that travel.
+ */
+private fun buildReadout(
+    room: Room?,
+    movedX: Double,
+    movedY: Double,
+    dragging: Boolean,
+    drawing: Boolean
+): List<String>? {
+    if (room == null) return null
+    val outline = com.soultechnologies.souledge.core.Shapes.outline(room)
+    if (outline.isEmpty()) return null
+    val w = outline.maxOf { it.xCm }
+    val h = outline.maxOf { it.yCm }
+    val lines = ArrayList<String>(3)
+    lines.add(Fmt.n0(w) + " × " + Fmt.n0(h) + " سم · " + Fmt.n1(Calc.area(room)) + " م²")
+    if (dragging) {
+        val dist = Math.hypot(movedX, movedY)
+        val angle = Math.toDegrees(Math.atan2(movedY, movedX))
+        lines.add(tr("تحرّك " + Fmt.n0(dist) + " سم", "moved " + Fmt.n0(dist) + " cm"))
+        lines.add(tr("الزاوية " + Fmt.n0(angle) + "°", "angle " + Fmt.n0(angle) + "°"))
+    } else if (drawing) {
+        val pts = room.outline
+        if (pts != null && pts.size >= 2) {
+            val a = pts[pts.size - 2]
+            val b = pts[pts.size - 1]
+            val len = Math.hypot(b.xCm - a.xCm, b.yCm - a.yCm)
+            val ang = Math.toDegrees(Math.atan2(b.yCm - a.yCm, b.xCm - a.xCm))
+            lines.add(tr("آخر ضلع " + Fmt.n0(len) + " سم", "last side " + Fmt.n0(len) + " cm"))
+            lines.add(tr("بزاوية " + Fmt.n0(ang) + "°", "at " + Fmt.n0(ang) + "°"))
+        }
+    } else {
+        lines.add(tr("اسحب الشكل بصباعك، والأرقام بتتحرك معاك", "Drag the shape; the numbers move with you"))
+    }
+    return lines
+}

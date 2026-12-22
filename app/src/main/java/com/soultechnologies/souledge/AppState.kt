@@ -760,6 +760,11 @@ class AppState(val store: Store) {
         }
     }
 
+    /** The drawing scale he works at. The quantities never move with it. */
+    fun setScaleDenominator(d: Int) {
+        change("مقياس الرسم", "Drawing scale") { it.copy(scaleDenominator = d.coerceIn(1, 1000)) }
+    }
+
     fun setPaid(paid: Double) {
         val p = working ?: return
         change("المدفوع من العميل", "Paid by the customer") { it.copy(paid = max(0.0, paid)) }
