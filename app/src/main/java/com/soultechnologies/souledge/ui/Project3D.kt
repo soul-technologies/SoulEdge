@@ -110,6 +110,26 @@ fun Project3DView(
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
     val lastCornerState = rememberUpdatedState(lastCorner)
+    // The drag rule lives in ShapeDrag, which is unit tested on numbers; the view
+    // only feeds it his finger.
+    val dragSceneRef = remember { java.util.concurrent.atomic.AtomicReference<Scene?>(null) }
+    val dragger = remember {
+        ShapeDrag(
+            ground = { x, y ->
+                val sc = dragSceneRef.get() ?: scene.value
+                if (sc != null && view.width > 0 && view.height > 0) {
+                    Pick3D.groundPoint(
+                        sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                        view.width, view.height, x, y, floorZ = planeState.value
+                    )?.takeIf { p ->
+                        Math.hypot(p.xCm - sc.centerX.toDouble(), p.yCm - sc.centerY.toDouble()) <=
+                            sc.radius * 3.0
+                    }
+                } else null
+            },
+            moveBy = { dx, dy -> moveByState.value(dx, dy) }
+        )
+    }
     var cornerIndex by remember { mutableStateOf(-1) }
     // The framing is frozen while his finger is down. Otherwise the scene reframes as
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
@@ -176,6 +196,8 @@ fun Project3DView(
                     bendSide = -1
                     slopPassed = false
                     dragScene = scene.value
+                    dragSceneRef.set(scene.value)
+                    dragger.down(e.x, e.y)
                     appliedX = 0.0
                     appliedY = 0.0
                     downGround = if (scene.value != null && v.width > 0 && v.height > 0) {
@@ -214,6 +236,15 @@ fun Project3DView(
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
                     val sc0 = dragScene ?: scene.value
+                    if (moveState.value && e.pointerCount == 1 && !drawState.value &&
+                        !scaleDetector.isInProgress
+                    ) {
+                        dragger.move(e.x, e.y)
+                        if (dragger.dragging) {
+                            v.tag = floatArrayOf(e.x, e.y, last?.get(2) ?: e.x, last?.get(3) ?: e.y, 1f)
+                            return@OnTouchListener true
+                        }
+                    }
                     // Pulling a corner: the point follows his finger on the ground.
                     if (cornerIndex >= 0 && sc0 != null && v.width > 0 && v.height > 0) {
                         val at = Pick3D.groundPoint(
@@ -273,64 +304,6 @@ fun Project3DView(
                         v.tag = floatArrayOf(mx, my, last?.get(2) ?: mx, last?.get(3) ?: my, 1f)
                         return@OnTouchListener true
                     }
-                    // Sixteen pixels of travel before anything moves: a tap, or the
-                    // tiny wobble of a finger resting on the glass, must never move a
-                    // shape. This is the rule every good editor uses.
-                    if (!slopPassed && last != null) {
-                        val travel = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
-                        if (travel < 16f) {
-                            v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4])
-                            return@OnTouchListener true
-                        }
-                        slopPassed = true
-                        // The drag is measured from where the slop ended, so the shape
-                        // does not jump by the slop distance when it starts moving.
-                        dragScene = scene.value
-                        downGround = if (scene.value != null && v.width > 0 && v.height > 0) {
-                            Pick3D.groundPoint(
-                                scene.value!!, renderer.yaw, renderer.pitch, renderer.zoom,
-                                v.width, v.height, e.x, e.y, floorZ = planeState.value
-                            )
-                        } else null
-                        appliedX = 0.0
-                        appliedY = 0.0
-                    }
-                    // With a shape selected, his finger moves it along the ground.
-                    if (last != null && moveState.value && e.pointerCount == 1 &&
-                        !scaleDetector.isInProgress && !drawState.value
-                    ) {
-                        val sc = scene.value
-                        if (sc != null && v.width > 0 && v.height > 0) {
-                            val a = Pick3D.groundPoint(
-                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
-                                v.width, v.height, last[0], last[1], floorZ = planeState.value
-                            )
-                            val b = Pick3D.groundPoint(
-                                sc, renderer.yaw, renderer.pitch, renderer.zoom,
-                                v.width, v.height, e.x, e.y, floorZ = planeState.value
-                            )
-                            val start = downGround
-                            if (b != null && start != null) {
-                                // Measured from where he first touched, not from the
-                                // previous frame: the two agree, and this one cannot drift.
-                                val totalX = b.xCm - start.xCm
-                                val totalY = b.yCm - start.yCm
-                                val dx = totalX - appliedX
-                                val dy = totalY - appliedY
-                                // One frame of a finger cannot move a shape metres.
-                                // Anything bigger is a bad ray, and it is dropped.
-                                val sane = dx.isFinite() && dy.isFinite() &&
-                                    Math.hypot(dx, dy) <= 250.0
-                                if (sane && (dx != 0.0 || dy != 0.0)) {
-                                    appliedX = totalX
-                                    appliedY = totalY
-                                    moveByState.value(dx, dy)
-                                }
-                                v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
-                                return@OnTouchListener true
-                            }
-                        }
-                    }
                     if (last != null && e.pointerCount == 1 && !scaleDetector.isInProgress) {
                         renderer.yaw += (e.x - last[0]) * 0.35f
                         renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
@@ -349,9 +322,11 @@ fun Project3DView(
                         return@OnTouchListener true
                     }
                     val last = v.tag as? FloatArray
-                    if (last != null && last[4] > 0f && moveState.value) {
+                    if (dragger.dragging && moveState.value) {
                         moveEndState.value()
                     }
+                    dragger.up()
+                    dragSceneRef.set(null)
                     dragScene = null
                     downGround = null
                     if (last != null) {
