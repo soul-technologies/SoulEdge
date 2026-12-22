@@ -61,6 +61,7 @@ shot editor editor
 shot projects projects
 shot nested nested
 shot nestedoff nestedoff
+shot nest3d nest3d
 shot 3d 3d
 shot 3d2 3d2
 shot quote quote

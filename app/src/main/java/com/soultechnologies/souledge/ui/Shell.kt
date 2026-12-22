@@ -33,7 +33,7 @@ fun SoulEdgeShell(
         shot == "quote" -> Dest.Quote
         shot == "editor" || shot == "nested" || shot == "nestedoff" -> Dest.Editor
         shot == "projects" -> Dest.Projects
-        shot == "3d" || shot == "3d2" -> Dest.ThreeD
+        shot == "3d" || shot == "3d2" || shot == "nest3d" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }

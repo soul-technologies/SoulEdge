@@ -28,8 +28,8 @@ class MainActivity : ComponentActivity() {
                 "projects" -> {
                     state.projects = Demo.savedProjects()
                 }
-                "nested", "nestedoff" -> {
-                    val nested = Demo.nestedProject(deduct = shot == "nested")
+                "nested", "nestedoff", "nest3d" -> {
+                    val nested = Demo.nestedProject(deduct = shot != "nestedoff")
                     state.working = nested
                     state.projects = listOf(nested) + Demo.savedProjects()
                 }
