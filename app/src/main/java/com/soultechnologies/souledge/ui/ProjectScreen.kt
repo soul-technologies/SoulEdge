@@ -114,7 +114,7 @@ fun ProjectScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                tr("محرر 3D", "3D editor"),
+                                tr("محرر 3D · الشغل مجسّم", "3D editor · the job in 3D"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Mint
                             )
@@ -194,7 +194,7 @@ fun ProjectScreen(
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            tr("محرر المشروع والرسم", "Project editor and drawing"),
+                            tr("الرسم والمساحات · 2D", "Drawing and areas · 2D"),
                             color = TextHi,
                             style = MaterialTheme.typography.titleMedium
                         )
