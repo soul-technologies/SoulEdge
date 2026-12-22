@@ -1386,6 +1386,7 @@ private fun ShapeToolsCard(room: Room, onChange: (Room) -> Unit) {
     }
 }
 
+@Composable
 private fun DetailsCard(room: Room, onChange: (Room) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
