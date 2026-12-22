@@ -65,6 +65,7 @@ import androidx.core.content.FileProvider
 import com.soultechnologies.souledge.AppState
 import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.DetailKind
 import com.soultechnologies.souledge.core.EditStep
 import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.Layout
@@ -469,6 +470,83 @@ fun EditorScreen(
                                 topLeft = Offset(x, y),
                                 size = androidx.compose.ui.geometry.Size(w, 5.dp.toPx())
                             )
+                        }
+                    }
+
+                    // The detail pieces, drawn where they sit on this shape.
+                    if (room.details.isNotEmpty()) {
+                        val local = Shapes.outline(room)
+                        val bx = Layout.box(room)
+                        room.details.forEach { d ->
+                            when (d.kind) {
+                                DetailKind.COVE -> {
+                                    val a = local.getOrNull(d.edge % local.size.coerceAtLeast(1))
+                                    val c = local.getOrNull((d.edge + 1) % local.size.coerceAtLeast(1))
+                                    if (a != null && c != null) {
+                                        drawLine(
+                                            Mint.copy(alpha = 0.35f),
+                                            Offset(ox + (room.xCm + a.xCm).toFloat() * scale, oy + (room.yCm + a.yCm).toFloat() * scale),
+                                            Offset(ox + (room.xCm + c.xCm).toFloat() * scale, oy + (room.yCm + c.yCm).toFloat() * scale),
+                                            strokeWidth = (d.widthCm * scale).coerceAtLeast(2f)
+                                        )
+                                    }
+                                }
+                                DetailKind.TIGHT_CENTRE -> {
+                                    val inset = d.widthCm.toFloat()
+                                    val x = ox + (bx.minX + inset) * scale
+                                    val y = oy + (bx.minY + inset) * scale
+                                    val w = ((bx.wCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                    val h = ((bx.hCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                    drawRect(
+                                        Blue.copy(alpha = 0.8f),
+                                        topLeft = Offset(x, y),
+                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                        style = Stroke(width = 1.4.dp.toPx())
+                                    )
+                                }
+                                DetailKind.STEPPED_DECOR -> {
+                                    val n = d.levels.coerceIn(1, 10)
+                                    for (k in 1..n) {
+                                        val inset = d.widthCm.toFloat() * k
+                                        val x = ox + (bx.minX + inset) * scale
+                                        val y = oy + (bx.minY + inset) * scale
+                                        val w = ((bx.wCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                        val h = ((bx.hCm - 2f * inset) * scale).coerceAtLeast(1f)
+                                        drawRect(
+                                            Warn.copy(alpha = 0.7f),
+                                            topLeft = Offset(x, y),
+                                            size = androidx.compose.ui.geometry.Size(w, h),
+                                            style = Stroke(width = 1.dp.toPx())
+                                        )
+                                    }
+                                }
+                                DetailKind.PARTITION_DOOR -> {
+                                    val a = local.getOrNull(d.edge % local.size.coerceAtLeast(1))
+                                    val c = local.getOrNull((d.edge + 1) % local.size.coerceAtLeast(1))
+                                    if (a != null && c != null) {
+                                        val x0 = ox + (room.xCm + a.xCm).toFloat() * scale
+                                        val y0 = oy + (room.yCm + a.yCm).toFloat() * scale
+                                        val x1 = ox + (room.xCm + c.xCm).toFloat() * scale
+                                        val y1 = oy + (room.yCm + c.yCm).toFloat() * scale
+                                        drawLine(Warn, Offset(x0, y0), Offset(x1, y1), strokeWidth = 3.dp.toPx())
+                                        // The door: a gap in the middle of the run.
+                                        if (d.doorCm > 0) {
+                                            val len = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+                                            val half = (d.doorCm * scale / 2f).coerceAtMost(len / 2f)
+                                            val mx = (x0 + x1) / 2f
+                                            val my = (y0 + y1) / 2f
+                                            val ux = if (len > 0f) (x1 - x0) / len else 1f
+                                            val uy = if (len > 0f) (y1 - y0) / len else 0f
+                                            drawLine(
+                                                Surface1,
+                                                Offset(mx - ux * half, my - uy * half),
+                                                Offset(mx + ux * half, my + uy * half),
+                                                strokeWidth = 4.dp.toPx()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
