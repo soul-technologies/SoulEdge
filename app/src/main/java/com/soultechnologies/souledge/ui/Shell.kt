@@ -201,6 +201,108 @@ fun SoulEdgeShell(
                         back()
                     }
                 )
+                Dest.Templates -> TemplatesScreen(
+                    state = state,
+                    onBack = { back() },
+                    onStarted = { go(Dest.Editor) }
+                )
+                Dest.Editor -> EditorScreen(
+                    state = state,
+                    onBack = { back() },
+                    onEditShape = { go(Dest.Room(it)) },
+                    onQuantities = { go(Dest.Project) },
+                    onQuote = { go(Dest.Quote) },
+                    onThreeD = { go(Dest.ThreeD) },
+                    onCutting = { i ->
+                        cuttingRoom = i
+                        go(Dest.Cutting)
+                    },
+                    onDeleted = {
+                        state.working = null
+                        stack = emptyList()
+                        dest = Dest.Projects
+                    },
+                    selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff" ||
+                        shot == "columns" || shot == "grid" || shot == "history" || shot == "photo" ||
+                        shot == "scale" || shot == "shapesroom" || shot == "details"
+                )
+                Dest.Cutting -> CuttingScreen(
+                    state = state,
+                    startIndex = cuttingRoom,
+                    onBack = { back() }
+                )
+                Dest.Client -> ClientScreen(state = state, onBack = { back() })
+                Dest.ThreeD -> ThreeDEditorScreen(
+                    project = state.working ?: com.soultechnologies.souledge.core.Project(
+                        id = "empty",
+                        name = ""
+                    ),
+                    onBack = { back() },
+                    initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null,
+                    drawingId = state.drawRoomId,
+                    onStartDraw = { t -> state.startDraw3D(t) },
+                    onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },
+                    onUndoPoint = { state.undoDrawPoint() },
+                    onFinishDraw = { state.finishDraw3D() },
+                    onUpdateRoom = { room ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
+                        if (i >= 0) state.updateRoom(i, room)
+                    },
+                    onDeleteRoom = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.removeRoom(i)
+                    },
+                    onDuplicateRoom = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.duplicateRoom(i)
+                    },
+                    onAddShape = { t -> state.addRoom(t) },
+                    onSetColor = { id, argb ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setColor(i, argb)
+                    },
+                    onSetParent = { id, pid ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setParent(i, pid)
+                    },
+                    onOpenRoom = { room ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
+                        if (i >= 0) go(Dest.Room(i))
+                    }
+                )
+                is Dest.Room -> RoomScreen(
+                    state = state,
+                    index = d.index,
+                    onBack = { back() },
+                    onProject = { go(Dest.Project) },
+                    onDraw = {
+                        drawRoom = d.index
+                        go(Dest.Draw)
+                    },
+                    autoSheet = autoSheet,
+                    slowMotion = shot == "motion"
+                )
+                Dest.Draw -> DrawScreen(
+                    demo = shot == "draw",
+                    onCancel = { back() },
+                    onDone = { poly ->
+                        val project = state.working
+                        val room = project?.rooms?.getOrNull(drawRoom)
+                        if (project != null && room != null) {
+                            val w = poly.maxOf { it.xCm }
+                            val h = poly.maxOf { it.yCm }
+                            state.updateRoom(
+                                drawRoom,
+                                room.copy(
+                                    outline = poly,
+                                    lengthCm = Math.round(w).toInt(),
+                                    widthCm = Math.round(h).toInt()
+                                )
+                            )
+                        }
+                        back()
+                    }
+                )
                 Dest.Project -> ProjectScreen(
                     state = state,
                     onBack = { back() },

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.core.Calc
 import com.soultechnologies.souledge.core.Fmt
@@ -370,7 +371,7 @@ private fun SelectedPanel(
             Palette.forEach { c ->
                 Box(
                     Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(c)
-                        .clickable { onColor(c.value.toLong().let { (it shr 32).toInt() } and 0xFFFFFFFF.toInt()) }
+                        .clickable { onColor(c.toArgb()) }
                 )
             }
             ActionChip(tr("لون نوعه", "Its kind's colour"), TextHi) { onColor(null) }

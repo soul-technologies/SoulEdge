@@ -63,6 +63,7 @@ fun ProjectScreen(
     onOpenRoom: (Int) -> Unit,
     onQuote: () -> Unit = {},
     onEditor: () -> Unit = {},
+    onThreeD: () -> Unit = {},
     onClient: () -> Unit = {},
     onCutting: () -> Unit = {}
 ) {
@@ -92,6 +93,42 @@ fun ProjectScreen(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)
         ) {
+            item {
+                // The 3D editor, right where he opens the job: the first thing he
+                // reaches for, not a corner he has to find.
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .clickable { onThreeD() },
+                    color = Mint.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tr("محرر 3D", "3D editor"),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Mint
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                tr(
+                                    "شوف الشغل مجسّم، دوس على أي شكل تختاره وتعدّل مقاساته ولونه أو تمسحه.",
+                                    "See the job in 3D, tap any shape to change its sizes and colour, or delete it."
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMid
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text("3D", style = MaterialTheme.typography.titleLarge, color = Mint)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
             item {
                 WarningsStrip(
                     project = project,
