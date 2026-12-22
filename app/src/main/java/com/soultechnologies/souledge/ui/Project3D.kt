@@ -135,11 +135,22 @@ fun Project3DView(
         renderer.setScene(built)
         view.requestRender()
     }
+    // The camera glides to a new angle instead of jumping: short, eased, and it
+    // never makes him wait for it.
     LaunchedEffect(resetKey) {
-        renderer.yaw = initialYaw
-        renderer.pitch = initialPitch
-        renderer.zoom = 1f
-        view.requestRender()
+        val fromYaw = renderer.yaw
+        val fromPitch = renderer.pitch
+        val fromZoom = renderer.zoom
+        val steps = 14
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            val e = t * t * (3f - 2f * t)
+            renderer.yaw = fromYaw + (initialYaw - fromYaw) * e
+            renderer.pitch = fromPitch + (initialPitch - fromPitch) * e
+            renderer.zoom = fromZoom + (1f - fromZoom) * e
+            view.requestRender()
+            kotlinx.coroutines.delay(18)
+        }
     }
     androidx.compose.runtime.DisposableEffect(view) {
         val listener = android.view.View.OnTouchListener { v, e ->

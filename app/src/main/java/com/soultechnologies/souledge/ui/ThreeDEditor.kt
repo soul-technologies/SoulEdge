@@ -259,14 +259,26 @@ fun ThreeDEditorScreen(
                     color = Ink.copy(alpha = 0.92f),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(Modifier.padding(horizontal = Tokens.x3, vertical = Tokens.x2)) {
                         readout.forEachIndexed { i, line ->
-                            Text(
-                                line,
-                                style = if (i == 0) MaterialTheme.typography.titleSmall
-                                else MaterialTheme.typography.labelMedium,
-                                color = if (i == 0) Mint else TextHi
-                            )
+                            if (i == 0) {
+                                // The number he is changing, in the instrument face.
+                                Text(
+                                    line,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = com.soultechnologies.souledge.ui.theme.Mono,
+                                        fontSize = Tokens.instrument,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                        color = Tokens.touching
+                                    )
+                                )
+                            } else {
+                                Text(
+                                    line,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (i == 1) Tokens.resting else Tokens.quiet
+                                )
+                            }
                         }
                     }
                 }
