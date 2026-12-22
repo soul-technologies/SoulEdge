@@ -173,5 +173,42 @@ the scale is not set.
 **18. The client view.** A page with the job's name, the customer, the work with its
 areas, and the total. No cost, no margin, no profit, no editing, and none of his notes.
 
+## What came after the thirteen (2.2)
+
+**The shape library.** Six geometries, each generated from numbers he types and never
+from a box drawn around it: rectangle, circle (πr²), triangle (½ base × height), stepped
+(a sum of his steps), free polygon (his own points), and an arc band (radius × sweep ×
+band width). A shape is picked when it is added and can be changed afterwards, and the
+plan, the 3D, the nesting, the cutting plan and the quantities all read the same outline.
+Every shape shows the numbers that drive it and the area and perimeter it bills; the
+edge of the drawing carries handles, and pulling one writes the number behind it. A
+drawn outline's points are his: tap a point to take it out, tap an edge to add one, pull
+any point to move it.
+
+**The details library.** Four pieces he can put on a shape: a cove along an edge, a
+tightened centre pulled in from every side, stepped decor around the shape, and a
+partition with a door. Each one adds its own takeoff line from his own sizes - a
+partition's door is taken off its area because a doorway is not boarded - and each one
+is drawn where it sits on the plan.
+
+**Warnings that never block.** Before a quote goes out, the app says what looks wrong:
+a shape bigger than the shape it sits inside, an obstacle eating most of its shape, a
+wall under two metres, a shape over 100 m², zero boards, or a total of zero because the
+prices are missing. Nothing is corrected and nothing is blocked; he reads it, jumps to
+the shape, or puts it away for that job.
+
+**His own materials, and his own lines.** A material the app does not know about is typed
+on the prices screen with its unit and price and keeps a stable key, so it survives app
+updates and his jobs keep their prices. An extra line can be added to any job with the
+quantity he sets. Every line of the buy list takes his own quantity, with the calculated
+number still shown beside it, and nothing is ever recalculated on top of his number.
+
+**Drawing in 3D.** In the 3D view he taps the floor to put a corner, turns the model to
+see it, takes a corner back, and finishes. The tap is unprojected through the same camera
+the picture uses, so the corner lands where the picture says it did; the shape is created
+when he finishes, and a drawing with fewer than three corners is dropped rather than
+saved as a line. The 3D view also edits the length, width, height and drop of the shape
+he picks.
+
 **What is still not in it:** the PDF quote, labour cost, deposit and tax, the expected
 duration and the tickable buying list. He was asked and said he does not want them.
