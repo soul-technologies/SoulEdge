@@ -108,6 +108,10 @@ fun Project3DView(
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
     var cornerIndex by remember { mutableStateOf(-1) }
+    // The framing is frozen while his finger is down. Otherwise the scene reframes as
+    // the shape moves, the same pixel maps to a new centimetre, and the shape runs
+    // away from his finger.
+    var dragScene by remember { mutableStateOf<Scene?>(null) }
     var bendSide by remember { mutableStateOf(-1) }
     val view = remember {
         GLSurfaceView(ctx).apply {
@@ -160,6 +164,7 @@ fun Project3DView(
                     v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
                     cornerIndex = -1
                     bendSide = -1
+                    dragScene = scene.value
                     val sc = scene.value
                     val gs = gripsState.value
                     if (sc != null && gs.isNotEmpty() && v.width > 0 && v.height > 0) {
@@ -185,7 +190,7 @@ fun Project3DView(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
-                    val sc0 = scene.value
+                    val sc0 = dragScene ?: scene.value
                     // Pulling a corner: the point follows his finger on the ground.
                     if (cornerIndex >= 0 && sc0 != null && v.width > 0 && v.height > 0) {
                         val at = Pick3D.groundPoint(
@@ -279,6 +284,7 @@ fun Project3DView(
                         cornerIndex = -1
                         bendSide = -1
                         editEndState.value()
+                        dragScene = null
                         v.tag = floatArrayOf(e.x, e.y, e.x, e.y, 0f)
                         return@OnTouchListener true
                     }
@@ -286,6 +292,7 @@ fun Project3DView(
                     if (last != null && last[4] > 0f && moveState.value) {
                         moveEndState.value()
                     }
+                    dragScene = null
                     if (last != null) {
                         val moved = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
                         val dragged = last[4] > 0f
