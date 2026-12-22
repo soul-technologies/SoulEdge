@@ -63,9 +63,10 @@ class ShapeDragTest {
         drag.move(120f, 30f)
         drag.move(220f, 130f)
         // The readout's distance is the true distance the shape travelled.
-        assertEquals(Math.hypot(200.0, 100.0), Math.hypot(rec.x, rec.y), 1e-9)
-        assertEquals(200.0, rec.x, 1e-9)
-        assertEquals(100.0, rec.y, 1e-9)
+        val seen = "moved to x=" + rec.x + " y=" + rec.y + " in " + rec.calls + " steps"
+        assertEquals(seen, 200.0, rec.x, 1e-9)
+        assertEquals(seen, 100.0, rec.y, 1e-9)
+        assertEquals(seen, Math.hypot(200.0, 100.0), Math.hypot(rec.x, rec.y), 1e-9)
     }
 
     @Test
