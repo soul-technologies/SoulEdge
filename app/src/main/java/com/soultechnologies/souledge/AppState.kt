@@ -59,7 +59,7 @@ class AppState(val store: Store) {
      */
     var siteMode by mutableStateOf(store.loadSiteMode())
 
-    fun setSiteMode(on: Boolean) {
+    fun turnSiteMode(on: Boolean) {
         siteMode = on
         store.saveSiteMode(on)
     }

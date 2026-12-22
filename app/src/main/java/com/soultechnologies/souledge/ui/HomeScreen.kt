@@ -240,7 +240,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .clickable { state.setSiteMode(!state.siteMode) },
+                    .clickable { state.turnSiteMode(!state.siteMode) },
                 color = if (state.siteMode) Mint.copy(alpha = 0.12f) else Surface1,
                 shape = RoundedCornerShape(18.dp)
             ) {
@@ -267,7 +267,7 @@ fun HomeScreen(
                     Pill(
                         text = if (state.siteMode) tr("شغّال", "On") else tr("مقفول", "Off"),
                         selected = state.siteMode
-                    ) { state.setSiteMode(!state.siteMode) }
+                    ) { state.turnSiteMode(!state.siteMode) }
                 }
             }
 
