@@ -184,6 +184,14 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.bendSide(i, side, delta)
                     },
+                    onLockShape = { id, locked ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.setLocked(i, locked)
+                    },
+                    onNudgeShape = { id, dx, dy ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.nudge(i, dx, dy)
+                    },
                     onEditEnd = { id ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.persistMoved(i, "تعديل", "Edit a shape")

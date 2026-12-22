@@ -357,6 +357,7 @@ class Store(context: Context) {
             .put("offset", r.offsetCm)
             .put("rot", r.rotDeg)
             .put("flip", r.flip)
+            .put("locked", r.locked)
             .put(
                 "led",
                 JSONObject()
@@ -481,7 +482,8 @@ class Store(context: Context) {
                 .getOrDefault(Surface.CEILING),
             offsetCm = o.optInt("offset", 0),
             rotDeg = o.optInt("rot", 0),
-            flip = o.optBoolean("flip", false)
+            flip = o.optBoolean("flip", false),
+            locked = o.optBoolean("locked", false)
         )
     }
 

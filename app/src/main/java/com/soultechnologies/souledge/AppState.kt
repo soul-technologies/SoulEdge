@@ -272,6 +272,7 @@ class AppState(val store: Store) {
     fun moveRoomLive(index: Int, dxCm: Double, dyCm: Double) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
+        if (room.locked) return
         if (dragStart == null) dragStart = p
         val rooms = p.rooms.toMutableList()
         rooms[index] = Layout.moved(room, dxCm, dyCm)
@@ -296,6 +297,7 @@ class AppState(val store: Store) {
      */
     fun resizeRoomLive(index: Int, room: Room) {
         val p = working ?: return
+        if (p.rooms.getOrNull(index)?.locked == true) return
         if (dragStart == null) dragStart = p
         val rooms = p.rooms.toMutableList()
         if (index !in rooms.indices) return
@@ -401,6 +403,31 @@ class AppState(val store: Store) {
         val current = com.soultechnologies.souledge.core.Geometry.bulgeOf(pts, side)
         val next = com.soultechnologies.souledge.core.Geometry.withSideBent(pts, side, current + deltaCm)
         resizeRoomLive(index, room.copy(outline = next))
+    }
+
+    /** Locks a shape so a stray finger cannot move it, or unlocks it. */
+    fun setLocked(index: Int, locked: Boolean) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change(if (locked) "قفل ${shapeLabel(room)}" else "فتح ${shapeLabel(room)}", "Lock") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(locked = locked)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /** Moves a shape by a number of centimetres, one step, ignoring the finger. */
+    fun nudge(index: Int, dxCm: Int, dyCm: Int) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        if (room.locked) return
+        change("تحريك ${shapeLabel(room)}", "Nudge") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(xCm = room.xCm + dxCm, yCm = room.yCm + dyCm)
+            }
+            pr.copy(rooms = rooms)
+        }
     }
 
     /** The colour he picked for one shape. Null puts it back to its kind's colour. */

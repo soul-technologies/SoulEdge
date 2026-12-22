@@ -85,6 +85,8 @@ fun ThreeDEditorScreen(
     onMoveRoom: (String, Double, Double) -> Unit = { _, _, _ -> },
     onMoveEnd: (String) -> Unit = {},
     onSetScale: (Int) -> Unit = {},
+    onLockShape: (String, Boolean) -> Unit = { _, _ -> },
+    onNudgeShape: (String, Int, Int) -> Unit = { _, _, _ -> },
     onPullCorner: (String, Int, Pt) -> Unit = { _, _, _ -> },
     onBendSide: (String, Int, Double) -> Unit = { _, _, _ -> },
     onEditEnd: (String) -> Unit = {}
@@ -342,7 +344,9 @@ fun ThreeDEditorScreen(
                     onTurn = { d -> onTurn(selRoom.id, d) },
                     onFlip = { onFlip(selRoom.id) },
                     onOpen = { onOpenRoom(selRoom) },
-                    onAddInside = { onAddInside(selRoom.id) }
+                    onAddInside = { onAddInside(selRoom.id) },
+                    onLock = { locked -> onLockShape(selRoom.id, locked) },
+                    onNudge = { dx, dy -> onNudgeShape(selRoom.id, dx, dy) }
                 )
             } else {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -428,6 +432,8 @@ private fun SelectedPanel(
     onParent: (String?) -> Unit,
     onOpen: () -> Unit,
     onAddInside: () -> Unit,
+    onLock: (Boolean) -> Unit,
+    onNudge: (Int, Int) -> Unit,
     onSurface: (com.soultechnologies.souledge.core.Surface) -> Unit,
     onOffset: (Int) -> Unit,
     onTurn: (Int) -> Unit,
@@ -456,6 +462,11 @@ private fun SelectedPanel(
             ActionChip(if (isolated) tr("ورّي الكل", "Show all") else tr("لوحده", "Alone"), TextHi, onIsolate)
             ActionChip(tr("افتحه", "Open it"), TextHi, onOpen)
             ActionChip(tr("+ جوّه ده", "+ Inside this"), Mint, onAddInside)
+            ActionChip(
+                if (room.locked) tr("مقفول · افتحه", "Locked - unlock") else tr("اقفله", "Lock it"),
+                if (room.locked) Warn else TextHi,
+                { onLock(!room.locked) }
+            )
             ActionChip(tr("امسح", "Delete"), Bad, onDelete)
         }
         Spacer(Modifier.height(10.dp))
@@ -490,6 +501,7 @@ private fun SelectedPanel(
             ActionChip(tr("أوسع", "Wider"), TextHi) { onUpdate(room.copy(widthCm = room.widthCm + 10)) }
             ActionChip(tr("أضيق", "Narrower"), TextHi) { onUpdate(room.copy(widthCm = (room.widthCm - 10).coerceAtLeast(10))) }
             ActionChip(tr("ارفع", "Raise"), TextHi) { onUpdate(room.copy(heightCm = room.heightCm + 10)) }
+            ActionChip(tr("١ سم", "1 cm"), TextHi) { onNudge(1, 0) }
             ActionChip(tr("اوطى", "Lower"), TextHi) { onUpdate(room.copy(heightCm = (room.heightCm - 10).coerceAtLeast(10))) }
         }
         Spacer(Modifier.height(10.dp))

@@ -174,7 +174,9 @@ data class Room(
     val offsetCm: Int = 0,
     /** Turned in quarter turns, and whether it is flipped, both around its own middle. */
     val rotDeg: Int = 0,
-    val flip: Boolean = false
+    val flip: Boolean = false,
+    /** Locked: it cannot be dragged or deleted by accident, but it can still be edited by number. */
+    val locked: Boolean = false
 ) {
     val faces: Int get() = type.faces
 
