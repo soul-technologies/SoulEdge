@@ -224,8 +224,12 @@ fun ThreeDEditorScreen(
                 onMoveBy = { dx, dy ->
                     val id = selRoom?.id
                     if (id != null) {
-                        movedX += dx
-                        movedY += dy
+                        // The shape moves in whole centimetres, so the readout counts the
+                        // whole centimetres it actually moved. Adding the finger's raw
+                        // fraction here let the number drift a centimetre away from the
+                        // shape, which the device test caught: readout 115, geometry 116.
+                        movedX += Math.round(dx).toDouble()
+                        movedY += Math.round(dy).toDouble()
                         dragging = true
                         onMoveRoom(id, dx, dy)
                     }
