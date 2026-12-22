@@ -76,3 +76,34 @@ project changes and drawn in a single call, which is what keeps it smooth on a
 
 The release APK is built and signed by GitHub Actions; the signing key lives only in the
 repository's encrypted secrets, never in the tree.
+
+## Jobs, and drawing inside a drawing (2.1)
+
+**The jobs list.** Every saved job is one row: its name, how many shapes, its area,
+its quote and its date. Tap it to open it. The three dots hold the actions on the job
+itself: rename, duplicate (shapes and nesting come with it) and delete, with a confirm
+before anything goes. The same three actions sit in the job's own menu inside the
+editor, so he does not have to leave the plan to rename or copy the job he is on.
+
+**A shape inside a shape.** Real work nests: a light cove sits inside a flat ceiling,
+and other work overlaps the same way. So a shape can name the shape it sits inside:
+
+- "جوّه" on a selected shape adds a new shape inside it, on its corner, with the
+  nesting set.
+- Drag a shape over another one and the plan reads that it is inside it; drag it out
+  and it is on its own again.
+- A tap picks the deepest shape, so the cove is selected and edited on its own, not
+  the ceiling under it.
+- The selected shape carries his switch: **ينزل من اللي حواليه** (its area comes off
+  the shape around it) or **بيتحسب لوحده** (counted on its own). The default is the
+  deducted reading, because a cove inside a ceiling means fewer flat boards there.
+
+**The arithmetic.** `Calc` owns it, as before. `grossArea` is the shape's own area,
+`deduction` is what the deducted shapes nested inside it take off, `netArea` is what it
+bills, and `projectTakeoffs` is the only thing the screens read. The steps show the
+subtraction (`20 - 6 (بيت نور) = 14`), so the number on the quote is never a mystery.
+Position on the plan is not a quantity: moving a shape changes no number, and a test
+pins that.
+
+In 3D a nested ceiling sits at its own level inside the one around it - the cove is
+recessed up into the slab, not stacked on top of it.
