@@ -175,7 +175,7 @@ fun RoomScreen(
                         value = room.name,
                         placeholder = typeName(room.type),
                         modifier = Modifier.padding(16.dp),
-                        onChange = { onChange(room.copy(name = it)) }
+                        onChange = { update(room.copy(name = it)) }
                     )
                 }
                 Spacer(Modifier.height(10.dp))
