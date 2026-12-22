@@ -102,7 +102,10 @@ class ShapeOpsTest {
         val joined = ShapeOps.combine(left, right, subtract = false)
         assertTrue("the boundary must close", !joined.refused)
         // 300 + 300 with 150 of overlap: 450 x 300 = 135,000 cm², not 180,000.
-        assertEquals(135000.0, joined.areaCm2, 1e-6)
+        assertEquals(
+            "area=" + joined.areaCm2 + " rings=" + joined.rings.size + " refused=" + joined.refused,
+            135000.0, joined.areaCm2, 1e-6
+        )
         assertEquals(1, joined.rings.size)
         assertEquals(450.0, ShapeOps.box(joined.rings[0]).wCm, 1e-6)
     }
@@ -113,7 +116,10 @@ class ShapeOpsTest {
         val cut = ShapeOps.combine(square, right, subtract = true)
         assertTrue(!cut.refused)
         // The room is 400 x 300 = 120,000; the piece taken out is 200 x 100 = 20,000.
-        assertEquals(100000.0, cut.areaCm2, 1e-6)
+        assertEquals(
+            "area=" + cut.areaCm2 + " rings=" + cut.rings.size + " refused=" + cut.refused,
+            100000.0, cut.areaCm2, 1e-6
+        )
     }
 
     @Test
