@@ -155,7 +155,12 @@ fun RoomScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                // Room to clear the cost bar, so the last card is not cut by it.
+                bottom = 120.dp
+            )
         ) {
             item {
                 Row(
@@ -1144,6 +1149,12 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
                 color = TextLow
             )
             Spacer(Modifier.height(10.dp))
+            Text(
+                tr("نوع الشكل", "Shape type"),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMid
+            )
+            Spacer(Modifier.height(6.dp))
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
