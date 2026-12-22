@@ -1,5 +1,12 @@
 package com.soultechnologies.souledge.bool
 
+import com.soultechnologies.souledge.core.bool.PolygonBoolean
+import com.soultechnologies.souledge.core.bool.Polygon
+import com.soultechnologies.souledge.core.bool.BoolOp
+import com.soultechnologies.souledge.core.bool.BoolResult
+import com.soultechnologies.souledge.core.bool.GeometryOverlayException
+import com.soultechnologies.souledge.core.bool.Pt
+
 /*
  * PolygonBooleanTest.kt
  *
