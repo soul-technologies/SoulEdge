@@ -31,7 +31,7 @@ import org.json.JSONObject
  * Small JSON store on top of SharedPreferences. Two keys: the prices the contractor
  * types once, and his saved jobs. No database, nothing to migrate.
  */
-class Store(context: Context) {
+class Store(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("souledge", Context.MODE_PRIVATE)
 
