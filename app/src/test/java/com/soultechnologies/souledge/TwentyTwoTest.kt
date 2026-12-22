@@ -314,6 +314,58 @@ class TwentyTwoTest {
         assertEquals("the hidden shape is not in the scene", 0, one.tris.count { it.roomId == "b" })
     }
 
+    // ---------- 20. the mistake caught before the client sees it ----------
+
+    @Test
+    fun a_shape_bigger_than_the_one_around_it_is_flagged() {
+        val outer = Room(id = "o", name = "سقف", lengthCm = 400, widthCm = 400)
+        val inner = Room(
+            id = "i",
+            name = "بيت نور",
+            type = WorkType.LIGHT_COVE,
+            lengthCm = 500,
+            widthCm = 500,
+            parentId = "o"
+        )
+        val project = Project(id = "p", name = "j", rooms = listOf(outer, inner))
+        val w = com.soultechnologies.souledge.core.Sanity.warnings(project, Demo.prices())
+        assertTrue(w.any { it.id == "nested-bigger-i" })
+        assertEquals("i", w.first { it.id == "nested-bigger-i" }.roomId)
+    }
+
+    @Test
+    fun an_obstacle_that_eats_its_shape_is_flagged() {
+        val room = Room(
+            id = "a",
+            lengthCm = 200,
+            widthCm = 200,
+            obstacles = listOf(Obstacle(id = "ob", wCm = 180, hCm = 180, deduct = true))
+        )
+        val project = Project(id = "p", name = "j", rooms = listOf(room))
+        val w = com.soultechnologies.souledge.core.Sanity.warnings(project, Demo.prices())
+        assertTrue(w.any { it.id == "obstacle-big-a-ob" })
+    }
+
+    @Test
+    fun a_short_wall_and_a_missing_price_list_are_flagged_but_nothing_is_blocked() {
+        val wall = Room(id = "w", name = "حيطة", type = WorkType.LINING_WALL, lengthCm = 300, heightCm = 150)
+        val project = Project(id = "p", name = "j", rooms = listOf(wall))
+        val withPrices = com.soultechnologies.souledge.core.Sanity.warnings(project, Demo.prices())
+        assertTrue(withPrices.any { it.id == "wall-low-w" })
+        assertTrue("a priced job is not flagged for prices", withPrices.none { it.id == "no-prices" })
+        val withoutPrices = com.soultechnologies.souledge.core.Sanity.warnings(project, com.soultechnologies.souledge.core.Prices())
+        assertTrue(withoutPrices.any { it.id == "no-prices" })
+        // The warnings are a list, not a gate: the project still computes.
+        assertTrue(project.lines().isNotEmpty())
+    }
+
+    @Test
+    fun a_sane_job_raises_nothing() {
+        val project = Demo.project()
+        val w = com.soultechnologies.souledge.core.Sanity.warnings(project, Demo.prices())
+        assertEquals(emptyList<com.soultechnologies.souledge.core.Warning>(), w)
+    }
+
     // ---------- 3. ready layouts ----------
 
     @Test
