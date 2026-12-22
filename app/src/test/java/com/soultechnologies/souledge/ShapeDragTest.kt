@@ -30,7 +30,7 @@ class ShapeDragTest {
     @Test
     fun aRestingFingerMovesNothing() {
         val rec = Recorder()
-        val drag = ShapeDrag(ground = { p -> flat(p) }, moveBy = rec::add)
+        val drag = ShapeDrag(ground = { x, y -> flat(x, y) }, moveBy = rec::add)
         drag.down(100f, 100f)
         drag.move(104f, 103f)
         drag.move(108f, 105f)
@@ -42,7 +42,7 @@ class ShapeDragTest {
     @Test
     fun aRealDragMovesTheShapeByWhatTheReadoutSays() {
         val rec = Recorder()
-        val drag = ShapeDrag(ground = { p -> flat(p) }, moveBy = rec::add)
+        val drag = ShapeDrag(ground = { x, y -> flat(x, y) }, moveBy = rec::add)
         drag.down(100f, 100f)
         drag.move(120f, 100f)   // passes the slop, this is the anchor
         drag.move(170f, 140f)   // 50 across, 40 down
@@ -57,7 +57,7 @@ class ShapeDragTest {
     @Test
     fun theNumberShownIsTheGeometryAfterTheMove() {
         val rec = Recorder()
-        val drag = ShapeDrag(ground = { p -> flat(p) }, moveBy = rec::add)
+        val drag = ShapeDrag(ground = { x, y -> flat(x, y) }, moveBy = rec::add)
         drag.down(0f, 0f)
         drag.move(20f, 0f)
         drag.move(120f, 30f)
@@ -73,7 +73,7 @@ class ShapeDragTest {
         var jumpy = false
         val rec = Recorder()
         val drag = ShapeDrag(
-            ground = { p -> if (jumpy) Pt(p.xCm * 1_000_000, p.yCm * 1_000_000) else flat(p) },
+            ground = { x, y -> if (jumpy) Pt(x * 1_000_000.0, y * 1_000_000.0) else Pt(x.toDouble(), y.toDouble()) },
             moveBy = rec::add
         )
         drag.down(0f, 0f)
@@ -93,7 +93,7 @@ class ShapeDragTest {
     @Test
     fun liftingTheFingerEndsTheDragAndTheNextOneStartsClean() {
         val rec = Recorder()
-        val drag = ShapeDrag(ground = { p -> flat(p) }, moveBy = rec::add)
+        val drag = ShapeDrag(ground = { x, y -> flat(x, y) }, moveBy = rec::add)
         drag.down(0f, 0f)
         drag.move(20f, 0f)
         drag.move(60f, 0f)
