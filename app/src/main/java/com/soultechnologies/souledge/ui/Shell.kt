@@ -187,6 +187,7 @@ fun SoulEdgeShell(
                     note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
                     templates = state.shapeTemplates.map { it.id to it.name },
                     onInsertTemplate = { id -> state.insertShapeTemplate(id) },
+                    onSpokenRoom = { room -> state.addSpokenRoom(room) },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
@@ -354,6 +355,7 @@ fun SoulEdgeShell(
                     note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
                     templates = state.shapeTemplates.map { it.id to it.name },
                     onInsertTemplate = { id -> state.insertShapeTemplate(id) },
+                    onSpokenRoom = { room -> state.addSpokenRoom(room) },
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1

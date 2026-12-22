@@ -101,6 +101,8 @@ fun ThreeDEditorScreen(
     /** His own saved shapes, and a way to put one into this job. */
     templates: List<Pair<String, String>> = emptyList(),
     onInsertTemplate: (String) -> Unit = {},
+    /** A shape he described in words, once he has seen it and confirmed it. */
+    onSpokenRoom: (Room) -> Unit = {},
     /** A short line to show him: what just happened. */
     note: String? = null
 ) {
@@ -108,6 +110,7 @@ fun ThreeDEditorScreen(
     // Where the camera settles: above the job, or under it looking up the way the
     // customer standing in the room looks at the ceiling.
     var pitch by remember { mutableFloatStateOf(28f) }
+    var speaking by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
     var isolated by remember { mutableStateOf<String?>(null) }
     // The layer he is looking at. It changes what the picture shows and nothing else:
@@ -207,6 +210,7 @@ fun ThreeDEditorScreen(
                 tool = 0
                 onAddShape(WorkType.LINING_WALL)
             }
+            Pill(text = tr("قول المقاس", "Say the size"), selected = speaking) { speaking = true }
 
         // Layers: what the picture shows, never what the job costs. The line beside
         // the chips says so, because a hidden shape must never look like a deleted one.
@@ -240,6 +244,16 @@ fun ThreeDEditorScreen(
                 )
             }
         }
+        }
+
+        if (speaking) {
+            SpokenShapeSheet(
+                onClose = { speaking = false },
+                onDraw = { room ->
+                    speaking = false
+                    onSpokenRoom(room)
+                }
+            )
         }
 
         // The scale in force, always visible: what one centimetre on the drawing means.
@@ -547,6 +561,70 @@ private fun DrawingPanel(corners: Int, onUndo: () -> Unit, onDone: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium,
                 color = Color(0xFF07130C)
             )
+        }
+    }
+}
+
+/**
+ * He says the size in his own words, the app shows what it understood, and only then
+ * does a shape exist. A sentence it cannot read safely draws nothing and says why.
+ */
+@Composable
+private fun SpokenShapeSheet(onClose: () -> Unit, onDraw: (Room) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var out by remember { mutableStateOf<com.soultechnologies.souledge.core.SpokenShape.Understood?>(null) }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { onClose() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            color = Surface1,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    tr("قول المقاس", "Say the size"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "اكتب زي ما بتتكلم: حيطة تلات متر، سقف ٤ في ٣، دايرة قطرها مترين.",
+                        "Write it the way you say it: a wall three metres, a ceiling 4 by 3, a circle two metres across."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(10.dp))
+                TextFieldRow(
+                    label = tr("الكلام", "The words"),
+                    value = text,
+                    placeholder = tr("حيطة تلات متر", "a wall three metres"),
+                    onChange = { text = it; out = null }
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(text = tr("فهم", "Read it"), selected = false) {
+                        out = com.soultechnologies.souledge.core.SpokenShape.read(text)
+                    }
+                    val understood = out
+                    if (understood?.room != null) {
+                        Pill(text = tr("ارسمه", "Draw it"), selected = true) { onDraw(understood.room) }
+                    }
+                    Pill(text = tr("إلغاء", "Cancel"), selected = false) { onClose() }
+                }
+                val shown = out
+                if (shown != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (LocalLang.current == Lang.AR) shown.lineAr else shown.lineEn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (shown.refused) Warn else Mint
+                    )
+                }
+            }
         }
     }
 }

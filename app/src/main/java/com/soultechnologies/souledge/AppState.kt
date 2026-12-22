@@ -334,6 +334,19 @@ class AppState(val store: Store) {
         note("اتحفظ الشكل كقالب: " + t.name, "Saved as a template: " + t.name)
     }
 
+    /** Adds a shape he described in words, once he has seen and confirmed it. */
+    fun addSpokenRoom(room: Room) {
+        val p = working ?: return
+        val spot = Layout.placeNew(p.rooms, Layout.localSize(room).first, Layout.localSize(room).second)
+        val placed = room.copy(
+            id = "room-" + System.currentTimeMillis(),
+            xCm = Math.round(spot.xCm).toInt(),
+            yCm = Math.round(spot.yCm).toInt()
+        )
+        change("شكل بالكلام", "A shape from words") { pr -> pr.copy(rooms = pr.rooms + placed) }
+        note("اتحط الشكل: " + shapeLabel(placed), "Shape added: " + shapeLabel(placed))
+    }
+
     /** Puts a saved shape into the job he is working on, ready to move and edit. */
     fun insertShapeTemplate(templateId: String) {
         val p = working ?: return
