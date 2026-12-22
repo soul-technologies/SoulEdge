@@ -66,12 +66,18 @@ fun Project3DView(
     /** The shapes he wants on screen. Null is all of them. */
     visible: Set<String>? = null,
     /** Called with the shape under his finger, or null when he taps empty space. */
-    onPick: (String?) -> Unit = {}
+    onPick: (String?) -> Unit = {},
+    /** True while he is drawing in 3D: a tap lands on the floor instead of picking. */
+    drawMode: Boolean = false,
+    /** Called with the point where his finger met the floor, in plan centimetres. */
+    onGround: (Pt) -> Unit = {}
 ) {
     val renderer = remember { SceneRenderer() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scene = remember { androidx.compose.runtime.mutableStateOf<Scene?>(null) }
     val pickState = rememberUpdatedState(onPick)
+    val groundState = rememberUpdatedState(onGround)
+    val drawState = rememberUpdatedState(drawMode)
     val view = remember {
         GLSurfaceView(ctx).apply {
             setEGLContextClientVersion(2)
@@ -129,7 +135,19 @@ fun Project3DView(
                         val dragged = last[4] > 0f
                         if (!dragged && moved < 18f && !scaleDetector.isInProgress) {
                             val sc = scene.value
-                            if (sc != null && v.width > 0 && v.height > 0) {
+                            if (sc != null && v.width > 0 && v.height > 0 && drawState.value) {
+                                val p = Pick3D.groundPoint(
+                                    sc,
+                                    renderer.yaw,
+                                    renderer.pitch,
+                                    renderer.zoom,
+                                    v.width,
+                                    v.height,
+                                    e.x,
+                                    e.y
+                                )
+                                if (p != null) groundState.value(p)
+                            } else if (sc != null && v.width > 0 && v.height > 0) {
                                 pickState.value(
                                     Pick3D.pick(
                                         sc,
@@ -510,7 +528,13 @@ fun Project3DScreen(
     initialYaw: Float = 40f,
     initialPitch: Float = 28f,
     /** The shape the screenshot build lands on, so the picking is visible in a picture. */
-    initialSelected: String? = null
+    initialSelected: String? = null,
+    /** The shape being drawn in 3D, when he is drawing one. */
+    drawingId: String? = null,
+    onStartDraw: (com.soultechnologies.souledge.core.WorkType) -> Unit = {},
+    onAddPoint: (Pt) -> Unit = {},
+    onUndoPoint: () -> Unit = {},
+    onFinishDraw: () -> Unit = {}
 ) {
     var resetKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var selected by androidx.compose.runtime.remember {
@@ -559,8 +583,29 @@ fun Project3DScreen(
                 initialPitch = initialPitch,
                 resetKey = resetKey,
                 visible = visible,
-                onPick = { id -> selected = id }
+                onPick = { id -> selected = id },
+                drawMode = drawingId != null,
+                onGround = { p -> onAddPoint(p) }
             )
+            if (drawingId != null) {
+                val drawn = project.rooms.firstOrNull { it.id == drawingId }
+                val corners = drawn?.outline?.size ?: 0
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
+                    color = Ink.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        tr(
+                            "$corners نقطة · دوس على الأرض تحط نقطة، ولف عشان تشوف الشكل",
+                            "$corners corners · tap the floor to put one, turn the view to see it"
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mint
+                    )
+                }
+            }
             Text(
                 tr(
                     "ده المشروع زي ما هو مرسوم. اللي مخفي مش بيتشال من الشغل، بس مش باين هنا.",
@@ -572,6 +617,73 @@ fun Project3DScreen(
             )
         }
         Spacer(Modifier.height(4.dp))
+
+        // Drawing in 3D: his corners, his shape, and nothing done for him.
+        if (drawingId != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onUndoPoint() },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("امسح آخر نقطة", "Undo a corner"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextHi
+                    )
+                }
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onFinishDraw() },
+                    color = Mint,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("خلصت", "Done"),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF07130C)
+                    )
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                        onStartDraw(com.soultechnologies.souledge.core.WorkType.FLAT_CEILING)
+                    },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("ارسم سقف في 3D", "Draw a ceiling in 3D"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextHi
+                    )
+                }
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                        onStartDraw(com.soultechnologies.souledge.core.WorkType.LINING_WALL)
+                    },
+                    color = Surface2,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        tr("ارسم حيطة في 3D", "Draw a wall in 3D"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextHi
+                    )
+                }
+            }
+        }
 
         if (selRoom != null) {
             val name = selRoom.name.ifBlank { typeName(selRoom.type) }

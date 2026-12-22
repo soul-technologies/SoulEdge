@@ -529,6 +529,77 @@ class AppState(val store: Store) {
         change("إخفاء تنبيه", "Dismiss a warning") { it.copy(dismissedWarnings = it.dismissedWarnings + id) }
     }
 
+    // ---------- drawing in 3D ----------
+
+    /** The shape being drawn in the 3D view, so every tap lands on the same one. */
+    var drawRoomId by mutableStateOf<String?>(null)
+
+    /** Starts a shape he draws in 3D: a free outline, corner by corner. */
+    fun startDraw3D(type: com.soultechnologies.souledge.core.WorkType) {
+        val p = working ?: return
+        val n = p.rooms.size + 1
+        val room = com.soultechnologies.souledge.core.Room(
+            id = "room-" + System.currentTimeMillis(),
+            name = "شكل $n",
+            type = type,
+            shape = com.soultechnologies.souledge.core.ShapeKind.POLY,
+            outline = emptyList()
+        )
+        change("رسم في 3D", "Draw in 3D") { it.copy(rooms = it.rooms + room) }
+        drawRoomId = room.id
+    }
+
+    /** One corner, where his finger met the floor. */
+    fun addDrawPoint(xCm: Double, yCm: Double) {
+        val p = working ?: return
+        val id = drawRoomId ?: return
+        val i = p.rooms.indexOfFirst { it.id == id }
+        val r = p.rooms.getOrNull(i) ?: return
+        val pts = (r.outline ?: emptyList()) + com.soultechnologies.souledge.core.Pt(xCm, yCm)
+        change("نقطة", "A corner") { pr ->
+            pr.copy(rooms = pr.rooms.toMutableList().also { it[i] = r.copy(outline = pts) })
+        }
+    }
+
+    /** Takes the last corner back. */
+    fun undoDrawPoint() {
+        val p = working ?: return
+        val id = drawRoomId ?: return
+        val i = p.rooms.indexOfFirst { it.id == id }
+        val r = p.rooms.getOrNull(i) ?: return
+        val pts = r.outline ?: return
+        if (pts.isEmpty()) return
+        change("مسح نقطة", "Remove a corner") { pr ->
+            pr.copy(rooms = pr.rooms.toMutableList().also { it[i] = r.copy(outline = pts.dropLast(1)) })
+        }
+    }
+
+    /**
+     * Ends the drawing. A shape with fewer than three corners is not a shape, so it
+     * goes; a finished one keeps his corners and gets the numbers the rest of the
+     * app reads.
+     */
+    fun finishDraw3D() {
+        val p = working ?: return
+        val id = drawRoomId ?: return
+        val i = p.rooms.indexOfFirst { it.id == id }
+        val r = p.rooms.getOrNull(i)
+        drawRoomId = null
+        if (r == null) return
+        val pts = r.outline ?: emptyList()
+        if (pts.size < 3) {
+            change("مسح رسمة ناقصة", "Drop an unfinished shape") { pr ->
+                pr.copy(rooms = pr.rooms.filter { it.id != id })
+            }
+            return
+        }
+        val w = Math.round(pts.maxOf { it.xCm }).toInt().coerceAtLeast(1)
+        val h = Math.round(pts.maxOf { it.yCm }).toInt().coerceAtLeast(1)
+        change("خلاص", "Done") { pr ->
+            pr.copy(rooms = pr.rooms.toMutableList().also { it[i] = r.copy(lengthCm = w, widthCm = h) })
+        }
+    }
+
     // ---------- extra lines he adds himself ----------
 
     /** Adds a line to the open job: his material, his quantity. */

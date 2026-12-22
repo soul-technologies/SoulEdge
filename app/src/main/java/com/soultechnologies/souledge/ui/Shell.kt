@@ -136,7 +136,12 @@ fun SoulEdgeShell(
                     onBack = { back() },
                     initialYaw = if (shot == "3d2") 145f else 40f,
                     initialPitch = if (shot == "3d2") 20f else 28f,
-                    initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null
+                    initialSelected = if (shot == "3dsel") state.working?.rooms?.firstOrNull()?.id else null,
+                    drawingId = state.drawRoomId,
+                    onStartDraw = { t -> state.startDraw3D(t) },
+                    onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },
+                    onUndoPoint = { state.undoDrawPoint() },
+                    onFinishDraw = { state.finishDraw3D() }
                 )
                 is Dest.Room -> RoomScreen(
                     state = state,
