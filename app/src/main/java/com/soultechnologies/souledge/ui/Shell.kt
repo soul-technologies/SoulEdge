@@ -143,7 +143,15 @@ fun SoulEdgeShell(
                     onStartDraw = { t -> state.startDraw3D(t) },
                     onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },
                     onUndoPoint = { state.undoDrawPoint() },
-                    onFinishDraw = { state.finishDraw3D() }
+                    onFinishDraw = { state.finishDraw3D() },
+                    onUpdateRoom = { room ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
+                        if (i >= 0) state.updateRoom(i, room)
+                    },
+                    onOpenRoom = { room ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
+                        if (i >= 0) go(Dest.Room(i))
+                    }
                 )
                 is Dest.Room -> RoomScreen(
                     state = state,

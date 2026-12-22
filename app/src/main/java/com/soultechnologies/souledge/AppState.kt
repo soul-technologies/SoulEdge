@@ -640,6 +640,24 @@ class AppState(val store: Store) {
         change("هامش الربح", "Margin") { it.copy(marginPercent = m) }
     }
 
+    /**
+     * His quantity for one line of the buy list. The calculation stays behind it and
+     * is never run again on top of his number: what he typed is what gets bought.
+     */
+    fun overrideLine(key: String, qty: Int) {
+        val p = working ?: return
+        change("تعديل كمية", "Change a quantity") {
+            it.copy(overrides = it.overrides + (key to max(0, qty)))
+        }
+    }
+
+    /** Back to the calculated quantity, for one line. */
+    fun clearOverride(key: String) {
+        change("رجوع للحساب", "Back to the calculation") {
+            it.copy(overrides = it.overrides - key)
+        }
+    }
+
     fun setPaid(paid: Double) {
         val p = working ?: return
         change("المدفوع من العميل", "Paid by the customer") { it.copy(paid = max(0.0, paid)) }

@@ -475,6 +475,7 @@ fun ProjectScreen(
             }
 
             items(lines, key = { it.key }) { line: TakeoffLine ->
+                var editing by remember(line.key) { mutableStateOf(false) }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -487,10 +488,41 @@ fun ProjectScreen(
                         )
                         Text(
                             "${line.salePieces} × " +
-                                (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn),
+                                (if (LocalLang.current == Lang.AR) line.saleUnitAr else line.saleUnitEn) +
+                                if (line.overridden) "  ·  " +
+                                    tr(
+                                        "رقمك انت (الحساب كان ${line.calculatedPieces})",
+                                        "your number (calculated ${line.calculatedPieces})"
+                                    )
+                                else "",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Mint
+                            color = if (line.overridden) Warn else Mint,
+                            modifier = Modifier.clickable { editing = !editing }
                         )
+                        if (editing) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.width(150.dp)) {
+                                    NumField(
+                                        tr("الكمية", "Quantity"),
+                                        project.overrides[line.key] ?: line.salePieces,
+                                        ""
+                                    ) { v -> state.overrideLine(line.key, v) }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                if (project.overrides.containsKey(line.key)) {
+                                    Text(
+                                        tr("رجّع الحساب", "Back to calculated"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextLow,
+                                        modifier = Modifier.clickable {
+                                            state.clearOverride(line.key)
+                                            editing = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         MonoText(

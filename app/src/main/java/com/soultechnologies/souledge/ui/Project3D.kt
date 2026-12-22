@@ -534,7 +534,10 @@ fun Project3DScreen(
     onStartDraw: (com.soultechnologies.souledge.core.WorkType) -> Unit = {},
     onAddPoint: (Pt) -> Unit = {},
     onUndoPoint: () -> Unit = {},
-    onFinishDraw: () -> Unit = {}
+    onFinishDraw: () -> Unit = {},
+    /** Edits a shape from here: the same numbers the room screen owns. */
+    onUpdateRoom: (com.soultechnologies.souledge.core.Room) -> Unit = {},
+    onOpenRoom: (com.soultechnologies.souledge.core.Room) -> Unit = {}
 ) {
     var resetKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var selected by androidx.compose.runtime.remember {
@@ -734,6 +737,47 @@ fun Project3DScreen(
                     tr("دوس على أي شكل تشوف اسمه وتعمله لوحده", "Tap a shape to name it and work on it"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFFA0A7B4)
+                )
+            }
+        }
+
+        // His numbers, in 3D: the sizes he came here to see are the ones he can change.
+        if (selRoom != null && drawingId == null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NumField(
+                    tr("الطول", "Length"),
+                    selRoom.lengthCm,
+                    "سم",
+                    Modifier.weight(1f)
+                ) { v -> onUpdateRoom(selRoom.copy(lengthCm = v.coerceAtLeast(10))) }
+                NumField(
+                    tr("العرض", "Width"),
+                    selRoom.widthCm,
+                    "سم",
+                    Modifier.weight(1f)
+                ) { v -> onUpdateRoom(selRoom.copy(widthCm = v.coerceAtLeast(10))) }
+                NumField(
+                    tr("الارتفاع", "Height"),
+                    selRoom.heightCm,
+                    "سم",
+                    Modifier.weight(1f)
+                ) { v -> onUpdateRoom(selRoom.copy(heightCm = v.coerceAtLeast(10))) }
+                NumField(
+                    tr("النزول", "Drop"),
+                    selRoom.dropCm,
+                    "سم",
+                    Modifier.weight(1f)
+                ) { v -> onUpdateRoom(selRoom.copy(dropCm = v.coerceAtLeast(1))) }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+                Text(
+                    tr("افتح الشكل بالكامل", "Open the shape"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mint,
+                    modifier = Modifier.clickable { onOpenRoom(selRoom) }
                 )
             }
         }
