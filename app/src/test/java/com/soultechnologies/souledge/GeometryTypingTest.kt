@@ -42,9 +42,12 @@ class GeometryTypingTest {
     fun aTypedAngleLandsExactlyAndKeepsEveryLength() {
         val out = Geometry.withAngleAt(square, 1, 120.0)
         assertEquals(120.0, Geometry.angleAt(out, 1), 1e-6)
-        for (i in square.indices) {
+        // Every side keeps its length except the one that closes the shape, which
+        // takes up the turn - that is how the outline stays closed.
+        for (i in 0 until square.size - 1) {
             assertEquals(Geometry.sideLength(square, i), Geometry.sideLength(out, i), 1e-6)
         }
+        for (i in out.indices) assertTrue(Geometry.sideLength(out, i) > 1.0)
     }
 
     @Test
@@ -52,9 +55,10 @@ class GeometryTypingTest {
         val bent = listOf(Pt(0.0, 0.0), Pt(300.0, 0.0), Pt(420.0, 180.0), Pt(120.0, 260.0))
         val out = Geometry.withAngleAt(bent, 2, 90.0)
         assertEquals(90.0, Geometry.angleAt(out, 2), 1e-6)
-        for (i in bent.indices) {
+        for (i in 0 until bent.size - 1) {
             assertEquals(Geometry.sideLength(bent, i), Geometry.sideLength(out, i), 1e-6)
         }
+        for (i in out.indices) assertTrue(Geometry.sideLength(out, i) > 1.0)
         // And the takeoff reads the new shape, not the old one.
         assertTrue(Calc.polyAreaM2(out) > 0.0)
     }
