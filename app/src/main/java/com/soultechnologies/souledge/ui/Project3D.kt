@@ -136,10 +136,16 @@ object SceneBuilder {
         )
         addFace(out, floor, floorZ, 0.10f, 0.11f, 0.13f)
 
+        val byId = rooms.associateBy { it.id }
         var topZ = 0.0
         rooms.forEach { room ->
             val poly = Layout.footprint(room)
-            val h = room.heightCm.toDouble()
+            // A shape drawn inside a ceiling sits at its own level inside it - the
+            // cove is recessed up into the slab, not stacked on top of it.
+            val holder = room.parentId?.let { byId[it] }
+            val nestedInCeiling = holder != null && holder.type.isCeiling && room.type.isCeiling
+            val baseZ = if (nestedInCeiling) holder!!.heightCm.toDouble() else floorZ
+            val h = if (nestedInCeiling) baseZ + room.dropCm.toDouble() else room.heightCm.toDouble()
             if (h > topZ) topZ = h
             val c = shapeColor(room.type)
             val r = c.red
@@ -149,10 +155,17 @@ object SceneBuilder {
             // the room it covers and the model stands on something.
             addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f)
             if (room.type.isCeiling) {
-                // A flat slab at the height he set, thin enough to see the plan under it.
-                addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
-                addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f)
-                addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f)
+                if (nestedInCeiling) {
+                    // The recess: a plate at its own height, with the band that
+                    // drops from the parent's ceiling up to it.
+                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
+                    addBand(out, poly, baseZ, h, r * 0.55f, g * 0.55f, bl * 0.55f)
+                } else {
+                    // A flat slab at the height he set, thin enough to see the plan under it.
+                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f)
+                    addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f)
+                    addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f)
+                }
             } else {
                 // A wall or a partition stands on the floor at its real height.
                 addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f)

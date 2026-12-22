@@ -31,7 +31,8 @@ fun SoulEdgeShell(
         shot == "prices" -> Dest.Prices
         shot == "draw" -> Dest.Draw
         shot == "quote" -> Dest.Quote
-        shot == "editor" -> Dest.Editor
+        shot == "editor" || shot == "nested" || shot == "nestedoff" -> Dest.Editor
+        shot == "projects" -> Dest.Projects
         shot == "3d" || shot == "3d2" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
@@ -67,8 +68,21 @@ fun SoulEdgeShell(
                         state.openProject(p)
                         go(Dest.Editor)
                     },
+                    onProjects = { go(Dest.Projects) },
                     onPrices = { go(Dest.Prices) },
                     onAbout = { go(Dest.About) }
+                )
+                Dest.Projects -> ProjectsScreen(
+                    state = state,
+                    onBack = { back() },
+                    onOpen = { p ->
+                        state.openProject(p)
+                        go(Dest.Editor)
+                    },
+                    onNew = {
+                        state.newProject()
+                        go(Dest.Editor)
+                    }
                 )
                 Dest.Editor -> EditorScreen(
                     state = state,
@@ -77,7 +91,12 @@ fun SoulEdgeShell(
                     onQuantities = { go(Dest.Project) },
                     onQuote = { go(Dest.Quote) },
                     onThreeD = { go(Dest.ThreeD) },
-                    selectFirst = shot == "editor"
+                    onDeleted = {
+                        state.working = null
+                        stack = emptyList()
+                        dest = Dest.Projects
+                    },
+                    selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff"
                 )
                 Dest.ThreeD -> Project3DScreen(
                     project = state.working ?: com.soultechnologies.souledge.core.Project(
@@ -141,6 +160,7 @@ fun SoulEdgeShell(
                         state.openProject(p)
                         go(Dest.Editor)
                     },
+                    onProjects = { go(Dest.Projects) },
                     onPrices = { go(Dest.Prices) },
                     onAbout = { go(Dest.About) }
                 )

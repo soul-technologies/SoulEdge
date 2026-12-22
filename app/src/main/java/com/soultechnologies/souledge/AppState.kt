@@ -22,6 +22,7 @@ sealed interface Dest {
     data object Quote : Dest
     data object Editor : Dest
     data object ThreeD : Dest
+    data object Projects : Dest
 }
 
 class AppState(val store: Store) {

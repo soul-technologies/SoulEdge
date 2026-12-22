@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -111,6 +112,7 @@ fun EditorScreen(
     onQuantities: () -> Unit,
     onQuote: () -> Unit,
     onThreeD: () -> Unit,
+    onDeleted: () -> Unit = onBack,
     selectFirst: Boolean = false
 ) {
     val project = state.working ?: return
@@ -120,6 +122,10 @@ fun EditorScreen(
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var adding by remember { mutableStateOf(false) }
+    var addingInside by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
 
     LaunchedEffect(project.id) { state.arrangeIfStacked() }
 
@@ -141,6 +147,7 @@ fun EditorScreen(
     val labelEdit = tr("تعديل", "Edit")
     val labelCopy = tr("نسخ", "Copy")
     val labelDelete = tr("حذف", "Delete")
+    val labelInside = tr("جوّه", "Inside")
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
@@ -151,17 +158,30 @@ fun EditorScreen(
             ),
             onBack = onBack,
             action = {
-                Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onThreeD() },
-                    color = Mint.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        "3D",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        color = Mint,
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onThreeD() },
+                        color = Mint.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            "3D",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            color = Mint,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Surface2)
+                            .clickable { menuOpen = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.MoreVert, null, tint = TextHi, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         )
@@ -179,7 +199,7 @@ fun EditorScreen(
                                 size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
                                 r, zoomState.value, panXState.value, panYState.value
                             )
-                            selected = Layout.hitTest(
+                            selected = Layout.hitTestDeep(
                                 r,
                                 ((off.x - ps.ox) / ps.scale).toDouble(),
                                 ((off.y - ps.oy) / ps.scale).toDouble()
@@ -199,7 +219,7 @@ fun EditorScreen(
                                     r, zoomState.value, panXState.value, panYState.value
                                 )
                                 if (mode == 0) {
-                                    val hit = Layout.hitTest(
+                                    val hit = Layout.hitTestDeep(
                                         r,
                                         ((centroid.x - ps.ox) / ps.scale).toDouble(),
                                         ((centroid.y - ps.oy) / ps.scale).toDouble()
@@ -218,7 +238,7 @@ fun EditorScreen(
                                     zoom = (zoom * zoomDelta).coerceIn(0.4f, 6f)
                                 }
                             }
-                            if (mode == 1) state.persist()
+                            if (mode == 1 && target >= 0) state.persistMoved(target)
                         }
                     }
             ) {
@@ -246,7 +266,8 @@ fun EditorScreen(
                     )
                     val box = Layout.box(room)
                     val label = room.name.ifBlank { typeName(room.type) }
-                    val dims = Fmt.n1(Calc.area(room)) + " م²"
+                    val net = Calc.netArea(room, rooms)
+                    val dims = Fmt.n1(net) + " م²"
                     val st = TextStyle(fontFamily = Arabic, fontSize = 11.sp, color = TextHi)
                     val m = measurer.measure(label, st)
                     val cx = ox + box.centerX.toFloat() * scale
@@ -287,11 +308,23 @@ fun EditorScreen(
                     state.duplicateRoom(selected)
                     selected = (selected + 1).coerceAtMost((state.working?.rooms?.size ?: 1) - 1)
                 }
+                ActionChip(labelInside, Blue, Icons.Filled.Add) { addingInside = true }
                 ActionChip(labelDelete, Bad, Icons.Filled.Delete) {
                     state.removeRoom(selected)
                     selected = -1
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            val sel = rooms[selected]
+            val holder = sel.parentId?.let { id -> rooms.firstOrNull { it.id == id } }
+            NestingCard(
+                room = sel,
+                holderName = holder?.name?.ifBlank { typeName(holder.type) },
+                holderArea = holder?.let { Calc.grossArea(it) } ?: 0.0,
+                ownArea = Calc.grossArea(sel),
+                onDeduct = { on -> state.setDeduct(selected, on) },
+                onDetach = { state.setParent(selected, null) }
+            )
             Spacer(Modifier.height(6.dp))
         }
 
@@ -357,6 +390,64 @@ fun EditorScreen(
         Spacer(Modifier.height(8.dp))
     }
 
+    if (addingInside && selected >= 0 && selected < rooms.size) {
+        val parent = rooms[selected]
+        AddShapeSheet(
+            title = tr("شكل جوّه ${parent.name.ifBlank { typeName(parent.type) }}", "A shape inside ${parent.name.ifBlank { typeNameEn(parent.type) }}"),
+            onPick = { t ->
+                addingInside = false
+                val before = state.working?.rooms?.size ?: 0
+                state.addRoomInside(selected, t)
+                if ((state.working?.rooms?.size ?: 0) > before) onEditShape(before)
+            },
+            onDismiss = { addingInside = false }
+        )
+    }
+
+    if (menuOpen) {
+        JobMenu(
+            name = project.name,
+            onDismiss = { menuOpen = false },
+            onRename = {
+                menuOpen = false
+                renaming = true
+            },
+            onDuplicate = {
+                menuOpen = false
+                val copy = state.duplicateProject(project.id)
+                if (copy != null) state.openProject(copy)
+            },
+            onDelete = {
+                menuOpen = false
+                deleting = true
+            }
+        )
+    }
+
+    if (renaming) {
+        NameDialog(
+            title = tr("اسم المشروع", "Job name"),
+            initial = project.name,
+            onDone = { name ->
+                state.renameProject(project.id, name)
+                renaming = false
+            },
+            onDismiss = { renaming = false }
+        )
+    }
+
+    if (deleting) {
+        ConfirmDeleteJob(
+            name = project.name,
+            onCancel = { deleting = false },
+            onDelete = {
+                deleting = false
+                state.deleteProject(project.id)
+                onDeleted()
+            }
+        )
+    }
+
     if (adding) {
         AddShapeSheet(
             onPick = { t ->
@@ -390,7 +481,11 @@ private fun ActionChip(label: String, tint: Color, icon: ImageVector, onClick: (
 
 /** The five kinds of work, one tap each. */
 @Composable
-private fun AddShapeSheet(onPick: (WorkType) -> Unit, onDismiss: () -> Unit) {
+private fun AddShapeSheet(
+    title: String = "",
+    onPick: (WorkType) -> Unit,
+    onDismiss: () -> Unit
+) {
     Box(
         Modifier
             .fillMaxSize()
@@ -405,7 +500,7 @@ private fun AddShapeSheet(onPick: (WorkType) -> Unit, onDismiss: () -> Unit) {
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    tr("شكل جديد", "New shape"),
+                    title.ifBlank { tr("شكل جديد", "New shape") },
                     style = MaterialTheme.typography.titleLarge,
                     color = TextHi
                 )
@@ -435,6 +530,178 @@ private fun AddShapeSheet(onPick: (WorkType) -> Unit, onDismiss: () -> Unit) {
                         )
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Line.copy(alpha = 0.6f)))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The switch he asked for: this shape sits inside another one, and its area
+ * either comes off the shape around it or is counted on its own.
+ */
+@Composable
+private fun NestingCard(
+    room: Room,
+    holderName: String?,
+    holderArea: Double,
+    ownArea: Double,
+    onDeduct: (Boolean) -> Unit,
+    onDetach: () -> Unit
+) {
+    val inside = holderName != null
+    EdgeCard(color = Surface2, padding = 12) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (inside) tr("جوّه: $holderName", "Inside: $holderName")
+                else tr("مش جوّه شكل تاني", "Not inside another shape"),
+                style = MaterialTheme.typography.titleSmall,
+                color = TextHi,
+                modifier = Modifier.weight(1f)
+            )
+            if (inside) {
+                Text(
+                    tr("امسح", "take out"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow,
+                    modifier = Modifier.clickable { onDetach() }
+                )
+            }
+        }
+        if (inside) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(
+                    text = tr("ينزل من اللي حواليه", "Deducted from the shape around it"),
+                    selected = room.deductFromParent
+                ) { onDeduct(true) }
+                Pill(
+                    text = tr("بيتحسب لوحده", "Counted on its own"),
+                    selected = !room.deductFromParent
+                ) { onDeduct(false) }
+            }
+            Spacer(Modifier.height(8.dp))
+            val net = if (room.deductFromParent) (ownArea - holderArea).coerceAtLeast(0.0) else ownArea
+            Text(
+                tr(
+                    if (room.deductFromParent)
+                        "مساحته ${Fmt.n1(ownArea)} م² بتنزل من الشكل اللي حواليه · بيتحسب ${Fmt.n1(ownArea)} م²"
+                    else
+                        "بيتحسب لوحده ${Fmt.n1(ownArea)} م² فوق مساحة الشكل اللي حواليه",
+                    if (room.deductFromParent)
+                        "Its ${Fmt.n1(ownArea)} m² comes off the shape around it · it still bills ${Fmt.n1(ownArea)} m²"
+                    else
+                        "Counted on its own: ${Fmt.n1(ownArea)} m² on top of the shape around it"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+        } else {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(
+                    "حط الشكل فوق شكل تاني على الرسمة، وهيقرا لوحده إنه جوّه.",
+                    "Put this shape over another one on the plan and it reads that it is inside it."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+        }
+    }
+}
+
+/** The actions on the job itself: rename, duplicate, delete. */
+@Composable
+private fun JobMenu(
+    name: String,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+                EditorMenuRow(tr("إعادة تسمية", "Rename"), Blue) { onRename() }
+                EditorMenuRow(tr("نسخة من المشروع", "Duplicate"), Blue) { onDuplicate() }
+                EditorMenuRow(tr("حذف المشروع", "Delete the job"), Bad) { onDelete() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorMenuRow(label: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(vertical = 13.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = tint)
+    }
+}
+
+@Composable
+private fun ConfirmDeleteJob(name: String, onCancel: () -> Unit, onDelete: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable { onCancel() },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(tr("حذف المشروع؟", "Delete this job?"), style = MaterialTheme.typography.titleLarge, color = TextHi)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("«$name» هيتشال بكل أشكاله.", "\"$name\" goes away with all its shapes."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMid
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).clickable { onCancel() },
+                        color = Surface2,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("سيبها", "Keep it"), color = TextHi, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).clickable { onDelete() },
+                        color = Bad.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("احذف", "Delete"), color = Bad, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
                 }
             }
         }

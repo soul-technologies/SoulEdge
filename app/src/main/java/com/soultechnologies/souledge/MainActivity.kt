@@ -21,12 +21,24 @@ class MainActivity : ComponentActivity() {
         var startRoom = -1
         var autoSheet = false
         if (shot != null) {
-            val demo = Demo.project()
-            state.working = demo
-            state.projects = listOf(demo)
             // The prices screen shows the starter list he will see on first run;
             // every other screen shows his own numbers.
             state.prices = if (shot == "prices") StarterPrices.prices() else Demo.prices()
+            when (shot) {
+                "projects" -> {
+                    state.projects = Demo.savedProjects()
+                }
+                "nested", "nestedoff" -> {
+                    val nested = Demo.nestedProject(deduct = shot == "nested")
+                    state.working = nested
+                    state.projects = listOf(nested) + Demo.savedProjects()
+                }
+                else -> {
+                    val demo = Demo.project()
+                    state.working = demo
+                    state.projects = listOf(demo)
+                }
+            }
             when (shot) {
                 "takeoff", "motion" -> startRoom = 0
                 "curve" -> startRoom = 1

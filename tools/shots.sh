@@ -55,6 +55,9 @@ shot draw draw
 shot project project
 shot curve curve
 shot editor editor
+shot projects projects
+shot nested nested
+shot nestedoff nestedoff
 shot 3d 3d
 shot 3d2 3d2
 shot quote quote

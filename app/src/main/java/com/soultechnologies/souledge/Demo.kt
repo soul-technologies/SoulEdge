@@ -35,6 +35,103 @@ object Demo {
         marginPercent = 25
     )
 
+    /**
+     * A flat ceiling with a light cove drawn inside it: the case he described.
+     * [deduct] is his switch - the cove's area comes off the ceiling, or is
+     * counted on its own.
+     */
+    fun nestedProject(deduct: Boolean): Project {
+        val ceiling = Room(
+            id = "room-1",
+            name = "سقف الصالة",
+            type = WorkType.FLAT_CEILING,
+            lengthCm = 400,
+            widthCm = 500,
+            heightCm = 300,
+            omegaSpacingCm = 50,
+            cdSpacingCm = 100,
+            xCm = 0,
+            yCm = 0
+        )
+        val cove = Room(
+            id = "room-2",
+            name = "بيت نور",
+            type = WorkType.LIGHT_COVE,
+            lengthCm = 300,
+            widthCm = 200,
+            heightCm = 300,
+            dropCm = 20,
+            coveBandCm = 30,
+            wastePercent = 15,
+            xCm = 50,
+            yCm = 100,
+            parentId = ceiling.id,
+            deductFromParent = deduct
+        )
+        return Project(
+            id = "demo-nested",
+            name = "شقة المعادي · صالة",
+            customer = "أ. محمود",
+            rooms = listOf(ceiling, cove),
+            marginPercent = 25
+        )
+    }
+
+    /** A few jobs, so the projects list has something real in it. */
+    fun savedProjects(): List<Project> = listOf(
+        Project(
+            id = "p-demo-1",
+            name = "شقة المعادي",
+            customer = "أ. محمود",
+            dateMs = 1766361600000L,
+            rooms = project().rooms,
+            marginPercent = 25
+        ),
+        Project(
+            id = "p-demo-2",
+            name = "فيلا الشيخ زايد",
+            customer = "م. هشام",
+            dateMs = 1765843200000L,
+            rooms = listOf(
+                Room(
+                    id = "z1",
+                    name = "سقف الريسبشن",
+                    lengthCm = 600,
+                    widthCm = 450,
+                    xCm = 0,
+                    yCm = 0
+                ),
+                Room(
+                    id = "z2",
+                    name = "قاطع الأوضة",
+                    type = WorkType.PARTITION,
+                    lengthCm = 320,
+                    heightCm = 270,
+                    xCm = 0,
+                    yCm = 560
+                )
+            ),
+            marginPercent = 30
+        ),
+        Project(
+            id = "p-demo-3",
+            name = "محل وسط البلد",
+            customer = "أ. سامي",
+            dateMs = 1765324800000L,
+            rooms = listOf(
+                Room(
+                    id = "s1",
+                    name = "سقف المحل",
+                    lengthCm = 500,
+                    widthCm = 400,
+                    xCm = 0,
+                    yCm = 0
+                )
+            ),
+            marginPercent = 20
+        )
+    )
+
     fun project(): Project = Project(
         id = "demo",
         name = "شقة المعادي",

@@ -56,6 +56,7 @@ fun HomeScreen(
     state: AppState,
     onNewProject: () -> Unit,
     onOpenProject: (Project) -> Unit,
+    onProjects: () -> Unit,
     onPrices: () -> Unit,
     onAbout: () -> Unit
 ) {
@@ -144,7 +145,26 @@ fun HomeScreen(
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MiniStat(Modifier.weight(1f), tr("مساحة اتقاست", "Area measured"), Fmt.n1(totalArea), "م²")
-                MiniStat(Modifier.weight(1f), tr("مشروعات", "Jobs"), state.projects.size.toString(), "")
+                Surface(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onProjects() },
+                    color = Surface1,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(tr("مشاريعي", "My jobs"), style = MaterialTheme.typography.labelSmall, color = TextLow)
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            MonoText(state.projects.size.toString(), size = 22, color = TextHi, weight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                tr("افتح القائمة", "open the list"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Mint
+                            )
+                        }
+                    }
+                }
             }
 
             if (last != null) {
