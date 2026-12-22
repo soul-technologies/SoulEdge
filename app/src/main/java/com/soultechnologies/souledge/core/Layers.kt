@@ -12,7 +12,11 @@ object Layers {
     const val WALLS = 3
 
     fun idsFor(rooms: List<Room>, layer: Int): Set<String> = when (layer) {
-        CEILINGS -> rooms.filter { it.type.isCeiling }.map { it.id }.toSet()
+        // A cove is a ceiling piece, but he counts coves as spots, so the layers stay
+        // disjoint: every shape is in one layer and hiding one layer never hides a
+        // shape he expected to see in another.
+        CEILINGS -> rooms.filter { it.type.isCeiling && it.type != WorkType.LIGHT_COVE }
+            .map { it.id }.toSet()
         SPOTS -> rooms.filter { it.type == WorkType.LIGHT_COVE || it.type == WorkType.CURVE }
             .map { it.id }.toSet()
         WALLS -> rooms.filter { !it.type.isCeiling }.map { it.id }.toSet()
