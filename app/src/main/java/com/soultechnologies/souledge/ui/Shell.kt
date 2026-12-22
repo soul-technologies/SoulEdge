@@ -169,6 +169,11 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.repeatEvenly(i, count, span)
                     },
+                    onCombine = { id, subtract ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.combineWithNeighbour(i, subtract)
+                    },
+                    note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
@@ -329,6 +334,11 @@ fun SoulEdgeShell(
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.repeatEvenly(i, count, span)
                     },
+                    onCombine = { id, subtract ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.combineWithNeighbour(i, subtract)
+                    },
+                    note = if (state.lang == Lang.AR) state.noteAr else state.noteEn,
                     onAddShape = { t -> state.addRoom(t) },
                     onSetColor = { id, argb ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1

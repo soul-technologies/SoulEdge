@@ -94,7 +94,11 @@ fun ThreeDEditorScreen(
     /** Repeat the shape he picked in a grid, at the spacing he types. */
     onRepeatGrid: (String, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     /** Spread copies of it evenly across a span. */
-    onRepeatEvenly: (String, Int, Int) -> Unit = { _, _, _ -> }
+    onRepeatEvenly: (String, Int, Int) -> Unit = { _, _, _ -> },
+    /** Join this shape with the one it sits on, or take that one out of it. */
+    onCombine: (String, Boolean) -> Unit = { _, _ -> },
+    /** A short line to show him: what just happened. */
+    note: String? = null
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
@@ -314,6 +318,20 @@ fun ThreeDEditorScreen(
             )
             // The readout follows what he is doing: the sizes of the shape he is
             // moving, the distance he has moved it, and the angle of his drag.
+            if (note != null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    color = Ink.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        note,
+                        modifier = Modifier.padding(horizontal = Tokens.x3, vertical = Tokens.x2),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Tokens.touching
+                    )
+                }
+            }
             val readout = buildReadout(selRoom, movedX, movedY, dragging, drawing)
             if (readout != null) {
                 Surface(
@@ -414,7 +432,8 @@ fun ThreeDEditorScreen(
                     onLock = { locked -> onLockShape(selRoom.id, locked) },
                     onNudge = { dx, dy -> onNudgeShape(selRoom.id, dx, dy) },
                     onRepeatGrid = { rows, cols, gap -> onRepeatGrid(selRoom.id, rows, cols, gap) },
-                    onRepeatEvenly = { count, span -> onRepeatEvenly(selRoom.id, count, span) }
+                    onRepeatEvenly = { count, span -> onRepeatEvenly(selRoom.id, count, span) },
+                    onCombine = { subtract -> onCombine(selRoom.id, subtract) }
                 )
             } else {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -507,7 +526,8 @@ private fun SelectedPanel(
     onTurn: (Int) -> Unit,
     onFlip: () -> Unit,
     onRepeatGrid: (Int, Int, Int) -> Unit = { _, _, _ -> },
-    onRepeatEvenly: (Int, Int) -> Unit = { _, _ -> }
+    onRepeatEvenly: (Int, Int) -> Unit = { _, _ -> },
+    onCombine: (Boolean) -> Unit = {}
 ) {
     val index = project.rooms.indexOfFirst { it.id == room.id }
     var rows by remember { mutableIntStateOf(1) }
@@ -564,6 +584,8 @@ private fun SelectedPanel(
                 if (room.locked) Warn else TextHi,
                 { onLock(!room.locked) }
             )
+            ActionChip(tr("ضُمّه للي تحته", "Join what it sits on"), Mint) { onCombine(false) }
+            ActionChip(tr("اطرح اللي تحته", "Subtract what it sits on"), TextHi) { onCombine(true) }
             ActionChip(tr("امسح", "Delete"), Bad, onDelete)
         }
         Spacer(Modifier.height(10.dp))

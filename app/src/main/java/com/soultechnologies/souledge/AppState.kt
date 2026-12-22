@@ -304,6 +304,93 @@ class AppState(val store: Store) {
         }
     }
 
+    /** A short line for the screen: what just happened, in his words. */
+    var noteAr by mutableStateOf<String?>(null)
+    var noteEn by mutableStateOf<String?>(null)
+
+    private fun note(ar: String, en: String) {
+        noteAr = ar
+        noteEn = en
+    }
+
+    /**
+     * Joins the shape he picked with the one it sits on, or takes that one out of it.
+     *
+     * The pair is the picked shape and the neighbour it overlaps most: no second
+     * selection to make, and no guessing at a shape across the room. The result
+     * replaces both shapes, so the areas cannot be counted twice - and when the
+     * geometry refuses to close the boundary he is told to nudge the shape and keeps
+     * what he had.
+     */
+    fun combineWithNeighbour(index: Int, subtract: Boolean) {
+        val p = working ?: return
+        val a = p.rooms.getOrNull(index) ?: return
+        val aPts = com.soultechnologies.souledge.core.Shapes.outline(a)
+        if (aPts.size < 3) return
+        val areaA = com.soultechnologies.souledge.core.ShapeOps.area(aPts)
+        // The neighbour it sits on: the one whose overlap with it is largest.
+        var bestIndex = -1
+        var bestOverlap = 1.0
+        p.rooms.forEachIndexed { i, other ->
+            if (i == index) return@forEachIndexed
+            val bPts = com.soultechnologies.souledge.core.Shapes.outline(other)
+            if (bPts.size < 3) return@forEachIndexed
+            val areaB = com.soultechnologies.souledge.core.ShapeOps.area(bPts)
+            val joined = com.soultechnologies.souledge.core.ShapeOps.combine(aPts, bPts, subtract = false)
+            if (joined.refused) return@forEachIndexed
+            val overlap = areaA + areaB - joined.areaCm2
+            if (overlap > bestOverlap) {
+                bestOverlap = overlap
+                bestIndex = i
+            }
+        }
+        if (bestIndex < 0) {
+            note(
+                "الشكل ده مش راكب على أي شكل تاني. حرّكه فوق الشكل اللي عايز تضمه أو تطرحه منه.",
+                "This shape does not sit on another one. Move it over the shape you want to join or subtract."
+            )
+            return
+        }
+        val b = p.rooms[bestIndex]
+        val out = com.soultechnologies.souledge.core.ShapeOps.combine(
+            aPts,
+            com.soultechnologies.souledge.core.Shapes.outline(b),
+            subtract = subtract
+        )
+        if (out.refused || out.rings.isEmpty()) {
+            note(
+                "الحساب مش عارف يقفل الحدود. حرّك الشكل شوية وجرّب تاني.",
+                "The geometry could not close the boundary. Nudge the shape and try again."
+            )
+            return
+        }
+        val stamp = System.currentTimeMillis()
+        val made = out.rings.mapIndexed { i, ring ->
+            a.copy(
+                id = a.id + (if (subtract) "-s" else "-u") + stamp + "-" + i,
+                name = (if (a.name.isBlank()) shapeLabel(a) else a.name) + (if (i == 0) "" else " " + (i + 1)),
+                outline = ring,
+                shape = ShapeKind.POLY
+            )
+        }
+        change(
+            if (subtract) "طرح شكل من شكل" else "ضم شكلين",
+            if (subtract) "Subtract a shape" else "Join two shapes"
+        ) { pr ->
+            val rooms = pr.rooms.toMutableList()
+            val drop = listOf(index, bestIndex).sortedDescending()
+            drop.forEach { if (it in rooms.indices) rooms.removeAt(it) }
+            rooms.addAll(made)
+            pr.copy(rooms = rooms)
+        }
+        note(
+            if (subtract) "اتطرح الشكل، والمساحة بقت " + Fmt.n1(out.areaCm2 / 10000.0) + " م²"
+            else "اتضم الشكلين، والمساحة بقت " + Fmt.n1(out.areaCm2 / 10000.0) + " م²",
+            if (subtract) "Subtracted. The area is now " + Fmt.n1(out.areaCm2 / 10000.0) + " m²"
+            else "Joined. The area is now " + Fmt.n1(out.areaCm2 / 10000.0) + " m²"
+        )
+    }
+
     /**
      * Copies one shape [count] times, spread evenly across [spanCm] along the plan.
      * The gaps come out equal by arithmetic, not by eye, so a row of spots is even
