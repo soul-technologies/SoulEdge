@@ -19,6 +19,7 @@ object Fmt {
         return s
     }
 
+    fun n0(x: Double) = n(x, 0)
     fun n1(x: Double) = n(x, 1)
     fun n2(x: Double) = n(x, 2)
     fun n3(x: Double) = n(x, 3)
@@ -125,6 +126,26 @@ object Calc {
         return s / 100.0
     }
 
+    /** The shape's own geometry, before any opening is taken off it. */
+    fun geometryArea(room: Room): Double {
+        val outline = room.outline
+        return if (outline != null && outline.size >= 3) {
+            polyAreaM2(outline)
+        } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0) {
+            (room.arcLengthCm / 100.0) * (room.widthCm / 100.0)
+        } else {
+            val l = room.lengthCm / 100.0
+            val other = if (room.type.isCeiling) room.widthCm / 100.0 else room.heightCm / 100.0
+            l * other
+        }
+    }
+
+    /** What the doors and windows take off the shape. */
+    fun openingsArea(room: Room): Double = room.openings.sumOf { it.areaM2 }
+
+    /** What the columns and obstacles take off it, and only the ones he switched on. */
+    fun obstacleArea(room: Room): Double = room.obstacles.filter { it.deduct }.sumOf { it.areaM2 }
+
     fun area(room: Room): Double {
         val outline = room.outline
         val gross = if (outline != null && outline.size >= 3) {
@@ -181,9 +202,12 @@ object Calc {
     fun deduction(room: Room, rooms: List<Room>): Double =
         children(rooms, room).filter { it.deductFromParent }.sumOf { grossArea(it) }
 
-    /** What the shape bills: its own area minus what he asked to deduct, never below zero. */
+    /**
+     * What the shape bills: its own area, minus what the shapes inside it take off,
+     * minus the columns he switched on, never below zero.
+     */
     fun netArea(room: Room, rooms: List<Room>): Double =
-        max(0.0, grossArea(room) - deduction(room, rooms))
+        max(0.0, grossArea(room) - deduction(room, rooms) - obstacleArea(room))
 
     /** True when [parentId] can hold [childId] without making a loop. */
     fun canBeParent(rooms: List<Room>, childId: String, parentId: String?): Boolean {
@@ -204,13 +228,13 @@ object Calc {
     /** Every shape's takeoff, each with what is nested inside it taken off first. */
     fun projectTakeoffs(rooms: List<Room>): List<Takeoff> =
         rooms.map { room ->
-            val off = deduction(room, rooms)
+            val off = deduction(room, rooms) + obstacleArea(room)
             val label = children(rooms, room).filter { it.deductFromParent }
                 .joinToString("، ") { if (it.name.isBlank()) "شكل" else it.name }
             takeoff(room, netArea(room, rooms), off, label.ifBlank { null })
         }
 
-    fun takeoff(room: Room): Takeoff = takeoff(room, area(room), 0.0, null)
+    fun takeoff(room: Room): Takeoff = takeoff(room, netArea(room, listOf(room)), 0.0, null)
 
     /**
      * One shape's takeoff. [netM2] is what it bills and [deductedM2] is what the
@@ -226,27 +250,34 @@ object Calc {
         val pk = room.packs
         val lines = mutableListOf<TakeoffLine>()
 
-        fun areaStep(): Step =
-            if (deductedM2 > 0.0) {
-                Step(
-                    "المساحة",
-                    "Area",
-                    "${Fmt.n2(a + deductedM2)} - ${Fmt.n2(deductedM2)}" +
-                        (if (deductLabel != null) " ($deductLabel)" else "") + " = ${Fmt.n2(a)}",
-                    "م²",
-                    "m²"
-                )
-            } else if (room.type == WorkType.CURVE && room.arcLengthCm > 0 && room.outline == null) {
-                Step(
-                    "المساحة",
-                    "Area",
-                    "${Fmt.n2(room.arcLengthCm / 100.0)} × ${Fmt.n2(room.widthCm / 100.0)} = ${Fmt.n2(a)}",
-                    "م²",
-                    "m²"
-                )
-            } else {
-                Step("المساحة", "Area", Fmt.n2(a), "م²", "m²")
+        fun areaStep(): Step {
+            val geo = geometryArea(room)
+            val ops = openingsArea(room)
+            val obs = obstacleArea(room)
+            val pieces = ArrayList<String>()
+            pieces.add(Fmt.n2(geo))
+            if (ops > 0.0) {
+                val n = room.openings.sumOf { it.count }
+                pieces.add("- ${Fmt.n2(ops)} (" + (if (n == 1) "فتحة" else "$n فتحات") + ")")
             }
+            if (deductedM2 > 0.0) {
+                pieces.add("- ${Fmt.n2(deductedM2)}" + (if (deductLabel != null) " ($deductLabel)" else ""))
+            }
+            if (obs > 0.0) {
+                val n = room.obstacles.count { it.deduct }
+                pieces.add("- ${Fmt.n2(obs)} (" + (if (n == 1) "عائق" else "$n عوائق") + ")")
+            }
+            val expr = if (pieces.size == 1) {
+                if (room.type == WorkType.CURVE && room.arcLengthCm > 0 && room.outline == null) {
+                    "${Fmt.n2(room.arcLengthCm / 100.0)} × ${Fmt.n2(room.widthCm / 100.0)} = ${Fmt.n2(a)}"
+                } else {
+                    Fmt.n2(a)
+                }
+            } else {
+                pieces.joinToString(" ") + " = " + Fmt.n2(a)
+            }
+            return Step("المساحة", "Area", expr, "م²", "m²")
+        }
         fun wasteStep(from: Double, unitAr: String, unitEn: String): Step = Step(
             "بعد الهدر ${room.wastePercent}%",
             "After ${room.wastePercent}% waste",
@@ -391,6 +422,61 @@ object Calc {
                 ownEn = "No coefficient exists for the cove frame, so this is your number",
                 order = 3
             )
+            if (room.led.enabled) {
+                // His switch, his numbers: the strip runs the cove's length and the
+                // drivers are counted from the watts he says the strip draws.
+                val spare = 1.0 + room.led.sparePercent / 100.0
+                val stripRaw = p * spare
+                val roll = if (room.led.rollM > 0.0) room.led.rollM else 5.0
+                // The watts follow the strip he actually buys, spare included.
+                val totalW = stripRaw * room.led.stripWPerM
+                val drivers = if (room.led.driverW > 0.0) ceil(totalW / room.led.driverW - 1e-9).toInt() else 0
+                add(
+                    key = "led_strip",
+                    nameAr = "شريط ليد",
+                    nameEn = "LED strip",
+                    unitAr = "م",
+                    unitEn = "m",
+                    raw = stripRaw,
+                    pack = roll,
+                    saleAr = "لفة ${Fmt.n1(roll)} م",
+                    saleEn = "${Fmt.n1(roll)} m roll",
+                    priceKey = MaterialKeys.LED_STRIP,
+                    steps = listOf(
+                        Step("المحيط", "Perimeter", Fmt.n2(p), "م", "m"),
+                        Step("زيادة ${room.led.sparePercent}%", "${room.led.sparePercent}% extra", "${Fmt.n2(p)} × ${Fmt.n2(spare)} = ${Fmt.n2(stripRaw)}", "م", "m"),
+                        Step("اللفات", "Rolls", "${Fmt.n2(stripRaw)} ÷ ${Fmt.n1(roll)} = ${cut(stripRaw, roll)}", "لفة", "rolls")
+                    ),
+                    ownAr = "طول الشريط وزيادته أرقامك أنت",
+                    ownEn = "The strip length and the extra are your numbers",
+                    order = 18
+                )
+                add(
+                    key = "led_driver",
+                    nameAr = "محول ليد",
+                    nameEn = "LED driver",
+                    unitAr = "قطعة",
+                    unitEn = "pcs",
+                    // The spare is already inside the strip length, so the driver
+                    // line must not multiply the waste in again: dividing it back
+                    // out leaves the exact count the watts ask for.
+                    raw = if (wf > 0.0) drivers.toDouble() / wf else drivers.toDouble(),
+                    pack = 1.0,
+                    saleAr = "قطعة",
+                    saleEn = "pc",
+                    priceKey = MaterialKeys.LED_DRIVER,
+                    steps = listOf(
+                        Step("طول الشريط", "Strip length", Fmt.n2(stripRaw), "م", "m"),
+                        Step("قدرة المتر", "Watts per metre", Fmt.n2(room.led.stripWPerM), "وات/م", "W/m"),
+                        Step("إجمالي الوات", "Total watts", "${Fmt.n2(stripRaw)} × ${Fmt.n2(room.led.stripWPerM)} = ${Fmt.n2(totalW)}", "وات", "W"),
+                        Step("قدرة المحول", "One driver carries", Fmt.n2(room.led.driverW), "وات", "W"),
+                        Step("المحولات", "Drivers", "${Fmt.n2(totalW)} ÷ ${Fmt.n2(room.led.driverW)} = $drivers", "قطعة", "pcs")
+                    ),
+                    ownAr = "قدرة الشريط والمحول أرقامك أنت",
+                    ownEn = "The strip and driver wattage are your numbers",
+                    order = 19
+                )
+            }
         }
 
         if (room.type.isCeiling) {

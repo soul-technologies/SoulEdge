@@ -1,0 +1,270 @@
+package com.soultechnologies.souledge
+
+import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.Cutting
+import com.soultechnologies.souledge.core.EditStep
+import com.soultechnologies.souledge.core.History
+import com.soultechnologies.souledge.core.LedSpec
+import com.soultechnologies.souledge.core.Obstacle
+import com.soultechnologies.souledge.core.Opening
+import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Templates
+import com.soultechnologies.souledge.core.WorkType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The thirteen things he chose in 2.2, each one proven on numbers:
+ * a column that only counts when he says so, a door drawn on its wall, the LED
+ * of a cove, the cutting plan, the change log he picks from, and the templates.
+ */
+class TwentyTwoTest {
+
+    // ---------- 11. columns and obstacles ----------
+
+    @Test
+    fun a_column_counts_nothing_until_he_switches_it_on() {
+        val off = Room(
+            lengthCm = 500,
+            widthCm = 450,
+            obstacles = listOf(Obstacle(id = "c", wCm = 40, hCm = 40, deduct = false))
+        )
+        assertEquals(22.5, Calc.netArea(off, listOf(off)), 1e-9)
+
+        val on = off.copy(obstacles = listOf(Obstacle(id = "c", wCm = 40, hCm = 40, deduct = true)))
+        assertEquals(22.5 - 0.16, Calc.netArea(on, listOf(on)), 1e-9)
+    }
+
+    @Test
+    fun the_formula_shows_the_column_it_took_off() {
+        val room = Room(
+            lengthCm = 500,
+            widthCm = 450,
+            obstacles = listOf(Obstacle(id = "c", wCm = 40, hCm = 40, deduct = true))
+        )
+        val boards = Calc.takeoff(room).line("boards")
+        assertNotNull(boards)
+        val first = boards!!.steps.first().expr
+        assertTrue("the area step reads: $first", first.contains("22.5") && first.contains("0.16"))
+    }
+
+    @Test
+    fun a_switched_on_column_buys_fewer_boards() {
+        val plain = Room(lengthCm = 500, widthCm = 450, wastePercent = 0)
+        val withColumn = plain.copy(
+            obstacles = listOf(Obstacle(id = "c", wCm = 100, hCm = 100, deduct = true))
+        )
+        val before = Calc.takeoff(plain).line("boards")!!.salePieces
+        val after = Calc.takeoff(withColumn).line("boards")!!.salePieces
+        assertTrue("$before then $after", after <= before)
+        assertTrue("a 1 m² column has to change something", after < before)
+    }
+
+    // ---------- 13. openings drawn on a wall ----------
+
+    @Test
+    fun a_door_on_a_wall_takes_its_area_off_and_where_it_sits_does_not_matter() {
+        val atStart = Room(
+            type = WorkType.LINING_WALL,
+            lengthCm = 400,
+            heightCm = 300,
+            openings = listOf(Opening(id = "d", widthCm = 90, heightCm = 210, offsetCm = 0))
+        )
+        val inMiddle = atStart.copy(
+            openings = listOf(Opening(id = "d", widthCm = 90, heightCm = 210, offsetCm = 150))
+        )
+        assertEquals(12.0 - 1.89, Calc.area(atStart), 1e-9)
+        assertEquals(Calc.area(atStart), Calc.area(inMiddle), 1e-9)
+    }
+
+    @Test
+    fun the_area_step_names_the_opening() {
+        val room = Room(
+            type = WorkType.LINING_WALL,
+            lengthCm = 400,
+            heightCm = 300,
+            openings = listOf(Opening(id = "d", widthCm = 90, heightCm = 210))
+        )
+        val first = Calc.takeoff(room).line("boards")!!.steps.first().expr
+        assertTrue("the step reads: $first", first.contains("12") && first.contains("1.89"))
+    }
+
+    // ---------- 16. the light cove's LED ----------
+
+    @Test
+    fun the_cove_counts_no_led_until_he_turns_it_on() {
+        val cove = Room(type = WorkType.LIGHT_COVE, lengthCm = 300, widthCm = 200, wastePercent = 0)
+        assertNull(Calc.takeoff(cove).line("led_strip"))
+        assertNull(Calc.takeoff(cove).line("led_driver"))
+    }
+
+    @Test
+    fun the_led_follows_his_watts_and_his_driver() {
+        val cove = Room(
+            type = WorkType.LIGHT_COVE,
+            lengthCm = 300,
+            widthCm = 200,
+            wastePercent = 0,
+            led = LedSpec(enabled = true, stripWPerM = 10.0, driverW = 100.0, rollM = 5.0, sparePercent = 10)
+        )
+        val t = Calc.takeoff(cove)
+        val strip = t.line("led_strip")
+        assertNotNull(strip)
+        // 10 m round the cove, 10% spare: 11 m, sold in 5 m rolls: 3.
+        assertEquals(11.0, strip!!.rawExact, 1e-9)
+        assertEquals(3, strip.salePieces)
+        val driver = t.line("led_driver")
+        assertNotNull(driver)
+        // 11 m at 10 W/m = 110 W, one driver carries 100 W, so two.
+        assertEquals(2, driver!!.salePieces)
+    }
+
+    @Test
+    fun his_own_driver_size_changes_the_count() {
+        val cove = Room(
+            type = WorkType.LIGHT_COVE,
+            lengthCm = 300,
+            widthCm = 200,
+            wastePercent = 0,
+            led = LedSpec(enabled = true, stripWPerM = 10.0, driverW = 200.0, rollM = 5.0, sparePercent = 0)
+        )
+        // 10 m at 10 W/m = 100 W, a 200 W driver carries it: one.
+        assertEquals(1, Calc.takeoff(cove).line("led_driver")!!.salePieces)
+    }
+
+    // ---------- 15. the cutting plan ----------
+
+    @Test
+    fun every_piece_fits_on_its_board_and_none_overlap() {
+        val room = Room(lengthCm = 400, widthCm = 500, boardSize = BoardSize.B120x300)
+        val proposals = Cutting.proposals(room)
+        assertEquals(3, proposals.size)
+        proposals.forEach { p ->
+            p.boards.forEach { b ->
+                b.placed.forEach { piece ->
+                    assertTrue(piece.xCm >= -1e-6 && piece.yCm >= -1e-6)
+                    assertTrue(piece.xCm + piece.wCm <= b.wCm + 1e-6)
+                    assertTrue(piece.yCm + piece.hCm <= b.hCm + 1e-6)
+                }
+                // no two pieces on one board share a spot
+                val list = b.placed
+                for (i in list.indices) {
+                    for (j in i + 1 until list.size) {
+                        val a = list[i]
+                        val c = list[j]
+                        val apart = a.xCm + a.wCm <= c.xCm + 1e-6 || c.xCm + c.wCm <= a.xCm + 1e-6 ||
+                            a.yCm + a.hCm <= c.yCm + 1e-6 || c.yCm + c.hCm <= a.yCm + 1e-6
+                        assertTrue("pieces overlap on board ${b.index}", apart)
+                    }
+                }
+            }
+            // every piece the shape needs is on a board
+            assertEquals(p.piecesM2, p.boards.sumOf { it.piecesM2 }, 1e-6)
+        }
+    }
+
+    @Test
+    fun the_pieces_cover_the_shape_and_the_boards_are_enough() {
+        val room = Room(lengthCm = 400, widthCm = 500, boardSize = BoardSize.B120x300)
+        val proposals = Cutting.proposals(room)
+        proposals.forEach { p ->
+            // 4 m x 5 m = 20 m² of pieces, no more and no less
+            assertEquals(20.0, p.piecesM2, 0.001)
+            val minimum = Math.ceil(20.0 / 3.6).toInt()
+            assertTrue("${p.nameAr} uses ${p.count} boards, at least $minimum", p.count >= minimum)
+        }
+        val fewest = Cutting.fewest(proposals)
+        assertNotNull(fewest)
+        assertEquals(proposals.minOf { it.count }, fewest!!.count)
+    }
+
+    @Test
+    fun a_piece_of_his_own_is_cut_with_the_rest() {
+        val room = Room(lengthCm = 400, widthCm = 500, boardSize = BoardSize.B120x300)
+        val mine = com.soultechnologies.souledge.core.CutPiece("m1", "قطعة", 60.0, 60.0, mine = true)
+        val with = Cutting.proposals(room, listOf(mine))
+        with.forEach { p ->
+            assertTrue(p.pieces.any { it.mine })
+        }
+    }
+
+    // ---------- 12. undo and redo, one change at a time ----------
+
+    private fun p0() = Project(id = "p", name = "شقة", rooms = listOf(Room(id = "a", name = "A", lengthCm = 400)))
+
+    @Test
+    fun undoing_one_change_leaves_the_others_alone() {
+        val before = p0()
+        val wider = before.copy(rooms = listOf(before.rooms[0].copy(lengthCm = 500)))
+        val withSecond = wider.copy(rooms = wider.rooms + Room(id = "b", name = "B"))
+        val first = EditStep("1", "عرض", "width", before, wider)
+        val second = EditStep("2", "إضافة", "add", wider, withSecond)
+
+        val back = History.revert(withSecond, first)
+        assertEquals(400, back.rooms.first { it.id == "a" }.lengthCm)
+        assertEquals("the shape added later stays", 2, back.rooms.size)
+
+        val again = History.reapply(back, first)
+        assertEquals(500, again.rooms.first { it.id == "a" }.lengthCm)
+        assertEquals(2, again.rooms.size)
+
+        val noB = History.revert(withSecond, second)
+        assertEquals(1, noB.rooms.size)
+        assertEquals("the other change is untouched", 500, noB.rooms.first { it.id == "a" }.lengthCm)
+    }
+
+    @Test
+    fun a_change_is_merged_when_it_repeats_moments_later() {
+        val before = p0()
+        val step1 = EditStep("1", "عرض", "width", before, before.copy(rooms = listOf(before.rooms[0].copy(lengthCm = 450))))
+        val step2 = EditStep("2", "عرض", "width", step1.after, step1.after.copy(rooms = listOf(before.rooms[0].copy(lengthCm = 500))))
+        val list = History.add(History.add(emptyList(), step1), step2)
+        assertEquals(1, list.size)
+        assertEquals(500, list[0].after.rooms[0].lengthCm)
+        assertEquals(400, list[0].before.rooms[0].lengthCm)
+    }
+
+    // ---------- 3. ready layouts ----------
+
+    @Test
+    fun every_template_is_a_clean_set_of_shapes() {
+        assertTrue(Templates.all.isNotEmpty())
+        Templates.all.forEach { t ->
+            assertTrue("${t.nameAr} has shapes", t.rooms.isNotEmpty())
+            assertEquals("${t.nameAr} ids are unique", t.rooms.size, t.rooms.map { it.id }.toSet().size)
+            t.rooms.forEach { r ->
+                val parent = r.parentId
+                if (parent != null) {
+                    assertTrue("${t.nameAr}: ${r.name} points at a real parent", t.rooms.any { it.id == parent })
+                }
+            }
+            assertTrue("${t.nameAr} has an area", t.areaM2 > 0.0)
+        }
+    }
+
+    @Test
+    fun a_job_made_from_a_template_gets_its_own_ids() {
+        val t = Templates.all.first()
+        val project = Templates.toProject(t)
+        assertEquals(t.rooms.size, project.rooms.size)
+        val oldIds = t.rooms.map { it.id }.toSet()
+        assertTrue(project.rooms.none { it.id in oldIds })
+        assertTrue(project.rooms.all { it.lengthCm > 0 })
+        assertEquals(t.id, project.templateId)
+    }
+
+    // ---------- 2. the customer stays with the job ----------
+
+    @Test
+    fun the_customer_line_is_the_three_fields_that_are_filled() {
+        val p = Project(id = "p", name = "j", customer = "أ. محمود", customerPhone = "0100")
+        assertEquals("أ. محمود · 0100", p.customerLine)
+        val full = p.copy(customerAddress = "المعادي")
+        assertEquals("أ. محمود · 0100 · المعادي", full.customerLine)
+    }
+}

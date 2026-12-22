@@ -52,7 +52,7 @@ import java.io.FileOutputStream
 
 /** The customer's page: what the job costs, and a way to send it. */
 @Composable
-fun QuoteScreen(state: AppState, onBack: () -> Unit) {
+fun QuoteScreen(state: AppState, onBack: () -> Unit, onClient: () -> Unit = {}) {
     val project = state.working ?: return
     val prices = state.prices
     val lines = project.lines()
@@ -212,6 +212,48 @@ fun QuoteScreen(state: AppState, onBack: () -> Unit) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             tr("شارك كصورة", "Share as image"),
+                            color = TextHi,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            // The model, drawn into a picture: it goes out with the quote.
+                            val f = Snapshot3D.quoteImage(context, project, quote)
+                            if (f != null) Snapshot3D.share(context, f)
+                        },
+                    color = Surface2,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            tr("شارك صورة الـ3D مع العرض", "Share the 3D picture with the quote"),
+                            color = TextHi,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onClient() },
+                    color = Surface2,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            tr("وضع العميل — العرض بس", "Client view - the offer only"),
                             color = TextHi,
                             style = MaterialTheme.typography.titleMedium
                         )

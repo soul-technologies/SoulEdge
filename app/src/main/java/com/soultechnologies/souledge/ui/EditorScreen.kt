@@ -1,10 +1,14 @@
 package com.soultechnologies.souledge.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,18 +46,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.soultechnologies.souledge.AppState
+import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.EditStep
 import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Pt
@@ -86,8 +99,17 @@ fun shapeColor(t: WorkType): Color = when (t) {
 /** Pixels per centimetre, and the corner the plan is drawn from. */
 private class PlanScale(val scale: Float, val ox: Float, val oy: Float)
 
-private fun planScale(w: Float, h: Float, pad: Float, rooms: List<Room>, zoom: Float, panX: Float, panY: Float): PlanScale {
-    val b = Layout.bounds(rooms)
+private fun planScale(
+    w: Float,
+    h: Float,
+    pad: Float,
+    rooms: List<Room>,
+    photo: com.soultechnologies.souledge.core.BoxCm?,
+    zoom: Float,
+    panX: Float,
+    panY: Float
+): PlanScale {
+    val b = Layout.bounds(rooms, photo)
     val base = min(
         (w - 2 * pad) / b.wCm.toFloat().coerceAtLeast(1f),
         (h - 2 * pad) / b.hCm.toFloat().coerceAtLeast(1f)
@@ -112,17 +134,21 @@ fun EditorScreen(
     onQuantities: () -> Unit,
     onQuote: () -> Unit,
     onThreeD: () -> Unit,
+    onCutting: (Int) -> Unit = {},
     onDeleted: () -> Unit = onBack,
     selectFirst: Boolean = false
 ) {
     val project = state.working ?: return
     val rooms = project.rooms
+    val context = LocalContext.current
     // A screenshot or a deep link lands on the shape that sits inside another one,
     // so the nesting switch is the first thing on screen.
     var selected by remember {
         mutableIntStateOf(
             if (!selectFirst || rooms.isEmpty()) -1
-            else rooms.indexOfFirst { it.parentId != null }.let { if (it >= 0) it else 0 }
+            else rooms.indexOfFirst { it.obstacles.isNotEmpty() }
+                .let { if (it >= 0) it else rooms.indexOfFirst { r -> r.parentId != null } }
+                .let { if (it >= 0) it else 0 }
         )
     }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -133,6 +159,18 @@ fun EditorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var gridOpen by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var photoSheet by remember { mutableStateOf(false) }
+    var scaleMode by remember { mutableStateOf(false) }
+    var measuring by remember { mutableStateOf(false) }
+    val measure = remember { mutableStateListOf<Pt>() }
+
+    val backdrop = project.backdrop
+    val photoBox = Layout.photoBox(backdrop)
+    val photo: ImageBitmap? = remember(backdrop?.path) {
+        backdrop?.path?.let { JobPhotos.load(it, 2000)?.asImageBitmap() }
+    }
 
     LaunchedEffect(project.id) { state.arrangeIfStacked() }
 
@@ -141,6 +179,30 @@ fun EditorScreen(
     val zoomState = rememberUpdatedState(zoom)
     val panXState = rememberUpdatedState(panX)
     val panYState = rememberUpdatedState(panY)
+    val photoState = rememberUpdatedState(photoBox)
+    val scaleState = rememberUpdatedState(scaleMode)
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val path = JobPhotos.importUri(context, uri)
+            if (path != null) {
+                val (pw, ph) = JobPhotos.pixelSize(path)
+                state.setBackdrop(Backdrop(path = path, pixelWidth = pw, pixelHeight = ph))
+            }
+        }
+    }
+    var camFile by remember { mutableStateOf<java.io.File?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = camFile
+        if (ok && f != null) {
+            val path = JobPhotos.importFile(context, f)
+            if (path != null) {
+                val (pw, ph) = JobPhotos.pixelSize(path)
+                state.setBackdrop(Backdrop(path = path, pixelWidth = pw, pixelHeight = ph))
+            }
+        }
+        camFile = null
+    }
 
     val measurer = rememberTextMeasurer()
     val area = project.areaM2
@@ -148,6 +210,7 @@ fun EditorScreen(
 
     val hintMove = tr("اسحب الشكل يتحرك · وبالصبعين تكبّر", "Drag a shape to move it · pinch to zoom")
     val hintEmpty = tr("اضغط إضافة شكل", "Tap add shape to start")
+    val hintScale = tr("دوس على نقطتين على الصورة وانت عارف الطول بينهم", "Tap two points on the photo whose real length you know")
     val labelAdd = tr("إضافة شكل", "Add shape")
     val labelQty = tr("الكميات", "Quantities")
     val labelQuote = tr("السعر", "Quote")
@@ -155,6 +218,11 @@ fun EditorScreen(
     val labelCopy = tr("نسخ", "Copy")
     val labelDelete = tr("حذف", "Delete")
     val labelInside = tr("جوّه", "Inside")
+    val labelColumn = tr("عمود", "Column")
+    val labelGrid = tr("شبكة", "Grid")
+    val labelLog = tr("السجل", "Log")
+    val labelPhoto = tr("صورة", "Photo")
+    val labelCut = tr("القص", "Cut")
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
@@ -199,31 +267,42 @@ fun EditorScreen(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp))
                     .background(Surface1)
-                    .pointerInput(project.id) {
+                    .pointerInput(project.id, scaleMode) {
                         detectTapGestures { off ->
                             val r = roomsState.value
                             val ps = planScale(
                                 size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
-                                r, zoomState.value, panXState.value, panYState.value
+                                r, photoState.value, zoomState.value, panXState.value, panYState.value
                             )
-                            selected = Layout.hitTestDeep(
-                                r,
-                                ((off.x - ps.ox) / ps.scale).toDouble(),
-                                ((off.y - ps.oy) / ps.scale).toDouble()
-                            )
+                            val wx = ((off.x - ps.ox) / ps.scale).toDouble()
+                            val wy = ((off.y - ps.oy) / ps.scale).toDouble()
+                            if (scaleState.value) {
+                                // Two points on the photo, then the real length between them.
+                                if (measure.size >= 2) measure.clear()
+                                measure.add(Pt(wx, wy))
+                                if (measure.size == 2) measuring = true
+                            } else {
+                                selected = Layout.hitTestDeep(r, wx, wy)
+                            }
                         }
                     }
-                    .pointerInput(project.id) {
+                    .pointerInput(project.id, scaleMode) {
                         // One gesture loop: a finger on the selected shape moves it,
                         // anything else pans, two fingers zoom.
                         while (true) {
                             var mode = 0
                             var target = -1
                             detectTransformGestures { centroid, pan, zoomDelta, _ ->
+                                if (scaleState.value) {
+                                    panX += pan.x
+                                    panY += pan.y
+                                    zoom = (zoom * zoomDelta).coerceIn(0.4f, 6f)
+                                    return@detectTransformGestures
+                                }
                                 val r = roomsState.value
                                 val ps = planScale(
                                     size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
-                                    r, zoomState.value, panXState.value, panYState.value
+                                    r, photoState.value, zoomState.value, panXState.value, panYState.value
                                 )
                                 if (mode == 0) {
                                     val hit = Layout.hitTestDeep(
@@ -249,10 +328,24 @@ fun EditorScreen(
                         }
                     }
             ) {
-                val ps = planScale(size.width, size.height, 18.dp.toPx(), rooms, zoom, panX, panY)
+                val ps = planScale(size.width, size.height, 18.dp.toPx(), rooms, photoBox, zoom, panX, panY)
                 val scale = ps.scale
                 val ox = ps.ox
                 val oy = ps.oy
+
+                // The photo he put under the drawing, at its own scale.
+                val box = photoBox
+                if (box != null && photo != null) {
+                    val x = ox + box.minX.toFloat() * scale
+                    val y = oy + box.minY.toFloat() * scale
+                    val w = (box.wCm.toFloat() * scale).toInt().coerceAtLeast(1)
+                    val h = (box.hCm.toFloat() * scale).toInt().coerceAtLeast(1)
+                    drawImage(
+                        image = photo,
+                        dstOffset = IntOffset(x.toInt(), y.toInt()),
+                        dstSize = IntSize(w, h)
+                    )
+                }
 
                 rooms.forEachIndexed { i, room ->
                     val poly: List<Pt> = Layout.footprint(room)
@@ -271,21 +364,84 @@ fun EditorScreen(
                         color = if (isSel) Mint else c.copy(alpha = 0.85f),
                         style = Stroke(width = if (isSel) 3.dp.toPx() else 1.6.dp.toPx())
                     )
-                    val box = Layout.box(room)
+
+                    // The columns and obstacles inside it, and whether each one is
+                    // taking its area off the ceiling.
+                    room.obstacles.forEach { ob ->
+                        val x = ox + ob.xCm.toFloat() * scale
+                        val y = oy + ob.yCm.toFloat() * scale
+                        val w = (ob.wCm.toFloat() * scale).coerceAtLeast(2f)
+                        val h = (ob.hCm.toFloat() * scale).coerceAtLeast(2f)
+                        val tint = if (ob.deduct) Bad else Warn
+                        drawRect(
+                            color = tint.copy(alpha = 0.28f),
+                            topLeft = Offset(x, y),
+                            size = androidx.compose.ui.geometry.Size(w, h)
+                        )
+                        drawRect(
+                            color = tint,
+                            topLeft = Offset(x, y),
+                            size = androidx.compose.ui.geometry.Size(w, h),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                    }
+
+                    // Doors and windows, drawn on the wall they sit in.
+                    room.openings.forEach { op ->
+                        if (!room.type.isCeiling) {
+                            val x0 = ox + (room.xCm + op.offsetCm).toFloat() * scale
+                            val x1 = ox + (room.xCm + op.offsetCm + op.widthCm).toFloat() * scale
+                            val y = oy + (room.yCm + 6f) * scale
+                            drawLine(Ink, Offset(x0, y), Offset(x1, y), strokeWidth = 7.dp.toPx())
+                            drawLine(
+                                if (op.door) Blue else Warn,
+                                Offset(x0, y),
+                                Offset(x1, y),
+                                strokeWidth = 1.6.dp.toPx()
+                            )
+                        } else {
+                            val x = ox + (room.xCm + op.offsetCm).toFloat() * scale
+                            val y = oy + room.yCm.toFloat() * scale
+                            val w = (op.widthCm.toFloat() * scale).coerceAtLeast(2f)
+                            drawRect(
+                                color = (if (op.door) Blue else Warn).copy(alpha = 0.5f),
+                                topLeft = Offset(x, y),
+                                size = androidx.compose.ui.geometry.Size(w, 5.dp.toPx())
+                            )
+                        }
+                    }
+
+                    val b = Layout.box(room)
                     val label = room.name.ifBlank { typeName(room.type) }
                     val net = Calc.netArea(room, rooms)
                     val dims = Fmt.n1(net) + " م²"
                     val st = TextStyle(fontFamily = Arabic, fontSize = 11.sp, color = TextHi)
                     val m = measurer.measure(label, st)
-                    val cx = ox + box.centerX.toFloat() * scale
-                    val cy = oy + box.centerY.toFloat() * scale
+                    val cx = ox + b.centerX.toFloat() * scale
+                    val cy = oy + b.centerY.toFloat() * scale
                     drawText(measurer, label, topLeft = Offset(cx - m.size.width / 2f, cy - m.size.height), style = st)
                     val st2 = TextStyle(fontFamily = Arabic, fontSize = 10.sp, color = TextMid)
                     val m2 = measurer.measure(dims, st2)
                     drawText(measurer, dims, topLeft = Offset(cx - m2.size.width / 2f, cy + 2.dp.toPx()), style = st2)
                 }
 
-                if (rooms.isEmpty()) {
+                // The two points he marked for the scale, and the line between them.
+                if (measure.size == 1) {
+                    val p = measure[0]
+                    drawCircle(Mint, 6.dp.toPx(), Offset(ox + p.xCm.toFloat() * scale, oy + p.yCm.toFloat() * scale))
+                } else if (measure.size == 2) {
+                    val a = measure[0]
+                    val b2 = measure[1]
+                    val ax = ox + a.xCm.toFloat() * scale
+                    val ay = oy + a.yCm.toFloat() * scale
+                    val bx = ox + b2.xCm.toFloat() * scale
+                    val by = oy + b2.yCm.toFloat() * scale
+                    drawLine(Mint, Offset(ax, ay), Offset(bx, by), strokeWidth = 2.5.dp.toPx())
+                    drawCircle(Mint, 6.dp.toPx(), Offset(ax, ay))
+                    drawCircle(Mint, 6.dp.toPx(), Offset(bx, by))
+                }
+
+                if (rooms.isEmpty() && photo == null) {
                     val st = TextStyle(fontFamily = Mono, fontSize = 12.sp, color = TextLow)
                     val m = measurer.measure(hintEmpty, st)
                     drawText(
@@ -299,15 +455,15 @@ fun EditorScreen(
         }
 
         Text(
-            hintMove,
+            if (scaleMode) hintScale else hintMove,
             style = MaterialTheme.typography.labelSmall,
-            color = TextLow,
+            color = if (scaleMode) Mint else TextLow,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
         )
 
-        if (selected >= 0 && selected < rooms.size) {
+        if (selected >= 0 && selected < rooms.size && !scaleMode) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ActionChip(labelEdit, Mint, Icons.Filled.Edit) { onEditShape(selected) }
@@ -316,6 +472,8 @@ fun EditorScreen(
                     selected = (selected + 1).coerceAtMost((state.working?.rooms?.size ?: 1) - 1)
                 }
                 ActionChip(labelInside, Blue, Icons.Filled.Add) { addingInside = true }
+                ActionChip(labelColumn, Warn, Icons.Filled.Add) { state.addObstacle(selected, true) }
+                ActionChip(labelGrid, Blue, Icons.Filled.Add) { gridOpen = true }
                 ActionChip(labelDelete, Bad, Icons.Filled.Delete) {
                     state.removeRoom(selected)
                     selected = -1
@@ -332,6 +490,28 @@ fun EditorScreen(
                 onDeduct = { on -> state.setDeduct(selected, on) },
                 onDetach = { state.setParent(selected, null) }
             )
+            if (sel.obstacles.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                ObstacleCard(
+                    room = sel,
+                    onSwitch = { ob, on -> state.setObstacleDeduct(selected, ob, on) },
+                    onRemove = { id -> state.removeObstacle(selected, id) }
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+
+        if (scaleMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ActionChip(tr("خلصت", "Done"), Mint, Icons.Filled.Edit) {
+                    scaleMode = false
+                    measure.clear()
+                }
+                ActionChip(tr("من الأول", "Start over"), Blue, Icons.Filled.ContentCopy) { measure.clear() }
+            }
             Spacer(Modifier.height(6.dp))
         }
 
@@ -352,6 +532,23 @@ fun EditorScreen(
                 color = Mint,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ActionChip(labelLog, TextMid, Icons.Filled.Edit) { historyOpen = true }
+            ActionChip(labelPhoto, Blue, Icons.Filled.Add) { photoSheet = true }
+            if (backdrop != null) {
+                ActionChip(tr("مقياس", "Scale"), Warn, Icons.Filled.Edit) {
+                    scaleMode = !scaleMode
+                    measure.clear()
+                }
+            }
+            if (selected >= 0 && selected < rooms.size) {
+                ActionChip(labelCut, Mint, Icons.Filled.ContentCopy) { onCutting(selected) }
+            }
         }
 
         Row(
@@ -408,6 +605,77 @@ fun EditorScreen(
                 if ((state.working?.rooms?.size ?: 0) > before) onEditShape(before)
             },
             onDismiss = { addingInside = false }
+        )
+    }
+
+    if (gridOpen && selected >= 0 && selected < rooms.size) {
+        GridSheet(
+            shapeName = rooms[selected].name.ifBlank { typeName(rooms[selected].type) },
+            onApply = { rows, cols, gx, gy ->
+                gridOpen = false
+                state.repeatGrid(selected, rows, cols, gx, gy)
+            },
+            onDismiss = { gridOpen = false }
+        )
+    }
+
+    if (historyOpen) {
+        HistorySheet(
+            steps = state.history,
+            onRevert = { id -> state.revertStep(id) },
+            onReapply = { id -> state.reapplyStep(id) },
+            onDismiss = { historyOpen = false }
+        )
+    }
+
+    if (photoSheet) {
+        PhotoSheet(
+            hasPhoto = backdrop != null,
+            onCamera = {
+                photoSheet = false
+                try {
+                    val f = JobPhotos.captureFile(context)
+                    camFile = f
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                    camera.launch(uri)
+                } catch (e: Exception) {
+                    // no camera on this device: the gallery is still there
+                }
+            },
+            onGallery = {
+                photoSheet = false
+                gallery.launch("image/*")
+            },
+            onRemove = {
+                photoSheet = false
+                state.clearBackdrop()
+            },
+            onDismiss = { photoSheet = false }
+        )
+    }
+
+    if (measuring && measure.size == 2) {
+        KnownLengthDialog(
+            onDone = { cm ->
+                val a = measure[0]
+                val b = measure[1]
+                val cmPerPx = if (backdrop != null && backdrop.cmPerPx > 0.0) backdrop.cmPerPx else Backdrop.GUESS_CM_PER_PX
+                // The two points are in plan centimetres; the photo works in pixels.
+                state.setBackdropScale(
+                    a.xCm / cmPerPx,
+                    a.yCm / cmPerPx,
+                    b.xCm / cmPerPx,
+                    b.yCm / cmPerPx,
+                    cm.toDouble()
+                )
+                measuring = false
+                scaleMode = false
+                measure.clear()
+            },
+            onDismiss = {
+                measuring = false
+                measure.clear()
+            }
         )
     }
 
@@ -593,7 +861,7 @@ private fun NestingCard(
                     if (room.deductFromParent)
                         "مساحته ${Fmt.n1(ownArea)} م² بتنزل من الشكل اللي حواليه · بيتحسب ${Fmt.n1(ownArea)} م²"
                     else
-                        "بيتحسب لوحده ${Fmt.n1(ownArea)} م² فوق مساحة الشكل اللي حواليه",
+                        "بيتحسب لوحده ${Fmt.n1(ownArea)} m² فوق مساحة الشكل اللي حواليه",
                     if (room.deductFromParent)
                         "Its ${Fmt.n1(ownArea)} m² comes off the shape around it · it still bills ${Fmt.n1(ownArea)} m²"
                     else
@@ -612,6 +880,348 @@ private fun NestingCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextLow
             )
+        }
+    }
+}
+
+/** Every column inside the shape, each with its own switch. */
+@Composable
+private fun ObstacleCard(room: Room, onSwitch: (String, Boolean) -> Unit, onRemove: (String) -> Unit) {
+    EdgeCard(color = Surface2, padding = 12) {
+        Text(
+            tr("العوائق جوّه الشكل", "Columns inside the shape"),
+            style = MaterialTheme.typography.titleSmall,
+            color = TextHi
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr(
+                "كل عائق بمفتاحه: شغّله ينزل من السقف، سيبها مقفول يتقرا رسم بس.",
+                "Each one has its own switch: on takes its area off the ceiling, off only draws it."
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextLow
+        )
+        room.obstacles.forEach { ob ->
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${ob.name} ${ob.wCm}×${ob.hCm}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextHi,
+                    modifier = Modifier.weight(1f)
+                )
+                Pill(
+                    text = if (ob.deduct) tr("بينزل", "Deducts") else tr("رسم بس", "Drawn only"),
+                    selected = ob.deduct
+                ) { onSwitch(ob.id, !ob.deduct) }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr("امسح", "remove"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Bad,
+                    modifier = Modifier.clickable { onRemove(ob.id) }
+                )
+            }
+        }
+    }
+}
+
+/** Rows and columns on the drawing, at the spacing he types. */
+@Composable
+private fun GridSheet(
+    shapeName: String,
+    onApply: (Int, Int, Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var rows by remember { mutableIntStateOf(2) }
+    var cols by remember { mutableIntStateOf(2) }
+    var gapX by remember { mutableIntStateOf(20) }
+    var gapY by remember { mutableIntStateOf(20) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(
+                    tr("تكرار $shapeName", "Repeat $shapeName"),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextHi
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "الصفوف والأعمدة اللي انت عايزها، والمسافة بينهم. الشكل الأصلي هو أول خانة في الشبكة.",
+                        "The rows and columns you want, and the gap between them. The shape itself is the first cell."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("صفوف", "Rows"), rows, "صف", Modifier.weight(1f)) { rows = it }
+                    NumField(tr("أعمدة", "Columns"), cols, "عمود", Modifier.weight(1f)) { cols = it }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("مسافة أفقية", "Gap across"), gapX, "سم", Modifier.weight(1f)) { gapX = it }
+                    NumField(tr("مسافة رأسية", "Gap down"), gapY, "سم", Modifier.weight(1f)) { gapY = it }
+                }
+                Spacer(Modifier.height(8.dp))
+                MonoText(
+                    tr(
+                        "المجموع ${(rows.coerceAtLeast(1) * cols.coerceAtLeast(1))} شكل",
+                        "${(rows.coerceAtLeast(1) * cols.coerceAtLeast(1))} shapes in all"
+                    ),
+                    size = 13,
+                    color = Mint
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).clickable { onDismiss() },
+                        color = Surface2,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("سيبها", "Cancel"), color = TextHi, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).clickable {
+                            onApply(rows.coerceIn(1, 20), cols.coerceIn(1, 20), gapX, gapY)
+                        },
+                        color = Mint,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr("كرّرها", "Repeat it"),
+                                color = Color(0xFF07130C),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The change log. Each line is one change to the job, and each line goes back on
+ * its own: undoing the width of one shape leaves everything else where it is.
+ */
+@Composable
+private fun HistorySheet(
+    steps: List<EditStep>,
+    onRevert: (String) -> Unit,
+    onReapply: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(520.dp).padding(12.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(tr("سجل التعديلات", "The change log"), style = MaterialTheme.typography.titleLarge, color = TextHi)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "كل سطر تعديل لوحده. انت اللي تختار ايه اللي يرجع — مش زر واحد بيمشي على الرسمة كلها.",
+                        "Every line is one change. You choose which one goes back - not one button walking the whole drawing backwards."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(10.dp))
+                if (steps.isEmpty()) {
+                    Text(
+                        tr("لسه مفيش تعديلات في المشروع ده.", "No changes in this job yet."),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMid
+                    )
+                }
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
+                    items(steps.size) { i ->
+                        val step = steps[steps.size - 1 - i]
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (LocalLang.current == Lang.AR) step.labelAr else step.labelEn,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (step.undone) TextLow else TextHi
+                                )
+                                Text(
+                                    if (step.undone) tr("مرجّع", "undone") else tr("متعمل", "in place"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextLow
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                    if (step.undone) onReapply(step.id) else onRevert(step.id)
+                                },
+                                color = if (step.undone) Mint.copy(alpha = 0.16f) else Surface2,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    if (step.undone) tr("أعدها", "Put it back") else tr("رجّعها", "Undo it"),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (step.undone) Mint else TextHi
+                                )
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line.copy(alpha = 0.5f)))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).clickable { onDismiss() },
+                    color = Surface2,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(tr("تمام", "Done"), color = TextHi, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Where the photo under the drawing comes from. */
+@Composable
+private fun PhotoSheet(
+    hasPhoto: Boolean,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(tr("صورة تحت الرسمة", "A photo under the drawing"), style = MaterialTheme.typography.titleLarge, color = TextHi)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "صوّر الأوضة أو الخريطة، والصورة تتحط تحت الرسمة ترسم فوقها.",
+                        "Photograph the room or the plan and it goes under the drawing, to draw on top of."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(14.dp))
+                PhotoSheetRow(tr("صوّر دلوقتي", "Take a photo"), onCamera)
+                PhotoSheetRow(tr("من صور الموبايل", "From the gallery"), onGallery)
+                if (hasPhoto) {
+                    PhotoSheetRow(tr("شيل الصورة", "Remove the photo"), onRemove, Bad)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoSheetRow(label: String, onClick: () -> Unit, tint: Color = TextHi) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = tint)
+    }
+}
+
+/** The one known length that sets the whole scale. */
+@Composable
+private fun KnownLengthDialog(onDone: (Int) -> Unit, onDismiss: () -> Unit) {
+    var cm by remember { mutableIntStateOf(90) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            color = Surface3,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(tr("الطول الحقيقي", "The real length"), style = MaterialTheme.typography.titleLarge, color = TextHi)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "الطول بين النقطتين اللي علمتهم بالسنتيمتر. الباب عادة ٩٠ سم — كل المقاسات هتتظبط عليه.",
+                        "The length between the two points you marked, in centimetres. A door is usually 90 cm - every measurement follows it."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(14.dp))
+                NumField(tr("الطول", "Length"), cm, "سم", Modifier.fillMaxWidth()) { cm = it }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).clickable { onDismiss() },
+                        color = Surface2,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("سيبها", "Cancel"), color = TextHi, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).clickable { onDone(cm) },
+                        color = Mint,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr("ظبط المقاسات", "Set the scale"),
+                                color = Color(0xFF07130C),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

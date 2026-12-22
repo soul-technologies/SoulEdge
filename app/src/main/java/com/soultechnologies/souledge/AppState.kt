@@ -3,14 +3,28 @@ package com.soultechnologies.souledge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.CutPiece
+import com.soultechnologies.souledge.core.EditStep
+import com.soultechnologies.souledge.core.History
 import com.soultechnologies.souledge.core.Layout
+import com.soultechnologies.souledge.core.LedSpec
+import com.soultechnologies.souledge.core.Obstacle
+import com.soultechnologies.souledge.core.Opening
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.ProjectNote
+import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Template
+import com.soultechnologies.souledge.core.Templates
 import com.soultechnologies.souledge.core.WorkType
 import com.soultechnologies.souledge.data.Store
 import com.soultechnologies.souledge.ui.Lang
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 sealed interface Dest {
     data object Home : Dest
@@ -23,6 +37,9 @@ sealed interface Dest {
     data object Editor : Dest
     data object ThreeD : Dest
     data object Projects : Dest
+    data object Templates : Dest
+    data object Cutting : Dest
+    data object Client : Dest
 }
 
 class AppState(val store: Store) {
@@ -33,6 +50,15 @@ class AppState(val store: Store) {
     var projects by mutableStateOf(store.loadProjects())
     var lang by mutableStateOf(if (store.loadLang() == "en") Lang.EN else Lang.AR)
     var working by mutableStateOf<Project?>(null)
+
+    /** The changes to the open job, newest last. Not saved to disk: it is a session thing. */
+    var history by mutableStateOf<List<EditStep>>(emptyList())
+
+    /** Pieces he typed himself on the cutting screen, per shape. */
+    var extraPieces by mutableStateOf<Map<String, List<CutPiece>>>(emptyMap())
+
+    /** Where the open job was when a finger started dragging a shape. */
+    private var dragStart: Project? = null
 
     fun updateLang(l: Lang) {
         lang = l
@@ -49,6 +75,8 @@ class AppState(val store: Store) {
         updatePrices(Prices(map = emptyMap(), marginPercent = prices.marginPercent, starter = false))
     }
 
+    // ---------- the open job ----------
+
     fun setProject(p: Project) {
         working = p
         val list = projects.toMutableList()
@@ -58,12 +86,59 @@ class AppState(val store: Store) {
         store.saveProjects(list)
     }
 
+    /**
+     * One change, recorded as one line in the log. Every edit on the job goes
+     * through here, so the log and the drawing can never disagree.
+     */
+    fun change(labelAr: String, labelEn: String, next: (Project) -> Project) {
+        val p = working ?: return
+        val after = next(p)
+        if (after == p) return
+        setProject(after)
+        history = History.add(history, EditStep(
+            id = "e-" + System.currentTimeMillis() + "-" + history.size,
+            labelAr = labelAr,
+            labelEn = labelEn,
+            before = p,
+            after = after
+        ))
+    }
+
+    fun revertStep(stepId: String) {
+        val p = working ?: return
+        val step = history.firstOrNull { it.id == stepId } ?: return
+        if (step.undone) return
+        val back = History.revert(p, step)
+        setProject(back)
+        history = history.map { if (it.id == stepId) it.copy(undone = true) else it }
+    }
+
+    fun reapplyStep(stepId: String) {
+        val p = working ?: return
+        val step = history.firstOrNull { it.id == stepId } ?: return
+        if (!step.undone) return
+        val again = History.reapply(p, step)
+        setProject(again)
+        history = history.map { if (it.id == stepId) it.copy(undone = false) else it }
+    }
+
+    fun clearHistory() {
+        history = emptyList()
+    }
+
     fun updateRoom(index: Int, room: Room) {
         val p = working ?: return
-        val rooms = p.rooms.toMutableList()
-        if (index in rooms.indices) rooms[index] = room
-        setProject(p.copy(rooms = rooms))
+        val old = p.rooms.getOrNull(index) ?: return
+        val label = shapeLabel(room)
+        change("تعديل $label", "Edit $label") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room
+            pr.copy(rooms = rooms)
+        }
+        if (old.type != room.type) { /* the type change is its own line */ }
     }
+
+    private fun shapeLabel(r: Room): String = r.name.ifBlank { "شكل" }
 
     /** Adds one shape to the project, set down clear of everything already there. */
     fun addRoom(type: WorkType = WorkType.FLAT_CEILING) {
@@ -73,16 +148,54 @@ class AppState(val store: Store) {
         val fresh = base.copy(wastePercent = Room.defaultWaste(type))
         val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
         val room = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
-        setProject(p.copy(rooms = p.rooms + room))
+        change("إضافة ${shapeLabel(room)}", "Add a shape") { pr -> pr.copy(rooms = pr.rooms + room) }
     }
 
     /** Copies a shape and puts the copy beside it. */
     fun duplicateRoom(index: Int) {
         val p = working ?: return
         val copy = Layout.duplicated(p.rooms, index) ?: return
-        val rooms = p.rooms.toMutableList()
-        rooms.add(index + 1, copy)
-        setProject(p.copy(rooms = rooms))
+        change("نسخ ${shapeLabel(copy)}", "Copy a shape") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            rooms.add((index + 1).coerceAtMost(rooms.size), copy)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /**
+     * Repeats one shape in a grid of rows and columns, at the spacing he typed.
+     * The shape itself is the first cell; the copies are normal shapes he can edit.
+     */
+    fun repeatGrid(index: Int, rows: Int, cols: Int, gapXCm: Int, gapYCm: Int) {
+        val p = working ?: return
+        val src = p.rooms.getOrNull(index) ?: return
+        val r = rows.coerceIn(1, 20)
+        val c = cols.coerceIn(1, 20)
+        if (r * c <= 1) return
+        val (w, h) = Layout.localSize(src)
+        val stamp = System.currentTimeMillis()
+        val made = ArrayList<Room>()
+        for (row in 0 until r) {
+            for (col in 0 until c) {
+                if (row == 0 && col == 0) continue
+                val x = src.xCm + col * (w + gapXCm)
+                val y = src.yCm + row * (h + gapYCm)
+                made.add(
+                    src.copy(
+                        id = src.id + "-g" + stamp + "-$row$col",
+                        name = shapeLabel(src) + " $row-$col",
+                        xCm = Math.round(x).toInt(),
+                        yCm = Math.round(y).toInt(),
+                        parentId = null,
+                        obstacles = src.obstacles.map { it.copy(id = it.id + "-$row$col") },
+                        openings = src.openings.map { it.copy(id = it.id + "-$row$col") }
+                    )
+                )
+            }
+        }
+        change("تكرار ${shapeLabel(src)} ${r}×${c}", "Repeat a shape ${r}×${c}") { pr ->
+            pr.copy(rooms = pr.rooms + made)
+        }
     }
 
     /**
@@ -96,6 +209,7 @@ class AppState(val store: Store) {
     fun moveRoomLive(index: Int, dxCm: Double, dyCm: Double) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
+        if (dragStart == null) dragStart = p
         val rooms = p.rooms.toMutableList()
         rooms[index] = Layout.moved(room, dxCm, dyCm)
         val moved = p.copy(rooms = rooms)
@@ -115,8 +229,21 @@ class AppState(val store: Store) {
 
     /** Saves the working project after a drag and re-reads where the shape landed. */
     fun persistMoved(index: Int) {
+        val from = dragStart
         autoParent(index)
         store.saveProjects(projects)
+        val after = working
+        if (from != null && after != null && from != after) {
+            val name = after.rooms.getOrNull(index)?.let { shapeLabel(it) } ?: "شكل"
+            history = History.add(history, EditStep(
+                id = "e-" + System.currentTimeMillis() + "-" + history.size,
+                labelAr = "تحريك $name",
+                labelEn = "Move a shape",
+                before = from,
+                after = after
+            ))
+        }
+        dragStart = null
     }
 
     /** Moves a shape and saves at once, for a single step rather than a drag. */
@@ -135,9 +262,11 @@ class AppState(val store: Store) {
     fun removeRoom(index: Int) {
         val p = working ?: return
         val gone = p.rooms.getOrNull(index) ?: return
-        val rooms = p.rooms.filterIndexed { i, _ -> i != index }
-            .map { if (it.parentId == gone.id) it.copy(parentId = null) else it }
-        setProject(p.copy(rooms = rooms))
+        change("حذف ${shapeLabel(gone)}", "Delete a shape") { pr ->
+            val rooms = pr.rooms.filterIndexed { i, _ -> i != index }
+                .map { if (it.parentId == gone.id) it.copy(parentId = null) else it }
+            pr.copy(rooms = rooms)
+        }
     }
 
     /** Puts a shape inside another, or takes it out when [parentId] is null. */
@@ -145,24 +274,28 @@ class AppState(val store: Store) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
         if (!Calc.canBeParent(p.rooms, room.id, parentId)) return
-        val rooms = p.rooms.toMutableList()
-        rooms[index] = room.copy(parentId = parentId)
-        setProject(p.copy(rooms = rooms))
+        change("جوّه ${shapeLabel(room)}", "Nesting") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(parentId = parentId)
+            pr.copy(rooms = rooms)
+        }
     }
 
     /** His switch: take this shape's area off the shape around it, or count it on its own. */
     fun setDeduct(index: Int, deduct: Boolean) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
-        val rooms = p.rooms.toMutableList()
-        rooms[index] = room.copy(deductFromParent = deduct)
-        setProject(p.copy(rooms = rooms))
+        change("خصم ${shapeLabel(room)}", "Deduction") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(deductFromParent = deduct)
+            pr.copy(rooms = rooms)
+        }
     }
 
     /**
-     * A new shape drawn inside [parentIndex]: it lands on the parent's corner with
-     * the parent set and the deduction on, so a cove inside a ceiling reads right
-     * from the first tap. He can move it, resize it or switch the deduction off.
+     * A new shape drawn inside [parentIndex]: it lands in the middle of the parent
+     * with the parent set and the deduction on, so a cove inside a ceiling reads
+     * right from the first tap. He can move it, resize it or switch the deduction off.
      */
     fun addRoomInside(parentIndex: Int, type: WorkType) {
         val p = working ?: return
@@ -183,7 +316,9 @@ class AppState(val store: Store) {
             xCm = parent.xCm + (parent.lengthCm - inner) / 2,
             yCm = parent.yCm + (parent.widthCm - innerW) / 2
         )
-        setProject(p.copy(rooms = p.rooms + room))
+        change("إضافة ${shapeLabel(room)} جوّه ${shapeLabel(parent)}", "Add a shape inside") { pr ->
+            pr.copy(rooms = pr.rooms + room)
+        }
     }
 
     /**
@@ -214,6 +349,222 @@ class AppState(val store: Store) {
         }
     }
 
+    // ---------- columns and obstacles ----------
+
+    /** Adds a column or a beam inside a shape. It deducts nothing until he says so. */
+    fun addObstacle(index: Int, column: Boolean = true) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val w = if (column) 40 else 20
+        val h = if (column) 40 else 20
+        val o = Obstacle(
+            id = "ob-" + System.currentTimeMillis(),
+            name = if (column) "عمود" else "عائق",
+            xCm = room.xCm + max(0, (room.lengthCm - w) / 2),
+            yCm = room.yCm + max(0, (room.widthCm - h) / 2),
+            wCm = w,
+            hCm = h,
+            deduct = false,
+            column = column
+        )
+        change("إضافة ${o.name} في ${shapeLabel(room)}", "Add a column") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(obstacles = room.obstacles + o)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    fun updateObstacle(index: Int, obstacle: Obstacle) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("تعديل ${obstacle.name} في ${shapeLabel(room)}", "Edit an obstacle") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(
+                    obstacles = room.obstacles.map { if (it.id == obstacle.id) obstacle else it }
+                )
+            }
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    /** His switch on one obstacle: its area comes off the ceiling, or it does not. */
+    fun setObstacleDeduct(index: Int, obstacleId: String, deduct: Boolean) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val o = room.obstacles.firstOrNull { it.id == obstacleId } ?: return
+        updateObstacle(index, o.copy(deduct = deduct))
+    }
+
+    fun removeObstacle(index: Int, obstacleId: String) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("حذف عائق في ${shapeLabel(room)}", "Delete an obstacle") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(obstacles = room.obstacles.filterNot { it.id == obstacleId })
+            }
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    // ---------- openings on a wall ----------
+
+    fun addOpening(index: Int, door: Boolean) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        val op = Opening(
+            id = "o" + System.currentTimeMillis(),
+            widthCm = if (door) 90 else 120,
+            heightCm = if (door) 210 else 120,
+            door = door,
+            offsetCm = 20
+        )
+        change("إضافة ${if (door) "باب" else "شباك"} في ${shapeLabel(room)}", "Add an opening") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(openings = room.openings + op)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    fun updateOpening(index: Int, opening: Opening) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("تعديل فتحة في ${shapeLabel(room)}", "Edit an opening") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(openings = room.openings.map { if (it.id == opening.id) opening else it })
+            }
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    fun removeOpening(index: Int, openingId: String) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("حذف فتحة في ${shapeLabel(room)}", "Delete an opening") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) {
+                rooms[index] = room.copy(openings = room.openings.filterNot { it.id == openingId })
+            }
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    // ---------- the light cove's LED ----------
+
+    fun setLed(index: Int, led: LedSpec) {
+        val p = working ?: return
+        val room = p.rooms.getOrNull(index) ?: return
+        change("ليد ${shapeLabel(room)}", "Cove LED") { pr ->
+            val rooms = pr.rooms.toMutableList()
+            if (index in rooms.indices) rooms[index] = room.copy(led = led)
+            pr.copy(rooms = rooms)
+        }
+    }
+
+    // ---------- the customer ----------
+
+    fun setCustomer(name: String? = null, phone: String? = null, address: String? = null) {
+        val p = working ?: return
+        val next = p.copy(
+            customer = name ?: p.customer,
+            customerPhone = phone ?: p.customerPhone,
+            customerAddress = address ?: p.customerAddress
+        )
+        if (next == p) return
+        change("بيانات العميل", "Customer details") { next }
+    }
+
+    fun setMargin(margin: Int) {
+        val p = working ?: return
+        val m = margin.coerceIn(0, 200)
+        change("هامش الربح", "Margin") { it.copy(marginPercent = m) }
+    }
+
+    fun setPaid(paid: Double) {
+        val p = working ?: return
+        change("المدفوع من العميل", "Paid by the customer") { it.copy(paid = max(0.0, paid)) }
+    }
+
+    // ---------- photos and notes ----------
+
+    fun addPhoto(path: String, caption: String = "") {
+        val p = working ?: return
+        val photo = ProjectPhoto(id = "ph-" + System.currentTimeMillis(), path = path, caption = caption)
+        change("إضافة صورة", "Add a photo") { it.copy(photos = it.photos + photo) }
+    }
+
+    fun removePhoto(id: String) {
+        val p = working ?: return
+        change("حذف صورة", "Delete a photo") { it.copy(photos = it.photos.filterNot { ph -> ph.id == id }) }
+    }
+
+    fun addNote(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val p = working ?: return
+        val note = ProjectNote(id = "nt-" + System.currentTimeMillis(), text = clean)
+        change("إضافة ملاحظة", "Add a note") { it.copy(notes = it.notes + note) }
+    }
+
+    fun removeNote(id: String) {
+        val p = working ?: return
+        change("حذف ملاحظة", "Delete a note") { it.copy(notes = it.notes.filterNot { n -> n.id == id }) }
+    }
+
+    // ---------- the photo under the drawing ----------
+
+    fun setBackdrop(backdrop: Backdrop) {
+        val p = working ?: return
+        change("صورة تحت الرسمة", "A photo under the drawing") { it.copy(backdrop = backdrop) }
+    }
+
+    fun clearBackdrop() {
+        val p = working ?: return
+        if (p.backdrop == null) return
+        change("شيل الصورة من تحت الرسمة", "Remove the photo") { it.copy(backdrop = null) }
+    }
+
+    /**
+     * He marks a length he knows on the photo - a 90 cm door - and everything
+     * follows: the photo's scale changes and every shape is multiplied by the same
+     * factor, so the plan and the photo agree from then on.
+     */
+    fun setBackdropScale(axPx: Double, ayPx: Double, bxPx: Double, byPx: Double, knownCm: Double) {
+        val p = working ?: return
+        val b = p.backdrop ?: return
+        val pxDist = hypot(bxPx - axPx, byPx - ayPx)
+        if (pxDist < 1.0 || knownCm <= 0.0) return
+        val newCmPerPx = knownCm / pxDist
+        val old = if (b.cmPerPx > 0.0) b.cmPerPx else Backdrop.GUESS_CM_PER_PX
+        val k = newCmPerPx / old
+        fun s(cm: Int): Int = Math.round(cm * k).toInt()
+        val scaled = p.rooms.map { r ->
+            r.copy(
+                lengthCm = s(r.lengthCm),
+                widthCm = s(r.widthCm),
+                xCm = s(r.xCm),
+                yCm = s(r.yCm),
+                coveBandCm = s(r.coveBandCm),
+                outline = r.outline?.map { pt -> com.soultechnologies.souledge.core.Pt(pt.xCm * k, pt.yCm * k) },
+                obstacles = r.obstacles.map { o ->
+                    o.copy(xCm = s(o.xCm), yCm = s(o.yCm), wCm = s(o.wCm), hCm = s(o.hCm))
+                },
+                openings = r.openings.map { o -> o.copy(widthCm = s(o.widthCm), offsetCm = s(o.offsetCm)) }
+            )
+        }
+        val next = b.copy(
+            cmPerPx = newCmPerPx,
+            refAX = axPx,
+            refAY = ayPx,
+            refBX = bxPx,
+            refBY = byPx,
+            refCm = knownCm
+        )
+        change("مقياس من الصورة", "Scale from the photo") { it.copy(rooms = scaled, backdrop = next) }
+    }
+
     // ---------- the project itself ----------
 
     fun renameProject(id: String, name: String) {
@@ -239,7 +590,12 @@ class AppState(val store: Store) {
             name = src.name + " (نسخة)",
             dateMs = stamp,
             rooms = src.rooms.map { r ->
-                r.copy(id = map[r.id] ?: r.id, parentId = r.parentId?.let { map[it] })
+                r.copy(
+                    id = map[r.id] ?: r.id,
+                    parentId = r.parentId?.let { map[it] },
+                    obstacles = r.obstacles.map { o -> o.copy(id = o.id + "-c") },
+                    openings = r.openings.map { o -> o.copy(id = o.id + "-c") }
+                )
             }
         )
         val list = projects.toMutableList()
@@ -264,6 +620,15 @@ class AppState(val store: Store) {
             rooms = listOf(Room(id = "room-1", name = "شكل 1"))
         )
         setProject(p)
+        history = emptyList()
+        return p
+    }
+
+    /** A new job from a ready layout. Every shape in it is editable like any other. */
+    fun newProjectFromTemplate(template: Template): Project {
+        val p = Templates.toProject(template)
+        setProject(p)
+        history = emptyList()
         return p
     }
 
@@ -271,10 +636,28 @@ class AppState(val store: Store) {
         val p = working ?: return
         val map = p.overrides.toMutableMap()
         if (pieces == null) map.remove(key) else map[key] = pieces
-        setProject(p.copy(overrides = map))
+        change("كمية بيدك", "A quantity by hand") { it.copy(overrides = map) }
     }
 
     fun openProject(p: Project) {
         working = p
+        history = emptyList()
+        extraPieces = emptyMap()
     }
+
+    // ---------- cutting ----------
+
+    fun addCutPiece(roomId: String, piece: CutPiece) {
+        extraPieces = extraPieces + (roomId to (extraPieces[roomId] ?: emptyList()) + piece)
+    }
+
+    fun removeCutPiece(roomId: String, pieceId: String) {
+        val left = (extraPieces[roomId] ?: emptyList()).filterNot { it.id == pieceId }
+        extraPieces = if (left.isEmpty()) extraPieces - roomId else extraPieces + (roomId to left)
+    }
+
+    fun cutPiecesFor(roomId: String): List<CutPiece> = extraPieces[roomId] ?: emptyList()
+
+    /** Whole pounds, rounded the way the quote shows them. */
+    fun roundEgp(x: Double): Int = x.roundToInt()
 }

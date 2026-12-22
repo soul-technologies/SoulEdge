@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.soultechnologies.souledge.ui.theme.Arabic
 import com.soultechnologies.souledge.ui.theme.Line
 import com.soultechnologies.souledge.ui.theme.Mint
 import com.soultechnologies.souledge.ui.theme.Mono
@@ -181,6 +182,103 @@ fun NumField(
                     textAlign = TextAlign.End
                 ),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(suffix, style = MaterialTheme.typography.labelMedium, color = TextLow)
+        }
+        if (hint != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = TextLow)
+        }
+    }
+}
+
+/** A one-line text field in the same shape as the number fields. */
+@Composable
+fun TextFieldRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    keyboard: KeyboardType = KeyboardType.Text,
+    onChange: (String) -> Unit
+) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextMid)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Surface2)
+                .border(1.dp, Line, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                textStyle = TextStyle(
+                    fontFamily = Arabic,
+                    fontSize = 17.sp,
+                    color = TextHi
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = TextLow)
+                    }
+                    inner()
+                }
+            )
+        }
+    }
+}
+
+/** A field for a number with a decimal point: watts per metre, a roll length. */
+@Composable
+fun DecField(
+    label: String,
+    value: Double,
+    suffix: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    onChange: (Double) -> Unit
+) {
+    var text by remember { mutableStateOf(com.soultechnologies.souledge.core.Fmt.n(value, 2)) }
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextMid)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Surface2)
+                .border(1.dp, Line, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { s ->
+                    val clean = s.filter { it.isDigit() || it == '.' || it == ',' }.replace(',', '.').take(6)
+                    text = clean
+                    onChange(clean.toDoubleOrNull() ?: 0.0)
+                },
+                textStyle = TextStyle(
+                    fontFamily = Mono,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextHi,
+                    textAlign = TextAlign.End
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

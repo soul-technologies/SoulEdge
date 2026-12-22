@@ -63,9 +63,20 @@ object Layout {
         )
     }
 
-    /** The box that holds every shape in the project. Empty projects get a 1 m box. */
-    fun bounds(rooms: List<Room>): BoxCm {
-        if (rooms.isEmpty()) return BoxCm(0.0, 0.0, 100.0, 100.0)
+    /** What a photo covers on the plan, in centimetres, or null when there is no photo. */
+    fun photoBox(b: Backdrop?): BoxCm? {
+        if (b == null || b.pixelWidth <= 0 || b.pixelHeight <= 0) return null
+        val cm = if (b.cmPerPx > 0.0) b.cmPerPx else Backdrop.GUESS_CM_PER_PX
+        return BoxCm(0.0, 0.0, b.pixelWidth * cm, b.pixelHeight * cm)
+    }
+
+    /**
+     * The box that holds every shape in the project, and the photo under them when
+     * there is one. Empty projects get a 1 m box.
+     */
+    fun bounds(rooms: List<Room>, extra: BoxCm? = null): BoxCm {
+        if (rooms.isEmpty() && extra == null) return BoxCm(0.0, 0.0, 100.0, 100.0)
+        if (rooms.isEmpty() && extra != null) return extra
         var minX = Double.MAX_VALUE
         var minY = Double.MAX_VALUE
         var maxX = -Double.MAX_VALUE
@@ -76,6 +87,12 @@ object Layout {
             if (b.minY < minY) minY = b.minY
             if (b.maxX > maxX) maxX = b.maxX
             if (b.maxY > maxY) maxY = b.maxY
+        }
+        if (extra != null) {
+            if (extra.minX < minX) minX = extra.minX
+            if (extra.minY < minY) minY = extra.minY
+            if (extra.maxX > maxX) maxX = extra.maxX
+            if (extra.maxY > maxY) maxY = extra.maxY
         }
         return BoxCm(minX, minY, maxX, maxY)
     }

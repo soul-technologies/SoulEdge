@@ -30,7 +30,9 @@ object Materials {
         MaterialInfo(MaterialKeys.TAPE, "شاش", "Joint tape", "لفة 50 م", "50 m roll", "تشطيب", "Finishing"),
         MaterialInfo(MaterialKeys.COMPOUND, "معجون", "Compound", "شيكارة 25 كجم", "25 kg bag", "تشطيب", "Finishing"),
         MaterialInfo(MaterialKeys.INSULATION, "صوف عزل", "Mineral wool", "لفة 10 م²", "10 m² roll", "عزل", "Insulation"),
-        MaterialInfo(MaterialKeys.BATANIA, "بطنية", "Cove frame", "قطعة", "pc", "بيت نور", "Light cove")
+        MaterialInfo(MaterialKeys.BATANIA, "بطنية", "Cove frame", "قطعة", "pc", "بيت نور", "Light cove"),
+        MaterialInfo(MaterialKeys.LED_STRIP, "شريط ليد", "LED strip", "لفة 5 م", "5 m roll", "بيت نور", "Light cove"),
+        MaterialInfo(MaterialKeys.LED_DRIVER, "محول ليد", "LED driver", "قطعة", "pc", "بيت نور", "Light cove")
     )
 
     fun info(key: String): MaterialInfo? = all.firstOrNull { it.key == key }

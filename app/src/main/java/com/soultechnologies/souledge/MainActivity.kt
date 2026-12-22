@@ -3,6 +3,7 @@ package com.soultechnologies.souledge
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.StarterPrices
 import com.soultechnologies.souledge.data.Store
 import com.soultechnologies.souledge.ui.SoulEdgeShell
@@ -33,6 +34,29 @@ class MainActivity : ComponentActivity() {
                     state.working = nested
                     state.projects = listOf(nested) + Demo.savedProjects()
                 }
+                "templates", "cutting", "client", "led" -> {
+                    val rich = richProject()
+                    state.working = rich
+                    state.projects = listOf(rich) + Demo.savedProjects()
+                }
+                "columns", "grid", "photo", "scale", "history" -> {
+                    var p = if (shot == "grid") gridProject() else richProject()
+                    if (shot == "photo" || shot == "scale") {
+                        val path = photoFile(this)
+                        if (path != null) {
+                            p = p.copy(
+                                backdrop = Backdrop(
+                                    path = path,
+                                    pixelWidth = 1200,
+                                    pixelHeight = 900,
+                                    cmPerPx = if (shot == "scale") 0.5 else 0.0
+                                )
+                            )
+                        }
+                    }
+                    state.working = p
+                    state.projects = listOf(p)
+                }
                 else -> {
                     val demo = Demo.project()
                     state.working = demo
@@ -42,6 +66,7 @@ class MainActivity : ComponentActivity() {
             when (shot) {
                 "takeoff", "motion" -> startRoom = 0
                 "curve" -> startRoom = 1
+                "led" -> startRoom = 1
                 "formula" -> {
                     startRoom = 0
                     autoSheet = true

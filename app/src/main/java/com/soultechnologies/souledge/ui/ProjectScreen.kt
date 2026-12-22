@@ -1,7 +1,11 @@
 package com.soultechnologies.souledge.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.AppState
@@ -36,6 +45,7 @@ import com.soultechnologies.souledge.core.Calc
 import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.TakeoffLine
 import com.soultechnologies.souledge.ui.theme.Bad
+import com.soultechnologies.souledge.ui.theme.Blue
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Line
 import com.soultechnologies.souledge.ui.theme.Mint
@@ -51,12 +61,22 @@ fun ProjectScreen(
     onBack: () -> Unit,
     onOpenRoom: (Int) -> Unit,
     onQuote: () -> Unit = {},
-    onEditor: () -> Unit = {}
+    onEditor: () -> Unit = {},
+    onClient: () -> Unit = {},
+    onCutting: () -> Unit = {}
 ) {
     val project = state.working ?: return
     val lines = project.lines()
     val cost = project.cost(state.prices)
     val quote = project.quote(state.prices)
+    val context = LocalContext.current
+    var addingNote by remember { mutableStateOf(false) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val path = JobPhotos.importUri(context, uri)
+            if (path != null) state.addPhoto(path)
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
@@ -142,6 +162,176 @@ fun ProjectScreen(
                             color = androidx.compose.ui.graphics.Color(0xFF07130C),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+
+            item {
+                // The customer, kept with the job: the quote can be sent without
+                // looking anything up, and the client page fills itself.
+                EdgeCard(color = Surface1, padding = 14) {
+                    Text(
+                        tr("بيانات العميل", "The customer"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextHi
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        tr(
+                            "بتتحفظ مع المشروع، وبتظهر في العرض ووضع العميل.",
+                            "Saved with the job, and shown on the quote and in the client view."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextLow
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldRow(
+                        label = tr("الاسم", "Name"),
+                        value = project.customer,
+                        placeholder = tr("اسم العميل", "Customer name"),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { state.setCustomer(name = it) }
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldRow(
+                        label = tr("الموبايل", "Phone"),
+                        value = project.customerPhone,
+                        placeholder = "01xxxxxxxxx",
+                        keyboard = androidx.compose.ui.text.input.KeyboardType.Phone,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { state.setCustomer(phone = it) }
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldRow(
+                        label = tr("العنوان", "Address"),
+                        value = project.customerAddress,
+                        placeholder = tr("عنوان الشغل", "The site address"),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { state.setCustomer(address = it) }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                EdgeCard(color = Surface1, padding = 14) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr("صور وملاحظات", "Photos and notes"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextHi,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            color = Mint.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.clickable { gallery.launch("image/*") }
+                        ) {
+                            Text(
+                                tr("+ صورة", "+ Photo"),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Mint
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            color = Blue.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.clickable { addingNote = true }
+                        ) {
+                            Text(
+                                tr("+ ملاحظة", "+ Note"),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Blue
+                            )
+                        }
+                    }
+                    if (project.photos.isEmpty() && project.notes.isEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr(
+                                "صوّر الشغل قبل ما تبدأ، واكتب اللي العميل طلبه. كله بيفضل مع المشروع.",
+                                "Photograph the job before you start, and write down what the customer asked for. It all stays with the job."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextLow
+                        )
+                    }
+                    if (project.photos.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            project.photos.forEach { ph ->
+                                Box {
+                                    PhotoThumb(ph.path)
+                                    Box(
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(Bad.copy(alpha = 0.85f))
+                                            .clickable { state.removePhoto(ph.id) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("×", color = androidx.compose.ui.graphics.Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    project.notes.forEach { note ->
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                note.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextMid,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                tr("امسح", "remove"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Bad,
+                                modifier = Modifier.clickable { state.removeNote(note.id) }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onClient() },
+                        color = Surface2,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr("وضع العميل", "Client view"),
+                                color = TextHi,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onCutting() },
+                        color = Surface2,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr("خطة القص", "Cutting plan"),
+                                color = TextHi,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -311,6 +501,81 @@ fun ProjectScreen(
                         color = if (quote - project.paid > 0) Mint else TextLow,
                         weight = FontWeight.SemiBold
                     )
+                }
+            }
+        }
+    }
+
+    if (addingNote) {
+        NoteDialog(
+            onDone = { text ->
+                addingNote = false
+                state.addNote(text)
+            },
+            onDismiss = { addingNote = false }
+        )
+    }
+}
+
+/** A note he types on the job. It stays with the project and off the client page. */
+@Composable
+private fun NoteDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            color = Surface2,
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(
+                    tr("ملاحظة على المشروع", "A note on the job"),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextHi
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr("بتفضل مع المشروع، ومش بتظهر في وضع العميل.", "It stays with the job, and never shows in the client view."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                Spacer(Modifier.height(12.dp))
+                TextFieldRow(
+                    label = tr("الملاحظة", "The note"),
+                    value = text,
+                    placeholder = tr("مثلاً: العميل عايز البيت نور بطنية ٢٠ سم", "For example: the customer wants a 20 cm cove"),
+                    modifier = Modifier.fillMaxWidth()
+                ) { text = it }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).clickable { onDismiss() },
+                        color = Surface1,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("سيبها", "Cancel"), color = TextHi, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).clickable { onDone(text) },
+                        color = Mint,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr("ضيفها", "Add it"),
+                                color = androidx.compose.ui.graphics.Color(0xFF07130C),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
                 }
             }
         }

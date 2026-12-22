@@ -1,6 +1,10 @@
 package com.soultechnologies.souledge
 
+import com.soultechnologies.souledge.core.LedSpec
 import com.soultechnologies.souledge.core.MaterialKeys
+import com.soultechnologies.souledge.core.Obstacle
+import com.soultechnologies.souledge.core.Opening
+import com.soultechnologies.souledge.core.ProjectNote
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
@@ -193,4 +197,162 @@ object Demo {
         marginPercent = 25,
         paid = 0.0
     )
+}
+
+/**
+ * The screenshot build's richer job: a column he switched on, a light cove with
+ * the LED on, a door and a window drawn on their walls, the customer's details
+ * and a note. Only the emulator ever sees this.
+ */
+fun richProject(): Project {
+    val ceiling = Room(
+        id = "r1",
+        name = "سقف الصالة",
+        type = WorkType.FLAT_CEILING,
+        lengthCm = 500,
+        widthCm = 450,
+        xCm = 0,
+        yCm = 0,
+        obstacles = listOf(
+            Obstacle(
+                id = "ob1",
+                name = "عمود",
+                xCm = 200,
+                yCm = 180,
+                wCm = 40,
+                hCm = 40,
+                deduct = true,
+                column = true
+            )
+        )
+    )
+    val cove = Room(
+        id = "r2",
+        name = "بيت نور",
+        type = WorkType.LIGHT_COVE,
+        lengthCm = 300,
+        widthCm = 200,
+        dropCm = 20,
+        coveBandCm = 30,
+        wastePercent = 15,
+        xCm = 100,
+        yCm = 120,
+        parentId = ceiling.id,
+        deductFromParent = true,
+        led = LedSpec(enabled = true, stripWPerM = 9.6, driverW = 100.0, rollM = 5.0, sparePercent = 10)
+    )
+    val wall = Room(
+        id = "r3",
+        name = "حيطة التلفزيون",
+        type = WorkType.LINING_WALL,
+        lengthCm = 400,
+        heightCm = 300,
+        xCm = 0,
+        yCm = 520,
+        openings = listOf(Opening(id = "o1", widthCm = 120, heightCm = 120, door = false, offsetCm = 80))
+    )
+    val part = Room(
+        id = "r4",
+        name = "قاطع الأوضة",
+        type = WorkType.PARTITION,
+        lengthCm = 300,
+        heightCm = 270,
+        xCm = 560,
+        yCm = 520,
+        openings = listOf(Opening(id = "o2", widthCm = 90, heightCm = 210, door = true, offsetCm = 60))
+    )
+    return Project(
+        id = "demo-22",
+        name = "شقة المعادي · صالة",
+        customer = "أ. محمود",
+        customerPhone = "0100 123 4567",
+        customerAddress = "المعادي، شارع ٩، عمارة ٤",
+        rooms = listOf(ceiling, cove, wall, part),
+        marginPercent = 25,
+        paid = 2000.0,
+        notes = listOf(
+            ProjectNote(
+                id = "n1",
+                text = "العميل عايز البيت نور بطنية ٢٠ سم، والصبح بس هو اللي موجود."
+            )
+        ),
+        templateId = null
+    )
+}
+
+/** A shape repeated in a grid, so the screenshot shows what the repeat does. */
+fun gridProject(): Project {
+    val base = Room(
+        id = "g0",
+        name = "سقف",
+        type = WorkType.FLAT_CEILING,
+        lengthCm = 120,
+        widthCm = 120,
+        xCm = 0,
+        yCm = 0
+    )
+    val rooms = ArrayList<Room>()
+    for (row in 0 until 2) {
+        for (col in 0 until 3) {
+            rooms.add(
+                base.copy(
+                    id = "g-$row-$col",
+                    name = "سقف $row-$col",
+                    xCm = col * 140,
+                    yCm = row * 140
+                )
+            )
+        }
+    }
+    return Project(id = "demo-grid", name = "تكرار شبكة ٢×٣", customer = "أ. محمود", rooms = rooms)
+}
+
+/**
+ * A stand-in photograph of a room, drawn into a file. The emulator has no camera
+ * and no gallery, so the screenshot of "drawing over a photo" needs a photo; this
+ * is the only place one is made, and it never runs from the launcher.
+ */
+fun photoFile(context: android.content.Context): String? {
+    return try {
+        val w = 1200
+        val h = 900
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(android.graphics.Color.rgb(196, 188, 176))
+        val wall = android.graphics.Paint().apply {
+            color = android.graphics.Color.rgb(120, 112, 100)
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 6f
+            isAntiAlias = true
+        }
+        val dim = android.graphics.Paint().apply {
+            color = android.graphics.Color.rgb(90, 84, 74)
+            strokeWidth = 3f
+            isAntiAlias = true
+        }
+        // The room's outline as it would sit on a photographed plan.
+        c.drawRect(140f, 160f, 1040f, 760f, wall)
+        // A door gap on the bottom wall.
+        c.drawLine(140f, 760f, 400f, 760f, android.graphics.Paint().apply {
+            color = android.graphics.Color.rgb(196, 188, 176)
+            strokeWidth = 8f
+        })
+        c.drawLine(400f, 760f, 400f, 900f, dim)
+        // A window on the top wall.
+        c.drawLine(620f, 160f, 860f, 160f, android.graphics.Paint().apply {
+            color = android.graphics.Color.rgb(150, 180, 200)
+            strokeWidth = 12f
+        })
+        // Two dimension lines, the way a hand sketch carries them.
+        c.drawLine(140f, 110f, 1040f, 110f, dim)
+        c.drawLine(140f, 100f, 140f, 120f, dim)
+        c.drawLine(1040f, 100f, 1040f, 120f, dim)
+        c.drawLine(1090f, 160f, 1090f, 760f, dim)
+        val dir = java.io.File(context.cacheDir, "capture").apply { mkdirs() }
+        val f = java.io.File(dir, "demo-plan.jpg")
+        java.io.FileOutputStream(f).use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+        f.absolutePath
+    } catch (e: Exception) {
+        null
+    }
 }

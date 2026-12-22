@@ -240,6 +240,26 @@ fun RoomScreen(
             }
 
             item {
+                ObstaclesCard(
+                    room = room,
+                    onChange = { update(it) },
+                    onDeduct = { id, on -> state.setObstacleDeduct(index, id, on) },
+                    onRemove = { id -> state.removeObstacle(index, id) }
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+
+            if (room.type == WorkType.LIGHT_COVE) {
+                item {
+                    LedCard(
+                        room = room,
+                        onLed = { state.setLed(index, it) }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+            }
+
+            item {
                 HeroRow(takeoff = takeoff, cost = takeoff.cost(state.prices), progress = { build.value })
                 Spacer(Modifier.height(18.dp))
             }
@@ -566,7 +586,7 @@ private fun DimensionsCard(
                     }
                 }
                 room.openings.forEach { op ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (op.door) tr("باب", "Door") else tr("شباك", "Window"),
@@ -584,6 +604,34 @@ private fun DimensionsCard(
                                 onChange(room.copy(openings = room.openings.filterNot { it.id == op.id }))
                             }
                         )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NumField(
+                            tr("العرض", "Width"),
+                            op.widthCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { w ->
+                            onChange(
+                                room.copy(
+                                    openings = room.openings.map { if (it.id == op.id) op.copy(widthCm = w) else it }
+                                )
+                            )
+                        }
+                        NumField(
+                            tr("من أول الحيطة", "From the corner"),
+                            op.offsetCm,
+                            "سم",
+                            Modifier.weight(1f),
+                            hint = tr("مكانها على الحيطة في الرسمة", "Where it sits on the wall in the drawing")
+                        ) { off ->
+                            onChange(
+                                room.copy(
+                                    openings = room.openings.map { if (it.id == op.id) op.copy(offsetCm = off) else it }
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -834,6 +882,223 @@ private fun DecisionCard(d: com.soultechnologies.souledge.core.Decision, onApply
             )
             Spacer(Modifier.height(10.dp))
             Pill(text = tr("طبّق", "Apply"), selected = false) { onApply() }
+        }
+    }
+}
+
+/**
+ * Columns and obstacles inside the shape. Every one of them is drawn on the plan
+ * and takes its area off the ceiling only when its own switch is on.
+ */
+@Composable
+private fun ObstaclesCard(
+    room: Room,
+    onChange: (Room) -> Unit,
+    onDeduct: (String, Boolean) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("عوائق جوّه الشكل", "Columns inside the shape"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi,
+                    modifier = Modifier.weight(1f)
+                )
+                Pill(text = tr("+ عمود", "+ Column"), selected = false) {
+                    onChange(
+                        room.copy(
+                            obstacles = room.obstacles + com.soultechnologies.souledge.core.Obstacle(
+                                id = "ob" + System.currentTimeMillis(),
+                                name = "عمود",
+                                xCm = room.xCm + room.lengthCm / 2 - 20,
+                                yCm = room.yCm + room.widthCm / 2 - 20,
+                                wCm = 40,
+                                hCm = 40,
+                                deduct = false,
+                                column = true
+                            )
+                        )
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Pill(text = tr("+ عائق", "+ Obstacle"), selected = false) {
+                    onChange(
+                        room.copy(
+                            obstacles = room.obstacles + com.soultechnologies.souledge.core.Obstacle(
+                                id = "ob" + System.currentTimeMillis(),
+                                name = "عائق",
+                                xCm = room.xCm + room.lengthCm / 2 - 20,
+                                yCm = room.yCm + room.widthCm / 2 - 10,
+                                wCm = 40,
+                                hCm = 20,
+                                deduct = false,
+                                column = false
+                            )
+                        )
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(
+                    "العمود بيتحسب من السقف بس لما تشغّل مفتاحه. من غير ما تشغّله بيتقرا في الرسمة وخلاص.",
+                    "A column comes off the ceiling only when you switch it on. Switched off, it is only drawn."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            if (room.obstacles.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("مفيش عوائق في الشكل ده.", "No columns in this shape."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMid
+                )
+            }
+            room.obstacles.forEach { ob ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ob.name.ifBlank { if (ob.column) "عمود" else "عائق" },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextHi,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pill(
+                        text = if (ob.deduct) tr("بينزل من السقف", "Comes off") else tr("رسم بس", "Drawn only"),
+                        selected = ob.deduct
+                    ) { onDeduct(ob.id, !ob.deduct) }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        tr("امسح", "remove"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Bad,
+                        modifier = Modifier.clickable { onRemove(ob.id) }
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("العرض", "Width"), ob.wCm, "سم", Modifier.weight(1f)) { w ->
+                        onChange(room.copy(obstacles = room.obstacles.map { if (it.id == ob.id) ob.copy(wCm = w) else it }))
+                    }
+                    NumField(tr("العمق", "Depth"), ob.hCm, "سم", Modifier.weight(1f)) { h ->
+                        onChange(room.copy(obstacles = room.obstacles.map { if (it.id == ob.id) ob.copy(hCm = h) else it }))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("من أول الشكل أفقياً", "From the corner across"), ob.xCm - room.xCm, "سم", Modifier.weight(1f)) { x ->
+                        onChange(room.copy(obstacles = room.obstacles.map { if (it.id == ob.id) ob.copy(xCm = room.xCm + x) else it }))
+                    }
+                    NumField(tr("من أول الشكل رأسياً", "From the corner down"), ob.yCm - room.yCm, "سم", Modifier.weight(1f)) { y ->
+                        onChange(room.copy(obstacles = room.obstacles.map { if (it.id == ob.id) ob.copy(yCm = room.yCm + y) else it }))
+                    }
+                }
+                if (ob.deduct) {
+                    Spacer(Modifier.height(4.dp))
+                    MonoText(
+                        tr("بينزل ${Fmt.n2(ob.areaM2)} م² من السقف", "Takes ${Fmt.n2(ob.areaM2)} m² off the ceiling"),
+                        size = 11,
+                        color = Warn
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The light cove's LED. Off until he turns it on, and every number is his: the app
+ * multiplies, it never decides what strip or driver he buys.
+ */
+@Composable
+private fun LedCard(room: Room, onLed: (com.soultechnologies.souledge.core.LedSpec) -> Unit) {
+    val led = room.led
+    val perim = Calc.perimeter(room)
+    val spare = 1.0 + led.sparePercent / 100.0
+    val stripM = perim * spare
+    val totalW = perim * led.stripWPerM
+    val drivers = if (led.driverW > 0.0) Math.ceil(totalW / led.driverW).toInt() else 0
+    val rolls = if (led.rollM > 0.0) Math.ceil(stripM / led.rollM).toInt() else 0
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        tr("شريط الليد والمحول", "LED strip and drivers"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextHi
+                    )
+                    Text(
+                        tr("بيتحسب بس لما تشغّله", "Counted only when you switch it on"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextLow
+                    )
+                }
+                Pill(
+                    text = if (led.enabled) tr("شغّال", "On") else tr("مقفول", "Off"),
+                    selected = led.enabled
+                ) { onLed(led.copy(enabled = !led.enabled)) }
+            }
+            if (led.enabled) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DecField(
+                        tr("قدرة المتر", "Watts per metre"),
+                        led.stripWPerM,
+                        "وات/م",
+                        Modifier.weight(1f)
+                    ) { onLed(led.copy(stripWPerM = it)) }
+                    DecField(
+                        tr("قدرة المحول", "One driver carries"),
+                        led.driverW,
+                        "وات",
+                        Modifier.weight(1f)
+                    ) { onLed(led.copy(driverW = it)) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DecField(
+                        tr("طول اللفة", "Roll length"),
+                        led.rollM,
+                        "م",
+                        Modifier.weight(1f)
+                    ) { onLed(led.copy(rollM = it)) }
+                    NumField(
+                        tr("زيادة", "Extra"),
+                        led.sparePercent,
+                        "%",
+                        Modifier.weight(1f)
+                    ) { onLed(led.copy(sparePercent = it)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    StatBlock(tr("طول الشريط", "Strip"), Fmt.n1(stripM), "م", modifier = Modifier.weight(1f))
+                    StatBlock(tr("لفات", "Rolls"), "$rolls", "لفة", modifier = Modifier.weight(1f))
+                    StatBlock(tr("محولات", "Drivers"), "$drivers", "قطعة", color = Mint, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "المحيط ${Fmt.n1(perim)} م × ${Fmt.n1(spare * 100)}% = ${Fmt.n1(stripM)} م · ${Fmt.n1(perim)} م × ${Fmt.n2(led.stripWPerM)} وات = ${Fmt.n1(totalW)} وات",
+                        "Perimeter ${Fmt.n1(perim)} m x ${Fmt.n1(spare * 100)}% = ${Fmt.n1(stripM)} m - ${Fmt.n1(perim)} m x ${Fmt.n2(led.stripWPerM)} W = ${Fmt.n1(totalW)} W"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+            }
         }
     }
 }

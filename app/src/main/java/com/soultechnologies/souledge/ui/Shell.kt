@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,8 +32,12 @@ fun SoulEdgeShell(
         shot == "prices" -> Dest.Prices
         shot == "draw" -> Dest.Draw
         shot == "quote" -> Dest.Quote
-        shot == "editor" || shot == "nested" || shot == "nestedoff" -> Dest.Editor
+        shot == "editor" || shot == "nested" || shot == "nestedoff" || shot == "grid" ||
+            shot == "history" || shot == "columns" || shot == "photo" || shot == "scale" -> Dest.Editor
         shot == "projects" -> Dest.Projects
+        shot == "templates" -> Dest.Templates
+        shot == "cutting" -> Dest.Cutting
+        shot == "client" -> Dest.Client
         shot == "3d" || shot == "3d2" || shot == "nest3d" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
@@ -40,6 +45,7 @@ fun SoulEdgeShell(
     var dest by remember { mutableStateOf(initial) }
     var stack by remember { mutableStateOf(listOf<Dest>()) }
     var drawRoom by remember { mutableStateOf(0) }
+    var cuttingRoom by remember { mutableIntStateOf(0) }
 
     fun go(d: Dest) {
         stack = stack + dest
@@ -70,7 +76,8 @@ fun SoulEdgeShell(
                     },
                     onProjects = { go(Dest.Projects) },
                     onPrices = { go(Dest.Prices) },
-                    onAbout = { go(Dest.About) }
+                    onAbout = { go(Dest.About) },
+                    onTemplates = { go(Dest.Templates) }
                 )
                 Dest.Projects -> ProjectsScreen(
                     state = state,
@@ -84,6 +91,11 @@ fun SoulEdgeShell(
                         go(Dest.Editor)
                     }
                 )
+                Dest.Templates -> TemplatesScreen(
+                    state = state,
+                    onBack = { back() },
+                    onStarted = { go(Dest.Editor) }
+                )
                 Dest.Editor -> EditorScreen(
                     state = state,
                     onBack = { back() },
@@ -91,13 +103,25 @@ fun SoulEdgeShell(
                     onQuantities = { go(Dest.Project) },
                     onQuote = { go(Dest.Quote) },
                     onThreeD = { go(Dest.ThreeD) },
+                    onCutting = { i ->
+                        cuttingRoom = i
+                        go(Dest.Cutting)
+                    },
                     onDeleted = {
                         state.working = null
                         stack = emptyList()
                         dest = Dest.Projects
                     },
-                    selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff"
+                    selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff" ||
+                        shot == "columns" || shot == "grid" || shot == "history" || shot == "photo" ||
+                        shot == "scale"
                 )
+                Dest.Cutting -> CuttingScreen(
+                    state = state,
+                    startIndex = cuttingRoom,
+                    onBack = { back() }
+                )
+                Dest.Client -> ClientScreen(state = state, onBack = { back() })
                 Dest.ThreeD -> Project3DScreen(
                     project = state.working ?: com.soultechnologies.souledge.core.Project(
                         id = "empty",
@@ -145,25 +169,16 @@ fun SoulEdgeShell(
                     onBack = { back() },
                     onOpenRoom = { go(Dest.Room(it)) },
                     onQuote = { go(Dest.Quote) },
-                    onEditor = { go(Dest.Editor) }
+                    onEditor = { go(Dest.Editor) },
+                    onClient = { go(Dest.Client) },
+                    onCutting = {
+                        cuttingRoom = 0
+                        go(Dest.Cutting)
+                    }
                 )
-                Dest.Quote -> QuoteScreen(state = state, onBack = { back() })
+                Dest.Quote -> QuoteScreen(state = state, onBack = { back() }, onClient = { go(Dest.Client) })
                 Dest.Prices -> PricesScreen(state = state, onBack = { back() })
                 Dest.About -> AboutScreen(onBack = { back() })
-                else -> HomeScreen(
-                    state = state,
-                    onNewProject = {
-                        state.newProject()
-                        go(Dest.Room(0))
-                    },
-                    onOpenProject = { p ->
-                        state.openProject(p)
-                        go(Dest.Editor)
-                    },
-                    onProjects = { go(Dest.Projects) },
-                    onPrices = { go(Dest.Prices) },
-                    onAbout = { go(Dest.About) }
-                )
             }
         }
     }

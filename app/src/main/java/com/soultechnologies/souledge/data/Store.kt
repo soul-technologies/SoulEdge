@@ -1,12 +1,17 @@
 package com.soultechnologies.souledge.data
 
 import android.content.Context
+import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.LedSpec
+import com.soultechnologies.souledge.core.Obstacle
 import com.soultechnologies.souledge.core.Opening
 import com.soultechnologies.souledge.core.Packs
 import com.soultechnologies.souledge.core.Prices
 import com.soultechnologies.souledge.core.ProfileLengths
 import com.soultechnologies.souledge.core.Project
+import com.soultechnologies.souledge.core.ProjectNote
+import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.Suspension
@@ -71,32 +76,104 @@ class Store(context: Context) {
     private fun projectToJson(p: Project): JSONObject {
         val rooms = JSONArray()
         p.rooms.forEach { rooms.put(roomToJson(it)) }
+        val photos = JSONArray()
+        p.photos.forEach {
+            photos.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("path", it.path)
+                    .put("caption", it.caption)
+                    .put("added", it.addedMs)
+            )
+        }
+        val notes = JSONArray()
+        p.notes.forEach {
+            notes.put(JSONObject().put("id", it.id).put("text", it.text).put("added", it.addedMs))
+        }
         return JSONObject()
             .put("id", p.id)
             .put("name", p.name)
             .put("customer", p.customer)
+            .put("phone", p.customerPhone)
+            .put("address", p.customerAddress)
             .put("date", p.dateMs)
             .put("margin", p.marginPercent)
             .put("paid", p.paid)
             .put("rooms", rooms)
+            .put("photos", photos)
+            .put("notes", notes)
+            .put("template", p.templateId ?: "")
             .apply {
                 val ov = JSONObject()
                 p.overrides.forEach { (k, v) -> ov.put(k, v) }
                 put("overrides", ov)
+                p.backdrop?.let { b ->
+                    put(
+                        "backdrop",
+                        JSONObject()
+                            .put("path", b.path)
+                            .put("pw", b.pixelWidth)
+                            .put("ph", b.pixelHeight)
+                            .put("cmPx", b.cmPerPx)
+                            .put("ax", b.refAX)
+                            .put("ay", b.refAY)
+                            .put("bx", b.refBX)
+                            .put("by", b.refBY)
+                            .put("refCm", b.refCm)
+                    )
+                }
             }
     }
 
     private fun projectFromJson(o: JSONObject): Project {
         val roomsArr = o.optJSONArray("rooms") ?: JSONArray()
         val rooms = (0 until roomsArr.length()).map { roomFromJson(roomsArr.getJSONObject(it)) }
+        val photosArr = o.optJSONArray("photos") ?: JSONArray()
+        val photos = (0 until photosArr.length()).map {
+            val j = photosArr.getJSONObject(it)
+            ProjectPhoto(
+                id = j.optString("id"),
+                path = j.optString("path"),
+                caption = j.optString("caption"),
+                addedMs = j.optLong("added", System.currentTimeMillis())
+            )
+        }
+        val notesArr = o.optJSONArray("notes") ?: JSONArray()
+        val notes = (0 until notesArr.length()).map {
+            val j = notesArr.getJSONObject(it)
+            ProjectNote(
+                id = j.optString("id"),
+                text = j.optString("text"),
+                addedMs = j.optLong("added", System.currentTimeMillis())
+            )
+        }
+        val backdrop = o.optJSONObject("backdrop")?.let { j ->
+            Backdrop(
+                path = j.optString("path"),
+                pixelWidth = j.optInt("pw", 0),
+                pixelHeight = j.optInt("ph", 0),
+                cmPerPx = j.optDouble("cmPx", 0.0),
+                refAX = j.optDouble("ax", 0.0),
+                refAY = j.optDouble("ay", 0.0),
+                refBX = j.optDouble("bx", 0.0),
+                refBY = j.optDouble("by", 0.0),
+                refCm = j.optDouble("refCm", 0.0)
+            )
+        }
         return Project(
             id = o.optString("id"),
             name = o.optString("name"),
             customer = o.optString("customer"),
+            customerPhone = o.optString("phone"),
+            customerAddress = o.optString("address"),
             dateMs = o.optLong("date", System.currentTimeMillis()),
             rooms = rooms,
             marginPercent = o.optInt("margin", 25),
             paid = o.optDouble("paid", 0.0),
+            photos = photos,
+            notes = notes,
+            backdrop = backdrop,
+            templateId = o.optString("template", "").ifBlank { null },
             overrides = run {
                 val ov = o.optJSONObject("overrides") ?: JSONObject()
                 val map = mutableMapOf<String, Int>()
@@ -116,6 +193,22 @@ class Store(context: Context) {
                     .put("h", it.heightCm)
                     .put("count", it.count)
                     .put("door", it.door)
+                    .put("off", it.offsetCm)
+                    .put("side", it.side)
+            )
+        }
+        val obstacles = JSONArray()
+        r.obstacles.forEach {
+            obstacles.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("name", it.name)
+                    .put("x", it.xCm)
+                    .put("y", it.yCm)
+                    .put("w", it.wCm)
+                    .put("h", it.hCm)
+                    .put("deduct", it.deduct)
+                    .put("column", it.column)
             )
         }
         val outline = r.outline?.let { pts ->
@@ -158,6 +251,16 @@ class Store(context: Context) {
             .put("y", r.yCm)
             .put("parent", r.parentId ?: "")
             .put("deduct", r.deductFromParent)
+            .put("obstacles", obstacles)
+            .put(
+                "led",
+                JSONObject()
+                    .put("on", r.led.enabled)
+                    .put("wpm", r.led.stripWPerM)
+                    .put("driverW", r.led.driverW)
+                    .put("roll", r.led.rollM)
+                    .put("spare", r.led.sparePercent)
+            )
             .apply { if (outline != null) put("outline", outline) }
     }
 
@@ -170,9 +273,33 @@ class Store(context: Context) {
                 widthCm = j.optInt("w", 90),
                 heightCm = j.optInt("h", 210),
                 count = j.optInt("count", 1),
-                door = j.optBoolean("door", true)
+                door = j.optBoolean("door", true),
+                offsetCm = j.optInt("off", 0),
+                side = j.optInt("side", 0)
             )
         }
+        val obstaclesArr = o.optJSONArray("obstacles") ?: JSONArray()
+        val obstacles = (0 until obstaclesArr.length()).map {
+            val j = obstaclesArr.getJSONObject(it)
+            Obstacle(
+                id = j.optString("id"),
+                name = j.optString("name"),
+                xCm = j.optInt("x", 0),
+                yCm = j.optInt("y", 0),
+                wCm = j.optInt("w", 40),
+                hCm = j.optInt("h", 40),
+                deduct = j.optBoolean("deduct", false),
+                column = j.optBoolean("column", true)
+            )
+        }
+        val ledJson = o.optJSONObject("led")
+        val led = LedSpec(
+            enabled = ledJson?.optBoolean("on", false) ?: false,
+            stripWPerM = ledJson?.optDouble("wpm", 9.6) ?: 9.6,
+            driverW = ledJson?.optDouble("driverW", 100.0) ?: 100.0,
+            rollM = ledJson?.optDouble("roll", 5.0) ?: 5.0,
+            sparePercent = ledJson?.optInt("spare", 10) ?: 10
+        )
         val outlineArr = o.optJSONArray("outline")
         val outline = outlineArr?.let { a ->
             (0 until a.length()).map { i ->
@@ -219,7 +346,9 @@ class Store(context: Context) {
             xCm = o.optInt("x", 0),
             yCm = o.optInt("y", 0),
             parentId = o.optString("parent", "").ifBlank { null },
-            deductFromParent = o.optBoolean("deduct", true)
+            deductFromParent = o.optBoolean("deduct", true),
+            obstacles = obstacles,
+            led = led
         )
     }
 

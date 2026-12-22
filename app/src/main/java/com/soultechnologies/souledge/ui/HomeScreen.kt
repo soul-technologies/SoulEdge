@@ -58,7 +58,8 @@ fun HomeScreen(
     onOpenProject: (Project) -> Unit,
     onProjects: () -> Unit,
     onPrices: () -> Unit,
-    onAbout: () -> Unit
+    onAbout: () -> Unit,
+    onTemplates: () -> Unit = {}
 ) {
     val last = state.projects.firstOrNull()
     val totalArea = state.projects.sumOf { p -> p.rooms.sumOf { Calc.area(it) } }
@@ -223,6 +224,15 @@ fun HomeScreen(
                     onAbout
                 )
             }
+
+            Spacer(Modifier.height(12.dp))
+            ToolCard(
+                Modifier.fillMaxWidth(),
+                tr("قوالب جاهزة", "Ready layouts"),
+                tr("ابدأ من شقة نموذجية بدل ما ترسم من الصفر", "Start from a typical flat instead of drawing from zero"),
+                Icons.Filled.Add,
+                onTemplates
+            )
 
             Spacer(Modifier.height(30.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

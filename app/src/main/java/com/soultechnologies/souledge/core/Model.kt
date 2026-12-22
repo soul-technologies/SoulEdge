@@ -26,15 +26,60 @@ enum class Suspension { JANSH, TISH_SET }
 
 data class Pt(val xCm: Double, val yCm: Double)
 
+/**
+ * A door or a window. It is drawn on the wall it belongs to: [offsetCm] is where
+ * it starts along that wall, so the plan shows a real opening instead of a number
+ * in a list, and the quantities follow the same area.
+ */
 data class Opening(
     val id: String,
     val widthCm: Int,
     val heightCm: Int,
     val count: Int = 1,
-    val door: Boolean = true
+    val door: Boolean = true,
+    /** Where it starts along the wall, from the wall's first corner. */
+    val offsetCm: Int = 0,
+    /** Which face of the shape it sits on: 0 is the long face the plan draws first. */
+    val side: Int = 0
 ) {
     val areaM2: Double get() = (widthCm / 100.0) * (heightCm / 100.0) * count
 }
+
+/**
+ * A column, a beam or anything solid standing inside the room. It is drawn on the
+ * plan, and its area comes off the ceiling only when he flips [deduct]: a column
+ * the boards run around is not the same as a bulkhead he still boards over.
+ */
+data class Obstacle(
+    val id: String,
+    val name: String = "",
+    val xCm: Int = 0,
+    val yCm: Int = 0,
+    val wCm: Int = 40,
+    val hCm: Int = 40,
+    /** His switch. Off means it is only drawn and nothing is taken off. */
+    val deduct: Boolean = false,
+    /** A column stands up through the ceiling; a beam hangs under it. */
+    val column: Boolean = true
+) {
+    val areaM2: Double get() = (wCm / 100.0) * (hCm / 100.0)
+}
+
+/**
+ * The LED strip and the drivers a light cove needs. Off until he says so, and
+ * every number here is his: the app proposes, it never decides.
+ */
+data class LedSpec(
+    val enabled: Boolean = false,
+    /** Watts per metre of the strip he buys. */
+    val stripWPerM: Double = 9.6,
+    /** What one driver carries, in watts. */
+    val driverW: Double = 100.0,
+    /** The strip is sold in rolls of this length. */
+    val rollM: Double = 5.0,
+    /** How much extra strip to buy. His number. */
+    val sparePercent: Int = 10
+)
 
 /** Sale lengths of the steel profiles, editable because Knauf Egypt sells 4 m as well as 3 m. */
 data class ProfileLengths(
@@ -92,7 +137,11 @@ data class Room(
      * false means it is counted on its own. Default is the deducted reading,
      * because a cove inside a ceiling means fewer flat boards there.
      */
-    val deductFromParent: Boolean = true
+    val deductFromParent: Boolean = true,
+    /** Columns and beams drawn inside this shape. Each one has its own switch. */
+    val obstacles: List<Obstacle> = emptyList(),
+    /** LED strip and drivers for a light cove. Off until he turns it on. */
+    val led: LedSpec = LedSpec()
 ) {
     val faces: Int get() = type.faces
 
@@ -139,6 +188,8 @@ object MaterialKeys {
     const val COMPOUND = "compound"
     const val INSULATION = "insulation"
     const val BATANIA = "batania"
+    const val LED_STRIP = "led_strip"
+    const val LED_DRIVER = "led_driver"
 
     fun boardKey(thicknessMm: Double): String = if (thicknessMm <= 10.0) BOARD_95 else BOARD_125
 }

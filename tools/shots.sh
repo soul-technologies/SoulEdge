@@ -67,5 +67,13 @@ shot 3d2 3d2
 shot quote quote
 shot prices prices
 shot about about
+shot templates templates
+shot cutting cutting
+shot client client
+shot columns columns
+shot grid grid
+shot photo photo
+shot scale scale
+shot led led
 adb shell am force-stop $PKG
 ls -l shots

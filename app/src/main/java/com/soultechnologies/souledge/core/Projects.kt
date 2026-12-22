@@ -1,16 +1,77 @@
 package com.soultechnologies.souledge.core
 
+/**
+ * A photo of the job: the room before the boards, the plan he measured, a detail.
+ * The file lives in the app's own folder, so it survives the gallery app clearing
+ * a cache and it goes wherever the job goes.
+ */
+data class ProjectPhoto(
+    val id: String,
+    val path: String,
+    val caption: String = "",
+    val addedMs: Long = System.currentTimeMillis()
+)
+
+/** A note he types on the job: what the customer asked for, what to bring next time. */
+data class ProjectNote(
+    val id: String,
+    val text: String,
+    val addedMs: Long = System.currentTimeMillis()
+)
+
+/**
+ * A photo put under the drawing: he photographs the room or a printed plan and
+ * draws on top of it. [cmPerPx] is the scale, and it stays 0 until he measures
+ * one known length on the photo - the app does not guess a scale.
+ */
+data class Backdrop(
+    val path: String,
+    val pixelWidth: Int = 0,
+    val pixelHeight: Int = 0,
+    /** Centimetres per photo pixel. 0 means not measured yet. */
+    val cmPerPx: Double = 0.0,
+    /** The two points he marked on the photo, in photo pixels, and the real length between them. */
+    val refAX: Double = 0.0,
+    val refAY: Double = 0.0,
+    val refBX: Double = 0.0,
+    val refBY: Double = 0.0,
+    val refCm: Double = 0.0
+) {
+    val measured: Boolean get() = cmPerPx > 0.0
+
+    /** What the photo covers on the plan, in centimetres. */
+    val worldWCm: Double get() = pixelWidth * cmPerPx
+    val worldHCm: Double get() = pixelHeight * cmPerPx
+
+    companion object {
+        /** Before he measures: a photo is drawn at 1 px = 0.5 cm and says so. */
+        const val GUESS_CM_PER_PX = 0.5
+    }
+}
+
 /** A saved job: its rooms, the customer, and what the customer paid. */
 data class Project(
     val id: String,
     val name: String,
     val customer: String = "",
+    /** The customer's phone, kept with the job so the quote can be sent without looking it up. */
+    val customerPhone: String = "",
+    /** The site address, kept with the job. */
+    val customerAddress: String = "",
     val dateMs: Long = System.currentTimeMillis(),
     val rooms: List<Room> = emptyList(),
     val marginPercent: Int = 25,
     val paid: Double = 0.0,
     /** Quantities the contractor changed by hand, keyed by takeoff line. His numbers, not ours. */
-    val overrides: Map<String, Int> = emptyMap()
+    val overrides: Map<String, Int> = emptyMap(),
+    /** Photos of the job. */
+    val photos: List<ProjectPhoto> = emptyList(),
+    /** Notes on the job. */
+    val notes: List<ProjectNote> = emptyList(),
+    /** A photo put under the drawing, when he wants to draw over one. */
+    val backdrop: Backdrop? = null,
+    /** The template this job started from, so the screen can say where it came from. */
+    val templateId: String? = null
 ) {
     /** Every shape's takeoff, with what is nested inside it taken off first. */
     val takeoffs: List<Takeoff> get() = Calc.projectTakeoffs(rooms)
@@ -34,4 +95,10 @@ data class Project(
     fun profit(prices: Prices): Double = quote(prices) - cost(prices)
 
     fun balance(prices: Prices): Double = quote(prices) - paid
+
+    /** The customer's line as one string, for the quote and the client page. */
+    val customerLine: String
+        get() = listOf(customer, customerPhone, customerAddress)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
 }
