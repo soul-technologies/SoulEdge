@@ -33,3 +33,6 @@ jobs:
 
       - name: Unit tests
         run: bash ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Compile the device test
+        run: bash ./gradlew :app:assembleDebugAndroidTest --no-daemon --console=plain

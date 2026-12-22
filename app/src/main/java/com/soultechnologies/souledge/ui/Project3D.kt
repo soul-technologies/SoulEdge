@@ -110,6 +110,7 @@ fun Project3DView(
     val bendState = rememberUpdatedState(onBend)
     val editEndState = rememberUpdatedState(onEditEnd)
     val lastCornerState = rememberUpdatedState(lastCorner)
+    val dragTouch = remember { ShapeDragTouch(dragger) }
     var cornerIndex by remember { mutableStateOf(-1) }
     // The framing is frozen while his finger is down. Otherwise the scene reframes as
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
@@ -141,10 +142,7 @@ fun Project3DView(
                     Pick3D.groundPoint(
                         sc, renderer.yaw, renderer.pitch, renderer.zoom,
                         view.width, view.height, x, y, floorZ = planeState.value
-                    )?.takeIf { p ->
-                        Math.hypot(p.xCm - sc.centerX.toDouble(), p.yCm - sc.centerY.toDouble()) <=
-                            sc.radius * 3.0
-                    }
+                    )
                 } else null
             },
             moveBy = { dx, dy -> moveByState.value(dx, dy) }
@@ -197,7 +195,7 @@ fun Project3DView(
                     slopPassed = false
                     dragScene = scene.value
                     dragSceneRef.set(scene.value)
-                    dragger.down(e.x, e.y)
+                    dragTouch.onTouch(v, e)
                     appliedX = 0.0
                     appliedY = 0.0
                     downGround = if (scene.value != null && v.width > 0 && v.height > 0) {
@@ -239,8 +237,7 @@ fun Project3DView(
                     if (moveState.value && e.pointerCount == 1 && !drawState.value &&
                         !scaleDetector.isInProgress
                     ) {
-                        dragger.move(e.x, e.y)
-                        if (dragger.dragging) {
+                        if (dragTouch.onTouch(v, e)) {
                             v.tag = floatArrayOf(e.x, e.y, last?.get(2) ?: e.x, last?.get(3) ?: e.y, 1f)
                             return@OnTouchListener true
                         }
@@ -325,7 +322,7 @@ fun Project3DView(
                     if (dragger.dragging && moveState.value) {
                         moveEndState.value()
                     }
-                    dragger.up()
+                    dragTouch.onTouch(v, e)
                     dragSceneRef.set(null)
                     dragScene = null
                     downGround = null

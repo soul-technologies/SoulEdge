@@ -61,6 +61,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+
+    // The gesture proof runs on a device: real MotionEvents into the real view.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }
 
 // The performance tests print their numbers; keep them in the CI log so the report

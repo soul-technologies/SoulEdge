@@ -641,7 +641,7 @@ private val Palette = listOf(
  * moving, the distance his finger has travelled, and the angle of that travel.
  */
 @Composable
-private fun buildReadout(
+internal fun buildReadout(
     room: Room?,
     movedX: Double,
     movedY: Double,
@@ -656,10 +656,18 @@ private fun buildReadout(
     val lines = ArrayList<String>(3)
     lines.add(Fmt.n0(w) + " × " + Fmt.n0(h) + " سم · " + Fmt.n1(Calc.area(room)) + " م²")
     if (dragging) {
-        val dist = Math.hypot(movedX, movedY)
-        val angle = Math.toDegrees(Math.atan2(movedY, movedX))
-        lines.add(tr("تحرّك " + Fmt.n0(dist) + " سم", "moved " + Fmt.n0(dist) + " cm"))
-        lines.add(tr("الزاوية " + Fmt.n0(angle) + "°", "angle " + Fmt.n0(angle) + "°"))
+        lines.add(
+            tr(
+                "تحرّك " + Readout.movedValue(movedX, movedY) + " سم",
+                "moved " + Readout.movedValue(movedX, movedY) + " cm"
+            )
+        )
+        lines.add(
+            tr(
+                "الزاوية " + Readout.angleValue(movedX, movedY) + "°",
+                "angle " + Readout.angleValue(movedX, movedY) + "°"
+            )
+        )
     } else if (drawing) {
         val pts = room.outline
         if (pts != null && pts.size >= 2) {
