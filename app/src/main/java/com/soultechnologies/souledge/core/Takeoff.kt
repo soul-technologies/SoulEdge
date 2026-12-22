@@ -368,6 +368,36 @@ object Calc {
             order = 1
         )
 
+        // ---------- التفاصيل ----------
+        room.details.forEachIndexed { i, d ->
+            val m2 = Details.areaM2(room, d)
+            if (m2 > 0.0) {
+                val boardCount = m2 / room.boardSize.areaM2
+                add(
+                    key = "detail-$i",
+                    nameAr = Details.nameAr(d.kind),
+                    nameEn = Details.nameEn(d.kind),
+                    unitAr = "لوح",
+                    unitEn = "boards",
+                    raw = boardCount,
+                    pack = 1.0,
+                    saleAr = "لوح",
+                    saleEn = "board",
+                    priceKey = MaterialKeys.boardKey(room.boardThicknessMm),
+                    steps = Details.steps(room, d) + Step(
+                        "ألواح",
+                        "Boards",
+                        "${Fmt.n2(m2)} ÷ ${Fmt.n2(room.boardSize.areaM2)} = ${Fmt.n2(boardCount)}",
+                        "لوح",
+                        "boards"
+                    ) + wasteStep(boardCount, "لوح", "boards"),
+                    ownAr = "مقاسات التفصيلة أرقامك أنت",
+                    ownEn = "The detail's sizes are your numbers",
+                    order = 60 + i
+                )
+            }
+        }
+
         // ---------- بيت نور ----------
         if (room.type == WorkType.LIGHT_COVE) {
             val bandW = room.coveBandCm / 100.0

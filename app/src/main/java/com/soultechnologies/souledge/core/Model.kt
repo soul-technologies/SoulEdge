@@ -159,7 +159,9 @@ data class Room(
     /** Stepped: one step's width across the run. */
     val stepWidthCm: Int = 100,
     /** Stepped: how much deeper each step goes than the one before it. */
-    val stepDepthCm: Int = 40
+    val stepDepthCm: Int = 40,
+    /** The detail pieces he added to this shape, each from his own numbers. */
+    val details: List<Detail> = emptyList()
 ) {
     val faces: Int get() = type.faces
 

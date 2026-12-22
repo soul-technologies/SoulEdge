@@ -3,6 +3,8 @@ package com.soultechnologies.souledge.data
 import android.content.Context
 import com.soultechnologies.souledge.core.Backdrop
 import com.soultechnologies.souledge.core.BoardSize
+import com.soultechnologies.souledge.core.Detail
+import com.soultechnologies.souledge.core.DetailKind
 import com.soultechnologies.souledge.core.LedSpec
 import com.soultechnologies.souledge.core.Obstacle
 import com.soultechnologies.souledge.core.Opening
@@ -212,6 +214,19 @@ class Store(context: Context) {
                     .put("column", it.column)
             )
         }
+        val details = JSONArray()
+        r.details.forEach {
+            details.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("kind", it.kind.name)
+                    .put("edge", it.edge)
+                    .put("w", it.widthCm)
+                    .put("drop", it.dropCm)
+                    .put("levels", it.levels)
+                    .put("door", it.doorCm)
+            )
+        }
         val outline = r.outline?.let { pts ->
             val a = JSONArray()
             pts.forEach { a.put(JSONArray().put(it.xCm).put(it.yCm)) }
@@ -259,6 +274,7 @@ class Store(context: Context) {
             .put("stepW", r.stepWidthCm)
             .put("stepD", r.stepDepthCm)
             .put("obstacles", obstacles)
+            .put("details", details)
             .put(
                 "led",
                 JSONObject()
@@ -297,6 +313,20 @@ class Store(context: Context) {
                 hCm = j.optInt("h", 40),
                 deduct = j.optBoolean("deduct", false),
                 column = j.optBoolean("column", true)
+            )
+        }
+        val detailsArr = o.optJSONArray("details") ?: JSONArray()
+        val details = (0 until detailsArr.length()).map {
+            val j = detailsArr.getJSONObject(it)
+            Detail(
+                id = j.optString("id", "det-$it"),
+                kind = runCatching { DetailKind.valueOf(j.optString("kind")) }
+                    .getOrDefault(DetailKind.COVE),
+                edge = j.optInt("edge", 0),
+                widthCm = j.optInt("w", 60),
+                dropCm = j.optInt("drop", 20),
+                levels = j.optInt("levels", 2),
+                doorCm = j.optInt("door", 90)
             )
         }
         val ledJson = o.optJSONObject("led")
@@ -362,7 +392,8 @@ class Store(context: Context) {
             sweepDeg = o.optInt("sweep", 90),
             stepCount = o.optInt("steps", 3),
             stepWidthCm = o.optInt("stepW", 100),
-            stepDepthCm = o.optInt("stepD", 40)
+            stepDepthCm = o.optInt("stepD", 40),
+            details = details
         )
     }
 

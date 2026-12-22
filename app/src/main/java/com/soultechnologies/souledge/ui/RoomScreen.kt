@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.AppState
 import com.soultechnologies.souledge.core.BoardSize
 import com.soultechnologies.souledge.core.Calc
+import com.soultechnologies.souledge.core.DetailKind
+import com.soultechnologies.souledge.core.Details
 import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.MaterialKeys
 import com.soultechnologies.souledge.core.Opening
@@ -175,6 +177,11 @@ fun RoomScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                DetailsCard(room = room, onChange = { update(it) })
                 Spacer(Modifier.height(14.dp))
             }
 
@@ -1268,3 +1275,141 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
         }
     }
 }
+
+/**
+ * The detail pieces on this shape: a cove on an edge, a tightened centre, stacked
+ * steps, or a partition with a door. Each one adds its own line to the takeoff,
+ * and every number in it is his.
+ */
+@Composable
+private fun DetailsCard(room: Room, onChange: (Room) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                tr("تفاصيل الشكل", "Details on this shape"),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextHi
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    "كل تفصيلة بتزيد سطر في الحصر بحسابها، والمقاسات كلها برقمك.",
+                    "Each detail adds its own takeoff line, and every size in it is your number."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DetailKind.entries.forEach { k ->
+                    Pill(text = "+ " + detailName(k), selected = false) {
+                        onChange(room.copy(details = room.details + Details.fresh(k, room.details.size)))
+                    }
+                }
+            }
+            if (room.details.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("مفيش تفاصيل على الشكل ده.", "No details on this shape."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+            }
+            room.details.forEachIndexed { i, d ->
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        detailName(d.kind),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextHi,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        Fmt.n2(Details.areaM2(room, d)) + " م²",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mint
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        tr("امسح", "Remove"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Bad,
+                        modifier = Modifier.clickable {
+                            onChange(room.copy(details = room.details.filterIndexed { j, _ -> j != i }))
+                        }
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (d.kind) {
+                        DetailKind.COVE, DetailKind.PARTITION_DOOR -> {
+                            NumField(
+                                tr("الحرف", "Edge"),
+                                d.edge,
+                                "",
+                                Modifier.weight(1f),
+                                hint = tr("٠ أعلى، ١ يمين، ٢ تحت، ٣ شمال", "0 top, 1 right, 2 bottom, 3 left")
+                            ) { v ->
+                                val next = room.details.toMutableList()
+                                next[i] = d.copy(edge = v.coerceIn(0, 11))
+                                onChange(room.copy(details = next))
+                            }
+                            NumField(
+                                tr(
+                                    if (d.kind == DetailKind.PARTITION_DOOR) "ارتفاع الفاصل" else "عرض الكوفة",
+                                    if (d.kind == DetailKind.PARTITION_DOOR) "Partition height" else "Cove width"
+                                ),
+                                d.widthCm,
+                                "سم",
+                                Modifier.weight(1f)
+                            ) { v ->
+                                val next = room.details.toMutableList()
+                                next[i] = d.copy(widthCm = v.coerceAtLeast(1))
+                                onChange(room.copy(details = next))
+                            }
+                            if (d.kind == DetailKind.PARTITION_DOOR) {
+                                NumField(tr("عرض الباب", "Door width"), d.doorCm, "سم", Modifier.weight(1f)) { v ->
+                                    val next = room.details.toMutableList()
+                                    next[i] = d.copy(doorCm = v.coerceAtLeast(0))
+                                    onChange(room.copy(details = next))
+                                }
+                            }
+                        }
+                        DetailKind.TIGHT_CENTRE -> NumField(
+                            tr("التضييق من كل ناحية", "Pulled in on each side"),
+                            d.widthCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { v ->
+                            val next = room.details.toMutableList()
+                            next[i] = d.copy(widthCm = v.coerceAtLeast(1))
+                            onChange(room.copy(details = next))
+                        }
+                        DetailKind.STEPPED_DECOR -> {
+                            NumField(tr("عدد الدرجات", "Steps"), d.levels, "درجة", Modifier.weight(1f)) { v ->
+                                val next = room.details.toMutableList()
+                                next[i] = d.copy(levels = v.coerceIn(1, 10))
+                                onChange(room.copy(details = next))
+                            }
+                            NumField(tr("ارتفاع الدرجة", "Step drop"), d.dropCm, "سم", Modifier.weight(1f)) { v ->
+                                val next = room.details.toMutableList()
+                                next[i] = d.copy(dropCm = v.coerceAtLeast(1))
+                                onChange(room.copy(details = next))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun detailName(k: DetailKind): String = tr(Details.nameAr(k), Details.nameEn(k))
