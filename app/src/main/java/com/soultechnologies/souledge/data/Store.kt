@@ -349,7 +349,7 @@ class Store(context: Context) {
             .put("stepD", r.stepDepthCm)
             .put("obstacles", obstacles)
             .put("details", details)
-            .apply { colorArgb?.let { put("color", it) } }
+            .apply { r.colorArgb?.let { put("color", it) } }
             .put(
                 "led",
                 JSONObject()

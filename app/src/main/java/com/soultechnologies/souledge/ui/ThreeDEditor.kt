@@ -380,8 +380,8 @@ private fun SelectedPanel(
         // What it sits inside.
         Text(tr("جوّه", "Inside"), style = MaterialTheme.typography.labelSmall, color = TextLow)
         Spacer(Modifier.height(6.dp))
+        val holders = project.rooms.filter { it.id != room.id && Layout.inside(room, it) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val holders = project.rooms.filter { it.id != room.id && Layout.inside(room, it) }
             Pill(text = tr("بره", "Outside"), selected = room.parentId == null) { onParent(null) }
             holders.forEach { h ->
                 Pill(
