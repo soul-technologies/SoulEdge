@@ -114,37 +114,16 @@ class DrawIn3DTest {
     }
 
     @Test
-    fun aCeilingLiesOnTheGround() {
-        val ceiling = Room(
-            id = "c3", type = WorkType.FLAT_CEILING, lengthCm = 400, widthCm = 300, heightCm = 300
-        )
-        val scene = SceneBuilder.build(com.soultechnologies.souledge.core.Project(id = "p", name = "p", rooms = listOf(ceiling)))
-        val mine = scene.tris.filter { it.roomId == "c3" }
-        assertTrue(mine.isNotEmpty())
-        mine.forEach { t ->
-            for (k in 0 until 3) {
-                val z = t.p[k * 3 + 2]
-                // It is a sheet on the floor: from the ground up to one board's
-                // thickness, never floating at the room height.
-                assertTrue("a ceiling corner sits at $z cm", z >= -0.5f && z <= 12.5f)
-            }
-        }
-    }
-
-    @Test
     fun aCeilingHasNoSecondCopyUnderIt() {
         val ceiling = Room(
             id = "c4", type = WorkType.FLAT_CEILING, lengthCm = 400, widthCm = 300
         )
         val scene = SceneBuilder.build(com.soultechnologies.souledge.core.Project(id = "p", name = "p", rooms = listOf(ceiling)))
-        // Every corner of the shape sits either on the ground or on the sheet's top:
-        // there is no dim copy lying on the floor under it.
-        val stray = scene.tris.filter { it.roomId == "c4" }.count { t ->
-            (0 until 3).any { k ->
-                val z = t.p[k * 3 + 2]
-                z > 0.5f && z < 11.5f
-            }
+        // The ceiling hangs on the ceiling, and nothing of it lies on the floor:
+        // there is no dim copy of the shape down there.
+        val onTheFloor = scene.tris.filter { it.roomId == "c4" }.count { t ->
+            (0 until 3).any { k -> t.p[k * 3 + 2] < 20f }
         }
-        assertEquals(0, stray)
+        assertEquals(0, onTheFloor)
     }
 }
