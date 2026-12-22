@@ -117,7 +117,14 @@ fun EditorScreen(
 ) {
     val project = state.working ?: return
     val rooms = project.rooms
-    var selected by remember { mutableIntStateOf(if (selectFirst && rooms.isNotEmpty()) 0 else -1) }
+    // A screenshot or a deep link lands on the shape that sits inside another one,
+    // so the nesting switch is the first thing on screen.
+    var selected by remember {
+        mutableIntStateOf(
+            if (!selectFirst || rooms.isEmpty()) -1
+            else rooms.indexOfFirst { it.parentId != null }.let { if (it >= 0) it else 0 }
+        )
+    }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }

@@ -79,7 +79,14 @@ fun RoomScreen(
 ) {
     val project = state.working ?: return
     val room = project.rooms.getOrNull(index) ?: return
-    val takeoff = remember(room) { Calc.takeoff(room) }
+    // The same takeoff the project uses: a shape with something nested inside it
+    // bills its own area minus what he asked to deduct, here too.
+    val takeoff = remember(room, project.rooms) {
+        val off = Calc.deduction(room, project.rooms)
+        val label = Calc.children(project.rooms, room).filter { it.deductFromParent }
+            .joinToString("، ") { it.name.ifBlank { "شكل" } }
+        Calc.takeoff(room, Calc.netArea(room, project.rooms), off, label.ifBlank { null })
+    }
     var expanded by remember { mutableStateOf(false) }
     val build = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
