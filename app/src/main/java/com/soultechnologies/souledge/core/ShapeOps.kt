@@ -1,0 +1,216 @@
+package com.soultechnologies.souledge.core
+
+import com.soultechnologies.souledge.core.bool.PolygonBoolean
+
+/**
+ * The drawing helpers, as arithmetic on his own outline.
+ *
+ * Nothing here is a preset and nothing rounds to a box: every result is read off the
+ * points he drew, so the area and the quantities that follow are his numbers.
+ */
+object ShapeOps {
+
+    /** Which way a mirror line runs. */
+    enum class Axis { VERTICAL, HORIZONTAL }
+
+    /** The box a list of points occupies. */
+    fun box(pts: List<Pt>): BoxCm {
+        if (pts.isEmpty()) return BoxCm(0.0, 0.0, 100.0, 100.0)
+        return BoxCm(
+            pts.minOf { it.xCm },
+            pts.minOf { it.yCm },
+            pts.maxOf { it.xCm },
+            pts.maxOf { it.yCm }
+        )
+    }
+
+    /**
+     * The other half of a shape he drew half of. The mirror line runs through the
+     * middle of what he drew, so the result sits next to it and the two halves meet.
+     */
+    fun mirror(outline: List<Pt>, axis: Axis): List<Pt> {
+        if (outline.isEmpty()) return outline
+        val b = box(outline)
+        return outline.map { p ->
+            when (axis) {
+                Axis.VERTICAL -> Pt(b.minX + b.maxX - p.xCm, p.yCm)
+                Axis.HORIZONTAL -> Pt(p.xCm, b.minY + b.maxY - p.yCm)
+            }
+        }
+    }
+
+    /**
+     * [count] copies placed evenly between two points, with an inset from each end.
+     * One copy lands in the middle; more than one spreads them with equal gaps, so a
+     * row of spots along a wall is even by arithmetic, not by eye.
+     */
+    fun evenlyAlong(a: Pt, b: Pt, count: Int, insetCm: Double = 0.0): List<Pt> {
+        if (count <= 0) return emptyList()
+        val dx = b.xCm - a.xCm
+        val dy = b.yCm - a.yCm
+        val len = Math.hypot(dx, dy)
+        if (len < 1e-9) return List(count) { a }
+        val ux = dx / len
+        val uy = dy / len
+        val inset = insetCm.coerceIn(0.0, len / 2.0)
+        val from = Pt(a.xCm + ux * inset, a.yCm + uy * inset)
+        val to = Pt(b.xCm - ux * inset, b.yCm - uy * inset)
+        if (count == 1) return listOf(Pt((from.xCm + to.xCm) / 2.0, (from.yCm + to.yCm) / 2.0))
+        val span = Math.hypot(to.xCm - from.xCm, to.yCm - from.yCm)
+        return (0 until count).map { i ->
+            val t = i.toDouble() / (count - 1).toDouble()
+            Pt(from.xCm + ux * span * t, from.yCm + uy * span * t)
+        }
+    }
+
+    /** The shortest distance between two outlines, in centimetres. Zero when they touch. */
+    fun distance(a: List<Pt>, b: List<Pt>): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        if (a.size == 1 && b.size == 1) {
+            return Math.hypot(b[0].xCm - a[0].xCm, b[0].yCm - a[0].yCm)
+        }
+        var best = Double.MAX_VALUE
+        for (i in a.indices) {
+            val a1 = a[i]
+            val a2 = a[(i + 1) % a.size]
+            for (j in b.indices) {
+                val b1 = b[j]
+                val b2 = b[(j + 1) % b.size]
+                val d = segmentDistance(a1, a2, b1, b2)
+                if (d < best) best = d
+            }
+        }
+        return if (best == Double.MAX_VALUE) 0.0 else best
+    }
+
+    /**
+     * The same outline with every corner rounded to [radiusCm]. A corner is cut back
+     * along both of its sides and bridged with a short arc, so the shape keeps his
+     * sizes and loses only the sharp point. The radius is clamped to half of the
+     * shorter side at that corner: a corner cannot eat the side it stands on.
+     */
+    fun rounded(outline: List<Pt>, radiusCm: Double, steps: Int = 8): List<Pt> {
+        if (outline.size < 3 || radiusCm <= 0.0) return outline
+        val out = ArrayList<Pt>(outline.size * (steps + 1))
+        val n = outline.size
+        for (i in 0 until n) {
+            val prev = outline[(i - 1 + n) % n]
+            val here = outline[i]
+            val next = outline[(i + 1) % n]
+            val toPrev = Math.hypot(here.xCm - prev.xCm, here.yCm - prev.yCm)
+            val toNext = Math.hypot(next.xCm - here.xCm, next.yCm - here.yCm)
+            val r = minOf(radiusCm, toPrev / 2.0, toNext / 2.0)
+            if (r <= 1e-9) {
+                out.add(here)
+                continue
+            }
+            val ux1 = (prev.xCm - here.xCm) / toPrev
+            val uy1 = (prev.yCm - here.yCm) / toPrev
+            val ux2 = (next.xCm - here.xCm) / toNext
+            val uy2 = (next.yCm - here.yCm) / toNext
+            val p1 = Pt(here.xCm + ux1 * r, here.yCm + uy1 * r)
+            val p2 = Pt(here.xCm + ux2 * r, here.yCm + uy2 * r)
+            // A quadratic through the two cut points, pulled towards the corner, reads
+            // as a round corner at drawing size without inventing a bigger shape.
+            for (s in 0..steps) {
+                val t = s.toDouble() / steps.toDouble()
+                val mt = 1.0 - t
+                val x = mt * mt * p1.xCm + 2 * mt * t * here.xCm + t * t * p2.xCm
+                val y = mt * mt * p1.yCm + 2 * mt * t * here.yCm + t * t * p2.yCm
+                out.add(Pt(x, y))
+            }
+        }
+        return out
+    }
+
+    /**
+     * Cuts a shape in two along the line through [p1] and [p2]. The two pieces come
+     * back as outlines, and their areas add up to the original because both are cut
+     * from it by the same boolean, not drawn by hand.
+     */
+    fun split(outline: List<Pt>, p1: Pt, p2: Pt): List<List<Pt>> {
+        if (outline.size < 3) return listOf(outline)
+        val dx = p2.xCm - p1.xCm
+        val dy = p2.yCm - p1.yCm
+        val len = Math.hypot(dx, dy)
+        if (len < 1e-9) return listOf(outline)
+        // Far enough to cover the shape wherever it sits relative to the line.
+        val b = box(outline)
+        val reach = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) * 4.0 + 100.0
+        val ux = dx / len
+        val uy = dy / len
+        val nx = -uy
+        val ny = ux
+        val a1 = Pt(p1.xCm - ux * reach, p1.yCm - uy * reach)
+        val a2 = Pt(p1.xCm + ux * reach, p1.yCm + uy * reach)
+        val sideOne = listOf(
+            Pt(a1.xCm - nx * reach, a1.yCm - ny * reach),
+            Pt(a2.xCm - nx * reach, a2.yCm - ny * reach),
+            a2,
+            a1
+        )
+        val sideTwo = listOf(
+            Pt(a1.xCm + nx * reach, a1.yCm + ny * reach),
+            Pt(a2.xCm + nx * reach, a2.yCm + ny * reach),
+            a2,
+            a1
+        )
+        val out = ArrayList<List<Pt>>(2)
+        listOf(sideOne, sideTwo).forEach { half ->
+            try {
+                val res = PolygonBoolean.difference(toBool(outline), toBool(half))
+                res.polygons.forEach { poly ->
+                    if (poly.outer.size >= 3) out.add(poly.outer.map { Pt(it.x, it.y) })
+                }
+            } catch (e: com.soultechnologies.souledge.core.bool.GeometryOverlayException) {
+                // The boundary could not be closed. He gets nothing rather than half a
+                // shape: a piece with a missing area would go straight into his price.
+                return listOf(outline)
+            }
+        }
+        return if (out.isEmpty()) listOf(outline) else out
+    }
+
+    /** The area of an outline, by the shoelace rule, in square centimetres. */
+    fun area(outline: List<Pt>): Double {
+        if (outline.size < 3) return 0.0
+        var s = 0.0
+        for (i in outline.indices) {
+            val a = outline[i]
+            val b = outline[(i + 1) % outline.size]
+            s += a.xCm * b.yCm - b.xCm * a.yCm
+        }
+        return Math.abs(s) / 2.0
+    }
+
+    private fun toBool(pts: List<Pt>): com.soultechnologies.souledge.core.bool.Polygon =
+        com.soultechnologies.souledge.core.bool.Polygon(pts.map { com.soultechnologies.souledge.core.bool.Pt(it.xCm, it.yCm) })
+
+    private fun cross(ax: Double, ay: Double, bx: Double, by: Double) = ax * by - ay * bx
+
+    private fun pointSegment(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
+        val vx = bx - ax
+        val vy = by - ay
+        val wx = px - ax
+        val wy = py - ay
+        val vv = vx * vx + vy * vy
+        val t = if (vv <= 1e-12) 0.0 else ((wx * vx + wy * vy) / vv).coerceIn(0.0, 1.0)
+        return Math.hypot(px - (ax + vx * t), py - (ay + vy * t))
+    }
+
+    private fun segmentDistance(a1: Pt, a2: Pt, b1: Pt, b2: Pt): Double {
+        val d1 = cross(a2.xCm - a1.xCm, a2.yCm - a1.yCm, b1.xCm - a1.xCm, b1.yCm - a1.yCm)
+        val d2 = cross(a2.xCm - a1.xCm, a2.yCm - a1.yCm, b2.xCm - a1.xCm, b2.yCm - a1.yCm)
+        val d3 = cross(b2.xCm - b1.xCm, b2.yCm - b1.yCm, a1.xCm - b1.xCm, a1.yCm - b1.yCm)
+        val d4 = cross(b2.xCm - b1.xCm, b2.yCm - b1.yCm, a2.xCm - b1.xCm, a2.yCm - b1.yCm)
+        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+            return 0.0
+        }
+        return minOf(
+            pointSegment(a1.xCm, a1.yCm, b1.xCm, b1.yCm, b2.xCm, b2.yCm),
+            pointSegment(a2.xCm, a2.yCm, b1.xCm, b1.yCm, b2.xCm, b2.yCm),
+            pointSegment(b1.xCm, b1.yCm, a1.xCm, a1.yCm, a2.xCm, a2.yCm),
+            pointSegment(b2.xCm, b2.yCm, a1.xCm, a1.yCm, a2.xCm, a2.yCm)
+        )
+    }
+}
