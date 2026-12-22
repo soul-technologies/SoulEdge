@@ -1,6 +1,5 @@
 package com.soultechnologies.souledge
 
-import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.opengl.GLSurfaceView
@@ -8,7 +7,6 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNotNull
@@ -36,10 +34,14 @@ class MidDragShotTest {
         val intent = Intent(ctx, MainActivity::class.java)
             .putExtra("shot", "3dsel")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        // startActivitySync returns as soon as the activity exists; ActivityScenario's
+        // idle-wait can sit forever on a screen that keeps drawing, which is exactly
+        // what the 3D view does.
+        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(intent)
+        try {
             var gl: View? = null
-            scenario.onActivity { a: MainActivity ->
-                gl = findGl(a.window.decorView)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                gl = findGl(activity.window.decorView)
             }
             val view = gl
             assertNotNull("the 3D view must be on screen", view)
@@ -51,7 +53,7 @@ class MidDragShotTest {
             val h = view.height.toFloat()
             val cx = w * 0.5f
             val cy = h * 0.55f
-            scenario.onActivity {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 dispatch(view, MotionEvent.ACTION_DOWN, cx, cy, 0)
                 dispatch(view, MotionEvent.ACTION_MOVE, cx + 20f, cy, 40)
                 dispatch(view, MotionEvent.ACTION_MOVE, cx + 140f, cy + 40f, 90)
@@ -59,7 +61,7 @@ class MidDragShotTest {
             // The readout is drawn from the same frame; give Compose one beat to show it.
             SystemClock.sleep(600)
             val during = shot()
-            scenario.onActivity {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 dispatch(view, MotionEvent.ACTION_UP, cx + 140f, cy + 40f, 140)
             }
 
@@ -74,6 +76,8 @@ class MidDragShotTest {
                 "the screen must change while the finger is down, or the picture proves nothing",
                 !samePixels(before, during)
             )
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
