@@ -14,7 +14,7 @@ import org.junit.Test
 class ShapeDragTest {
 
     /** A flat plan: one screen pixel is one centimetre, so the numbers are checkable. */
-    private fun flat(p: Pt): Pt = Pt(p.xCm, p.yCm)
+    private fun flat(x: Float, y: Float): Pt = Pt(x.toDouble(), y.toDouble())
 
     private class Recorder {
         var x = 0.0
