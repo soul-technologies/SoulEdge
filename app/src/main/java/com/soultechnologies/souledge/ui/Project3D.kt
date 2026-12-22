@@ -112,6 +112,12 @@ fun Project3DView(
     // the shape moves, the same pixel maps to a new centimetre, and the shape runs
     // away from his finger.
     var dragScene by remember { mutableStateOf<Scene?>(null) }
+    // Where his finger first touched the ground, and how much has been applied so
+    // far. The movement is always measured from that first point, so no single bad
+    // frame can compound into a shape that runs away.
+    var downGround by remember { mutableStateOf<Pt?>(null) }
+    var appliedX by remember { mutableStateOf(0.0) }
+    var appliedY by remember { mutableStateOf(0.0) }
     var bendSide by remember { mutableStateOf(-1) }
     val view = remember {
         GLSurfaceView(ctx).apply {
@@ -165,6 +171,14 @@ fun Project3DView(
                     cornerIndex = -1
                     bendSide = -1
                     dragScene = scene.value
+                    appliedX = 0.0
+                    appliedY = 0.0
+                    downGround = if (scene.value != null && v.width > 0 && v.height > 0) {
+                        Pick3D.groundPoint(
+                            scene.value!!, renderer.yaw, renderer.pitch, renderer.zoom,
+                            v.width, v.height, e.x, e.y, floorZ = planeState.value
+                        )
+                    } else null
                     val sc = scene.value
                     val gs = gripsState.value
                     if (sc != null && gs.isNotEmpty() && v.width > 0 && v.height > 0) {
@@ -264,8 +278,19 @@ fun Project3DView(
                                 sc, renderer.yaw, renderer.pitch, renderer.zoom,
                                 v.width, v.height, e.x, e.y, floorZ = planeState.value
                             )
-                            if (a != null && b != null) {
-                                moveByState.value(b.xCm - a.xCm, b.yCm - a.yCm)
+                            val start = downGround
+                            if (b != null && start != null) {
+                                // Measured from where he first touched, not from the
+                                // previous frame: the two agree, and this one cannot drift.
+                                val totalX = b.xCm - start.xCm
+                                val totalY = b.yCm - start.yCm
+                                val dx = totalX - appliedX
+                                val dy = totalY - appliedY
+                                if (dx != 0.0 || dy != 0.0) {
+                                    appliedX = totalX
+                                    appliedY = totalY
+                                    moveByState.value(dx, dy)
+                                }
                                 v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
                                 return@OnTouchListener true
                             }
@@ -293,6 +318,7 @@ fun Project3DView(
                         moveEndState.value()
                     }
                     dragScene = null
+                    downGround = null
                     if (last != null) {
                         val moved = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
                         val dragged = last[4] > 0f
