@@ -213,7 +213,7 @@ object SceneBuilder {
             val bl = c.blue
             // A dim footprint on the floor under each shape, so a ceiling reads as
             // the room it covers and the model stands on something.
-            addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f)
+            addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f, tris, room.id)
             if (room.type.isCeiling) {
                 if (nestedInCeiling) {
                     // The recess: a plate at its own height, with the band that
