@@ -62,3 +62,11 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// The performance tests print their numbers; keep them in the CI log so the report
+// can quote a measurement instead of an impression.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        showStandardStreams = true
+    }
+}
