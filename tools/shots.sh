@@ -46,7 +46,7 @@ echo "captured motion frames"
 shot home home
 # The room screen with its shape tools: scroll once so the tools are in the picture.
 adb shell am force-stop $PKG
-adb shell am start -W -n $PKG/.MainActivity --es shot room > /dev/null
+adb shell am start -W -n $PKG/.MainActivity --es shot takeoff > /dev/null
 sleep 4
 adb shell input swipe 540 1700 540 600 300
 sleep 2
