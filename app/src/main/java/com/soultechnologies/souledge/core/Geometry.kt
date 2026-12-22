@@ -87,7 +87,9 @@ object Geometry {
             val c = cos(step)
             val s = sin(step)
             val out = outline.toMutableList()
-            for (k in 1 until n) {
+            // Everything after the corner turns; the corner itself and everything
+            // before it stay exactly where they are.
+            for (k in 1 until n - 1) {
                 val idx = (i + k) % n
                 val dx = outline[idx].xCm - here.xCm
                 val dy = outline[idx].yCm - here.yCm
