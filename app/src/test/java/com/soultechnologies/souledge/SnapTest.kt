@@ -1,0 +1,86 @@
+package com.soultechnologies.souledge
+
+import com.soultechnologies.souledge.core.Pt
+import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.Snap
+import com.soultechnologies.souledge.core.WorkType
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * A finger is not a ruler. What he touches is pulled to the nearest thing worth
+ * attaching to, and the screen is told what it caught.
+ */
+class SnapTest {
+
+    private val room = Room(
+        id = "a", type = WorkType.FLAT_CEILING,
+        lengthCm = 400, widthCm = 300, xCm = 1000, yCm = 1000
+    )
+
+    @Test
+    fun aCornerBeatsEverything() {
+        val hit = Snap.nearest(listOf(room), 1403.0, 1002.0, toleranceCm = 10.0)
+        assertEquals(Snap.Kind.CORNER, hit.kind)
+        assertEquals(1400.0, hit.at.xCm, 1e-9)
+        assertEquals(1000.0, hit.at.yCm, 1e-9)
+        assertEquals("a", hit.sourceId)
+    }
+
+    @Test
+    fun theMiddleOfASideIsCaught() {
+        // Halfway along the top side of the room.
+        val hit = Snap.nearest(listOf(room), 1204.0, 1003.0, toleranceCm = 10.0)
+        assertEquals(Snap.Kind.MIDPOINT, hit.kind)
+        assertEquals(1200.0, hit.at.xCm, 1e-9)
+    }
+
+    @Test
+    fun anEdgeCatchesAPointAlongIt() {
+        val hit = Snap.nearest(listOf(room), 1300.0, 1004.0, toleranceCm = 10.0)
+        assertEquals(Snap.Kind.EDGE, hit.kind)
+        assertEquals(1300.0, hit.at.xCm, 1e-6)
+        assertEquals(1000.0, hit.at.yCm, 1e-6)
+    }
+
+    @Test
+    fun farFromEverythingTheGridTakesIt() {
+        val hit = Snap.nearest(listOf(room), 2004.0, 2003.0, toleranceCm = 10.0, gridCm = 50.0)
+        assertEquals(Snap.Kind.GRID, hit.kind)
+        assertEquals(2000.0, hit.at.xCm, 1e-9)
+        assertEquals(2000.0, hit.at.yCm, 1e-9)
+    }
+
+    @Test
+    fun withNothingInReachHisFingerIsBelieved() {
+        val hit = Snap.nearest(listOf(room), 2507.0, 2303.0, toleranceCm = 10.0)
+        assertEquals(Snap.Kind.FREE, hit.kind)
+        assertEquals(2507.0, hit.at.xCm, 1e-9)
+    }
+
+    @Test
+    fun theToleranceIsInCentimetresSoItShrinksWhenHeZoomsIn() {
+        // Two centimetres away: caught with a loose tolerance, free with a tight one.
+        assertEquals(Snap.Kind.CORNER, Snap.nearest(listOf(room), 1402.0, 1000.0, 3.0).kind)
+        assertEquals(Snap.Kind.EDGE, Snap.nearest(listOf(room), 1402.0, 1000.0, 0.5).kind)
+    }
+
+    @Test
+    fun aNearlySquareSideIsMadeSquare() {
+        val from = Pt(0.0, 0.0)
+        val nearly = Pt(300.0, 12.0)
+        val snapped = Snap.constrain45(from, nearly)
+        assertEquals(0.0, snapped.yCm, 1e-9)
+        // The length is kept: only the direction is corrected.
+        assertEquals(Math.hypot(300.0, 12.0), snapped.xCm, 1e-9)
+    }
+
+    @Test
+    fun aDeliberateAngleIsLeftAlone() {
+        val from = Pt(0.0, 0.0)
+        val at30 = Pt(Math.cos(Math.toRadians(30.0)) * 100, Math.sin(Math.toRadians(30.0)) * 100)
+        val out = Snap.constrain45(from, at30)
+        assertEquals(at30.xCm, out.xCm, 1e-9)
+        assertEquals(at30.yCm, out.yCm, 1e-9)
+    }
+}
