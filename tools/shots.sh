@@ -52,6 +52,9 @@ adb shell input swipe 540 1700 540 600 300
 sleep 2
 adb exec-out screencap -p > shots/roomtools.png
 echo "captured roomtools"
+# The readout during a drag comes from the instrumented test, which holds a real
+# finger on the view; this pulls the picture it took while the finger was down.
+adb pull /sdcard/Android/data/com.soultechnologies.souledge/files/shots/middrag.png shots/middrag.png 2>/dev/null || true
 shot takeoff room
 adb shell input swipe 360 1200 360 420 400
 sleep 2
