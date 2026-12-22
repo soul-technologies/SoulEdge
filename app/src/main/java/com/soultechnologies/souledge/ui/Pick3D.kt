@@ -1,5 +1,7 @@
 package com.soultechnologies.souledge.ui
 
+import com.soultechnologies.souledge.core.Pt
+
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -16,7 +18,12 @@ import kotlin.math.tan
  */
 object Pick3D {
 
-    fun pick(
+    /**
+     * The ray under a finger, as origin and direction in the scene's centimetres.
+     * Both the picking and the 3D drawing read it, so the finger and the picture
+     * can never disagree about where it landed.
+     */
+    fun ray(
         scene: Scene,
         yawDeg: Float,
         pitchDeg: Float,
@@ -25,8 +32,8 @@ object Pick3D {
         h: Int,
         px: Float,
         py: Float
-    ): String? {
-        if (w <= 0 || h <= 0 || scene.tris.isEmpty()) return null
+    ): FloatArray? {
+        if (w <= 0 || h <= 0) return null
         val yaw = Math.toRadians(yawDeg.toDouble())
         val pitch = Math.toRadians(pitchDeg.toDouble())
         val dist = scene.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
@@ -57,6 +64,51 @@ object Pick3D {
         var dz = fz + rz * (ndcX * tanHalf * aspect) + uz * (ndcY * tanHalf)
         val dl = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-5f)
         dx /= dl; dy /= dl; dz /= dl
+        return floatArrayOf(ex, ey, ez, dx, dy, dz)
+    }
+
+    /**
+     * Where the finger meets the floor in 3D, in plan centimetres. This is the
+     * point a corner is put at when he draws in 3D; null when the ray never meets
+     * the floor (looking straight at the horizon).
+     */
+    fun groundPoint(
+        scene: Scene,
+        yawDeg: Float,
+        pitchDeg: Float,
+        zoom: Float,
+        w: Int,
+        h: Int,
+        px: Float,
+        py: Float,
+        floorZ: Float = 0f
+    ): Pt? {
+        val r = ray(scene, yawDeg, pitchDeg, zoom, w, h, px, py) ?: return null
+        val dz = r[5]
+        if (abs(dz) < 1e-6f) return null
+        val t = (floorZ - r[2]) / dz
+        if (t <= 0f) return null
+        return Pt((r[0] + r[3] * t).toDouble(), (r[1] + r[4] * t).toDouble())
+    }
+
+    fun pick(
+        scene: Scene,
+        yawDeg: Float,
+        pitchDeg: Float,
+        zoom: Float,
+        w: Int,
+        h: Int,
+        px: Float,
+        py: Float
+    ): String? {
+        if (w <= 0 || h <= 0 || scene.tris.isEmpty()) return null
+        val r = ray(scene, yawDeg, pitchDeg, zoom, w, h, px, py) ?: return null
+        val ex = r[0]
+        val ey = r[1]
+        val ez = r[2]
+        val dx = r[3]
+        val dy = r[4]
+        val dz = r[5]
 
         var best = Float.MAX_VALUE
         var bestId: String? = null
