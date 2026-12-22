@@ -77,5 +77,11 @@ shot scale scale
 shot led led
 shot snapshot snapshot
 shot 3dsel 3dsel
+shot shapes shapes
+shot shapesroom shapesroom
+shot details details
+shot warnings warnings
+shot custommat custommat
+shot draw3d draw3d
 adb shell am force-stop $PKG
 ls -l shots

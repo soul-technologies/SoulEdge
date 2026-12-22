@@ -1,5 +1,8 @@
 package com.soultechnologies.souledge
 
+import com.soultechnologies.souledge.core.Detail
+import com.soultechnologies.souledge.core.DetailKind
+
 import com.soultechnologies.souledge.core.LedSpec
 import com.soultechnologies.souledge.core.MaterialKeys
 import com.soultechnologies.souledge.core.Obstacle
@@ -355,4 +358,55 @@ fun photoFile(context: android.content.Context): String? {
     } catch (e: Exception) {
         null
     }
+}
+
+/**
+ * One shape of every kind, with the four details on them. The screenshot build
+ * uses this to prove the shape library and the details library on a real screen.
+ * Only the emulator ever sees it.
+ */
+fun shapesProject(): Project {
+    val rect = Room(
+        id = "s1", name = "مستطيل", type = WorkType.FLAT_CEILING,
+        lengthCm = 400, widthCm = 300, xCm = 0, yCm = 0,
+        details = listOf(
+            Detail(id = "d1", kind = DetailKind.COVE, edge = 0, widthCm = 40),
+            Detail(id = "d2", kind = DetailKind.PARTITION_DOOR, edge = 1, widthCm = 260, doorCm = 90)
+        )
+    )
+    val circle = Room(
+        id = "s2", name = "دايرة", type = WorkType.FLAT_CEILING,
+        shape = ShapeKind.CIRCLE, radiusCm = 150, xCm = 520, yCm = 0,
+        details = listOf(Detail(id = "d3", kind = DetailKind.TIGHT_CENTRE, widthCm = 40))
+    )
+    val triangle = Room(
+        id = "s3", name = "مثلث", type = WorkType.FLAT_CEILING,
+        shape = ShapeKind.TRIANGLE, lengthCm = 300, widthCm = 240, xCm = 0, yCm = 420
+    )
+    val stepped = Room(
+        id = "s4", name = "درجات", type = WorkType.FLAT_CEILING,
+        shape = ShapeKind.STEPPED, stepCount = 4, stepWidthCm = 90, stepDepthCm = 45,
+        xCm = 420, yCm = 420,
+        details = listOf(Detail(id = "d4", kind = DetailKind.STEPPED_DECOR, levels = 2, widthCm = 25, dropCm = 20))
+    )
+    val poly = Room(
+        id = "s5", name = "مضلع حر", type = WorkType.FLAT_CEILING,
+        shape = ShapeKind.POLY, lengthCm = 300, widthCm = 220, xCm = 0, yCm = 800,
+        outline = listOf(
+            Pt(0.0, 0.0), Pt(260.0, 0.0), Pt(300.0, 120.0), Pt(180.0, 220.0), Pt(0.0, 160.0)
+        )
+    )
+    val arc = Room(
+        id = "s6", name = "قوس", type = WorkType.FLAT_CEILING,
+        shape = ShapeKind.ARC, radiusCm = 200, sweepDeg = 120, widthCm = 60, xCm = 480, yCm = 800
+    )
+    return Project(
+        id = "demo-shapes",
+        name = "مكتب · كل الأشكال",
+        customer = "م. هشام",
+        customerPhone = "0111 222 3333",
+        rooms = listOf(rect, circle, triangle, stepped, poly, arc),
+        marginPercent = 25,
+        paid = 0.0
+    )
 }

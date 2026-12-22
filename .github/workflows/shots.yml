@@ -1,0 +1,60 @@
+name: Shots
+
+# Screenshots for checking the work before the single release goes out.
+# It builds a debug APK inside the job, runs it on an emulator, and uploads the
+# pictures only: no APK artifact, no tag, no release, nothing published.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - wip
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: Screenshots from a real emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the debug APK
+        run: bash ./gradlew :app:assembleDebug --no-daemon --console=plain
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Screenshot the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: false
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash tools/shots.sh
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulEdge-screenshots
+          path: shots/*.png
+          retention-days: 30

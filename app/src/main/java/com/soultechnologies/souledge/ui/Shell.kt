@@ -34,17 +34,19 @@ fun SoulEdgeShell(
     val initial: Dest = when {
         shot == null -> Dest.Home
         startRoom >= 0 -> Dest.Room(startRoom)
-        shot == "project" -> Dest.Project
-        shot == "prices" -> Dest.Prices
+        shot == "project" || shot == "warnings" -> Dest.Project
+        shot == "prices" || shot == "custommat" -> Dest.Prices
         shot == "draw" -> Dest.Draw
         shot == "quote" -> Dest.Quote
         shot == "editor" || shot == "nested" || shot == "nestedoff" || shot == "grid" ||
-            shot == "history" || shot == "columns" || shot == "photo" || shot == "scale" -> Dest.Editor
+            shot == "history" || shot == "columns" || shot == "photo" || shot == "scale" ||
+            shot == "shapes" -> Dest.Editor
         shot == "projects" -> Dest.Projects
         shot == "templates" -> Dest.Templates
         shot == "cutting" -> Dest.Cutting
         shot == "client" -> Dest.Client
-        shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" -> Dest.ThreeD
+        shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" ||
+            shot == "draw3d" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }
@@ -120,7 +122,7 @@ fun SoulEdgeShell(
                     },
                     selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff" ||
                         shot == "columns" || shot == "grid" || shot == "history" || shot == "photo" ||
-                        shot == "scale"
+                        shot == "scale" || shot == "shapesroom" || shot == "details"
                 )
                 Dest.Cutting -> CuttingScreen(
                     state = state,

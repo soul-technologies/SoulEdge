@@ -34,6 +34,44 @@ class MainActivity : ComponentActivity() {
                     state.working = nested
                     state.projects = listOf(nested) + Demo.savedProjects()
                 }
+                "shapes", "shapesroom", "details", "draw3d" -> {
+                    val shapes = shapesProject()
+                    state.working = shapes
+                    state.projects = listOf(shapes) + Demo.savedProjects()
+                    if (shot == "draw3d") {
+                        state.drawRoomId = "s5"
+                    }
+                }
+                "warnings" -> {
+                    // Two things that look wrong on purpose, so the strip shows itself.
+                    val rich = richProject()
+                    val loud = rich.copy(
+                        rooms = rich.rooms.map { r ->
+                            when (r.id) {
+                                "r3" -> r.copy(heightCm = 180)
+                                "r1" -> r.copy(lengthCm = 1200, widthCm = 1000)
+                                else -> r
+                            }
+                        }
+                    )
+                    state.working = loud
+                    state.projects = listOf(loud)
+                }
+                "custommat" -> {
+                    val rich = richProject()
+                    state.working = rich
+                    state.projects = listOf(rich) + Demo.savedProjects()
+                    state.customMaterials = listOf(
+                        com.soultechnologies.souledge.core.CustomMaterial(
+                            key = "custom-shot",
+                            nameAr = "شريط فويل عازل",
+                            nameEn = "Foil tape",
+                            unitAr = "لفة",
+                            unitEn = "roll"
+                        )
+                    )
+                    state.prices = state.prices.with("custom-shot", 95.0)
+                }
                 "templates", "cutting", "client", "led", "3dsel" -> {
                     val rich = richProject()
                     state.working = rich
@@ -67,6 +105,8 @@ class MainActivity : ComponentActivity() {
                 "takeoff", "motion" -> startRoom = 0
                 "curve" -> startRoom = 1
                 "led" -> startRoom = 1
+                "shapesroom" -> startRoom = 1
+                "details" -> startRoom = 0
                 "formula" -> {
                     startRoom = 0
                     autoSheet = true
