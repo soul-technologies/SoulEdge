@@ -236,40 +236,40 @@ object SceneBuilder {
             // cove is recessed up into the slab, not stacked on top of it.
             val holder = room.parentId?.let { byId[it] }
             val nestedInCeiling = holder != null && holder.type.isCeiling && room.type.isCeiling
-            val baseZ = if (nestedInCeiling) holder!!.heightCm.toDouble() else floorZ
-            val h = if (nestedInCeiling) baseZ + room.dropCm.toDouble() else room.heightCm.toDouble()
+            // A ceiling is a sheet of board lying on the ground, the way he draws it
+            // and the way a wall stands on it. Its height stays his number and goes
+            // into the quantities; it does not lift the sheet into the air.
+            val baseZ = if (nestedInCeiling) SLAB_CM else floorZ
+            val h = baseZ + SLAB_CM
             if (h > topZ) topZ = h
             val c = shapeColor(room)
             val r = c.red
             val g = c.green
             val bl = c.blue
-            // A dim footprint on the floor under each shape, so a ceiling reads as
-            // the room it covers and the model stands on something.
-            if (solid && !fence) {
-                addFace(out, poly, floorZ + 1.0, r * 0.18f, g * 0.18f, bl * 0.18f, tris, room.id)
-            }
             if (room.type.isCeiling) {
-                if (nestedInCeiling) {
-                    // The recess: a plate at its own height, with the band that
-                    // drops from the parent's ceiling up to it.
-                    if (solid) addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
-                    addBand(out, poly, baseZ, h, r * 0.55f, g * 0.55f, bl * 0.55f, tris, room.id)
+                if (solid) {
+                    // The top face he sees, and the underside that gives it thickness.
+                    addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                    addFace(out, poly, baseZ, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
+                    addBand(out, poly, baseZ, h, r * 0.7f, g * 0.7f, bl * 0.7f, tris, room.id)
                 } else {
-                    // A flat slab at the height he set, thin enough to see the plan under it.
-                    if (solid) {
-                        addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
-                        addFace(out, poly, h - SLAB_CM, r * 0.45f, g * 0.45f, bl * 0.45f, tris, room.id)
-                    }
-                    addBand(out, poly, h - SLAB_CM, h, r * 0.7f, g * 0.7f, bl * 0.7f, tris, room.id)
+                    // A path that crosses itself has no honest surface. It is drawn
+                    // as the flat strips of his own path, so he sees what he drew and
+                    // no surface is invented for him.
+                    addPathStrips(out, poly, h, r * 0.9f, g * 0.9f, bl * 0.9f, tris, room.id)
                 }
             } else if (fence) {
                 // The fence: one face per stretch of his path, no cap across it.
-                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id, closed = false)
-                addTopStrip(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                val fenceTop = floorZ + room.heightCm.toDouble()
+                if (fenceTop > topZ) topZ = fenceTop
+                addBand(out, poly, floorZ, fenceTop, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id, closed = false)
+                addTopStrip(out, poly, fenceTop, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             } else {
                 // A wall or a partition stands on the floor at its real height.
-                addBand(out, poly, floorZ, h, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
-                if (solid) addFace(out, poly, h, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
+                val wallTop = floorZ + room.heightCm.toDouble()
+                if (wallTop > topZ) topZ = wallTop
+                addBand(out, poly, floorZ, wallTop, r * 0.8f, g * 0.8f, bl * 0.8f, tris, room.id)
+                if (solid) addFace(out, poly, wallTop, r * 0.95f, g * 0.95f, bl * 0.95f, tris, room.id)
             }
         }
 
@@ -311,6 +311,40 @@ object SceneBuilder {
                         t[2].xCm.toFloat(), t[2].yCm.toFloat(), z.toFloat()
                     )
                 )
+            )
+        }
+    }
+
+    /** Flat strips along a path: his outline drawn on the ground, nothing filled in. */
+    private fun addPathStrips(
+        out: ArrayList<Float>,
+        poly: List<Pt>,
+        z: Double,
+        r: Float,
+        g: Float,
+        b: Float,
+        tris: ArrayList<Tri>,
+        roomId: String
+    ) {
+        val half = 4.0
+        for (i in poly.indices) {
+            val a = poly[i]
+            val c = poly[(i + 1) % poly.size]
+            val dx = c.xCm - a.xCm
+            val dy = c.yCm - a.yCm
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-6) continue
+            val nx = -dy / len * half
+            val ny = dx / len * half
+            addFace(
+                out,
+                listOf(
+                    Pt(a.xCm + nx, a.yCm + ny),
+                    Pt(c.xCm + nx, c.yCm + ny),
+                    Pt(c.xCm - nx, c.yCm - ny),
+                    Pt(a.xCm - nx, a.yCm - ny)
+                ),
+                z, r, g, b, tris, roomId
             )
         }
     }
