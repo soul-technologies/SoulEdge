@@ -324,7 +324,8 @@ class TwentyTwoTest {
         assertEquals(9.4248, Calc.perimeter(circle), 0.001)
         val poly = com.soultechnologies.souledge.core.Shapes.outline(circle)
         assertEquals(64, poly.size)
-        assertEquals(3.0, com.soultechnologies.souledge.core.Layout.localSize(circle).first, 0.5)
+        // The plan size is in centimetres: the circle is 2r across.
+        assertEquals(300.0, com.soultechnologies.souledge.core.Layout.localSize(circle).first, 0.5)
     }
 
     @Test
@@ -345,8 +346,8 @@ class TwentyTwoTest {
         )
         assertEquals(2.4, Calc.area(stepped), 1e-6)
         val box = com.soultechnologies.souledge.core.Layout.localSize(stepped)
-        assertEquals(3.0, box.first, 1e-6)
-        assertEquals(1.2, box.second, 1e-6)
+        assertEquals(300.0, box.first, 1e-6)
+        assertEquals(120.0, box.second, 1e-6)
         assertTrue(Calc.perimeter(stepped) > 0.0)
         assertEquals(4.0, Calc.area(stepped.copy(stepCount = 4)), 1e-6)
     }
