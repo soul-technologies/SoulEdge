@@ -44,6 +44,14 @@ done
 echo "captured motion frames"
 
 shot home home
+# The room screen with its shape tools: scroll once so the tools are in the picture.
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --es shot room > /dev/null
+sleep 4
+adb shell input swipe 540 1700 540 600 300
+sleep 2
+adb exec-out screencap -p > shots/roomtools.png
+echo "captured roomtools"
 shot takeoff room
 adb shell input swipe 360 1200 360 420 400
 sleep 2
