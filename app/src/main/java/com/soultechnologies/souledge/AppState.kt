@@ -606,8 +606,12 @@ class AppState(val store: Store) {
         }
         val w = Math.round(pts.maxOf { it.xCm }).toInt().coerceAtLeast(1)
         val h = Math.round(pts.maxOf { it.yCm }).toInt().coerceAtLeast(1)
+        // A shape drawn inside another one belongs to it, the same way a shape
+        // dragged inside one does.
+        val holderIndex = Layout.containerFor(p.rooms, i)
+        val holder = if (holderIndex >= 0) p.rooms[holderIndex].id else null
         change("خلاص", "Done") { pr ->
-            pr.copy(rooms = pr.rooms.toMutableList().also { it[i] = r.copy(lengthCm = w, widthCm = h) })
+            pr.copy(rooms = pr.rooms.toMutableList().also { it[i] = r.copy(lengthCm = w, widthCm = h, parentId = holder) })
         }
     }
 

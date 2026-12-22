@@ -74,7 +74,9 @@ fun ThreeDEditorScreen(
     onAddShape: (WorkType) -> Unit = {},
     onSetColor: (String, Int?) -> Unit = { _, _ -> },
     onSetParent: (String, String?) -> Unit = { _, _ -> },
-    onOpenRoom: (Room) -> Unit = {}
+    onOpenRoom: (Room) -> Unit = {},
+    /** Adds a shape inside the one he picked. */
+    onAddInside: (String) -> Unit = {}
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
@@ -303,7 +305,8 @@ private fun SelectedPanel(
     onHide: () -> Unit,
     onColor: (Int?) -> Unit,
     onParent: (String?) -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onAddInside: () -> Unit
 ) {
     val index = project.rooms.indexOfFirst { it.id == room.id }
     val name = room.name.ifBlank { typeName(room.type) }
@@ -327,6 +330,7 @@ private fun SelectedPanel(
             ActionChip(if (hidden) tr("رجّعه", "Show it") else tr("شيله", "Hide it"), TextHi, onHide)
             ActionChip(if (isolated) tr("ورّي الكل", "Show all") else tr("لوحده", "Alone"), TextHi, onIsolate)
             ActionChip(tr("افتحه", "Open it"), TextHi, onOpen)
+            ActionChip(tr("+ جوّه ده", "+ Inside this"), Mint, onAddInside)
             ActionChip(tr("امسح", "Delete"), Bad, onDelete)
         }
         Spacer(Modifier.height(10.dp))

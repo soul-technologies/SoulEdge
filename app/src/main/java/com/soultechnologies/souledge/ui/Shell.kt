@@ -166,6 +166,10 @@ fun SoulEdgeShell(
                     onOpenRoom = { room ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == room.id } ?: -1
                         if (i >= 0) go(Dest.Room(i))
+                    },
+                    onAddInside = { id ->
+                        val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
+                        if (i >= 0) state.addRoomInside(i, com.soultechnologies.souledge.core.WorkType.FLAT_CEILING)
                     }
                 )
                 is Dest.Room -> RoomScreen(
