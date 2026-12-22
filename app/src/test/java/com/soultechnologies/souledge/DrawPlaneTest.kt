@@ -1,6 +1,6 @@
 package com.soultechnologies.souledge
 
-import com.soultechnologies.souledge.core.Placement
+import com.soultechnologies.souledge.core.Surface
 import com.soultechnologies.souledge.core.Project
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.ShapeKind
@@ -25,7 +25,7 @@ class DrawPlaneTest {
         type: WorkType,
         heightCm: Int = 300,
         offsetCm: Int = 0,
-        surface: Placement? = null
+        surface: Surface? = null
     ) = Room(
         id = id,
         name = id,
@@ -63,7 +63,7 @@ class DrawPlaneTest {
 
     @Test
     fun aFloorPieceIsDrawnAtTheFloor() {
-        val room = square("f1", WorkType.FLAT_CEILING, heightCm = 300, surface = Placement.FLOOR)
+        val room = square("f1", WorkType.FLAT_CEILING, heightCm = 300, surface = Surface.FLOOR)
         val project = Project(id = "p", name = "p", rooms = listOf(room))
         assertEquals(12.0, SceneBuilder.topOf(room), 1e-6)
         assertEquals(SceneBuilder.topOf(room), drawnTop(project, "f1"), 1e-6)
