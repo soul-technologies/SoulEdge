@@ -18,6 +18,7 @@ import com.soultechnologies.souledge.core.ProjectNote
 import com.soultechnologies.souledge.core.ProjectPhoto
 import com.soultechnologies.souledge.core.Room
 import com.soultechnologies.souledge.core.Scaling
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.Template
 import com.soultechnologies.souledge.core.Templates
 import com.soultechnologies.souledge.core.WorkType
@@ -142,10 +143,10 @@ class AppState(val store: Store) {
     private fun shapeLabel(r: Room): String = r.name.ifBlank { "شكل" }
 
     /** Adds one shape to the project, set down clear of everything already there. */
-    fun addRoom(type: WorkType = WorkType.FLAT_CEILING) {
+    fun addRoom(type: WorkType = WorkType.FLAT_CEILING, shape: ShapeKind = ShapeKind.RECT) {
         val p = working ?: return
         val n = p.rooms.size + 1
-        val base = Room(id = "room-" + System.currentTimeMillis(), name = "شكل $n", type = type)
+        val base = Room(id = "room-" + System.currentTimeMillis(), name = "شكل $n", type = type, shape = shape)
         val fresh = base.copy(wastePercent = Room.defaultWaste(type))
         val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
         val room = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
@@ -303,7 +304,7 @@ class AppState(val store: Store) {
      * with the parent set and the deduction on, so a cove inside a ceiling reads
      * right from the first tap. He can move it, resize it or switch the deduction off.
      */
-    fun addRoomInside(parentIndex: Int, type: WorkType) {
+    fun addRoomInside(parentIndex: Int, type: WorkType, shape: ShapeKind = ShapeKind.RECT) {
         val p = working ?: return
         val parent = p.rooms.getOrNull(parentIndex) ?: return
         val n = p.rooms.size + 1
@@ -311,6 +312,7 @@ class AppState(val store: Store) {
             id = "room-" + System.currentTimeMillis(),
             name = "شكل $n",
             type = type,
+            shape = shape,
             parentId = parent.id,
             deductFromParent = true
         ).copy(wastePercent = Room.defaultWaste(type))

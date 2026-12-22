@@ -49,6 +49,7 @@ import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.MaterialKeys
 import com.soultechnologies.souledge.core.Opening
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.Suspension
 import com.soultechnologies.souledge.core.Takeoff
 import com.soultechnologies.souledge.core.TakeoffLine
@@ -174,6 +175,11 @@ fun RoomScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
+                ShapeCard(room = room, onChange = { update(it) })
                 Spacer(Modifier.height(14.dp))
             }
 
@@ -1094,6 +1100,166 @@ private fun LedCard(room: Room, onLed: (com.soultechnologies.souledge.core.LedSp
                     tr(
                         "المحيط ${Fmt.n1(perim)} م × ${Fmt.n1(spare * 100)}% = ${Fmt.n1(stripM)} م · ${Fmt.n1(perim)} م × ${Fmt.n2(led.stripWPerM)} وات = ${Fmt.n1(totalW)} وات",
                         "Perimeter ${Fmt.n1(perim)} m x ${Fmt.n1(spare * 100)}% = ${Fmt.n1(stripM)} m - ${Fmt.n1(perim)} m x ${Fmt.n2(led.stripWPerM)} W = ${Fmt.n1(totalW)} W"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The geometry of this shape and the numbers that drive it. Every field here is
+ * his, and the area and the perimeter under them are what the takeoff bills.
+ */
+@Composable
+private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                tr("شكل الشكل", "The geometry"),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextHi
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    "المقاسات كلها برقمك أنت، والمساحة والمحيط بيتحسبوا منها.",
+                    "Every size here is your number, and the area and the perimeter are billed from them."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ShapeKind.entries.forEach { k ->
+                    Pill(text = shapeKindName(k), selected = room.shape == k) {
+                        onChange(room.copy(shape = k))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            when (room.shape) {
+                ShapeKind.RECT -> Text(
+                    tr(
+                        "الطول والعرض في كارت المقاسات تحت. المستطيل هو الأصل.",
+                        "The length and the width are in the size card below. A rectangle is the default."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextLow
+                )
+                ShapeKind.CIRCLE -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NumField(
+                            tr("نصف القطر", "Radius"),
+                            room.radiusCm,
+                            "سم",
+                            Modifier.weight(1f),
+                            hint = tr("القطر ${room.radiusCm * 2} سم", "Diameter ${room.radiusCm * 2} cm")
+                        ) { onChange(room.copy(radiusCm = it)) }
+                        NumField(
+                            tr("القطر", "Diameter"),
+                            room.radiusCm * 2,
+                            "سم",
+                            Modifier.weight(1f),
+                            hint = tr("بينقسم على ٢ لوحده", "Halved for the radius")
+                        ) { d -> onChange(room.copy(radiusCm = d / 2)) }
+                    }
+                }
+                ShapeKind.TRIANGLE -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("القاعدة", "Base"), room.lengthCm, "سم", Modifier.weight(1f)) {
+                        onChange(room.copy(lengthCm = it))
+                    }
+                    NumField(tr("الارتفاع", "Height"), room.widthCm, "سم", Modifier.weight(1f)) {
+                        onChange(room.copy(widthCm = it))
+                    }
+                }
+                ShapeKind.STEPPED -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NumField(tr("عدد الدرجات", "Steps"), room.stepCount, "درجة", Modifier.weight(1f)) {
+                            onChange(room.copy(stepCount = it.coerceIn(1, 20)))
+                        }
+                        NumField(tr("عرض الدرجة", "Step width"), room.stepWidthCm, "سم", Modifier.weight(1f)) {
+                            onChange(room.copy(stepWidthCm = it))
+                        }
+                        NumField(tr("فرق العمق", "Step depth"), room.stepDepthCm, "سم", Modifier.weight(1f)) {
+                            onChange(room.copy(stepDepthCm = it))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(text = tr("+ درجة", "+ A step"), selected = false) {
+                            onChange(room.copy(stepCount = (room.stepCount + 1).coerceAtMost(20)))
+                        }
+                        Pill(text = tr("− درجة", "- A step"), selected = false) {
+                            onChange(room.copy(stepCount = (room.stepCount - 1).coerceAtLeast(1)))
+                        }
+                    }
+                }
+                ShapeKind.ARC -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField(tr("نصف القطر", "Radius"), room.radiusCm, "سم", Modifier.weight(1f)) {
+                        onChange(room.copy(radiusCm = it))
+                    }
+                    NumField(tr("الزاوية", "Sweep"), room.sweepDeg, "°", Modifier.weight(1f)) {
+                        onChange(room.copy(sweepDeg = it.coerceIn(1, 359)))
+                    }
+                    NumField(tr("عرض الشريط", "Band width"), room.widthCm, "سم", Modifier.weight(1f)) {
+                        onChange(room.copy(widthCm = it))
+                    }
+                }
+                ShapeKind.POLY -> Column {
+                    Text(
+                        tr(
+                            "المضلع الحر بيتعمل بالصبع من كارت الرسمة تحت (ارسم بإيدك).",
+                            "A free polygon is drawn with a finger from the plan card below (Draw it)."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextLow
+                    )
+                    if (room.outline != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tr("امسح النقط", "Clear the points"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Bad,
+                            modifier = Modifier.clickable {
+                                onChange(room.copy(outline = null, shape = ShapeKind.RECT))
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                StatBlock(
+                    tr("المساحة", "Area"),
+                    Fmt.n2(Calc.area(room)),
+                    "م²",
+                    modifier = Modifier.weight(1f)
+                )
+                StatBlock(
+                    tr("المحيط", "Perimeter"),
+                    Fmt.n2(Calc.perimeter(room)),
+                    "م",
+                    color = Mint,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (room.shape != ShapeKind.RECT) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "الأرقام دي محسوبة من مقاساتك انت، مش من المستطيل اللي حواليها.",
+                        "These come from your own sizes, not from the box around the shape."
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextLow

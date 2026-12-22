@@ -70,6 +70,7 @@ import com.soultechnologies.souledge.core.Fmt
 import com.soultechnologies.souledge.core.Layout
 import com.soultechnologies.souledge.core.Pt
 import com.soultechnologies.souledge.core.Room
+import com.soultechnologies.souledge.core.ShapeKind
 import com.soultechnologies.souledge.core.WorkType
 import com.soultechnologies.souledge.ui.theme.Arabic
 import com.soultechnologies.souledge.ui.theme.Bad
@@ -86,6 +87,25 @@ import com.soultechnologies.souledge.ui.theme.TextLow
 import com.soultechnologies.souledge.ui.theme.TextMid
 import com.soultechnologies.souledge.ui.theme.Warn
 import kotlin.math.min
+
+/** The six geometries, in his words. */
+fun shapeKindName(k: ShapeKind): String = when (k) {
+    ShapeKind.RECT -> "مستطيل"
+    ShapeKind.CIRCLE -> "دايرة"
+    ShapeKind.TRIANGLE -> "مثلث"
+    ShapeKind.STEPPED -> "درجات"
+    ShapeKind.POLY -> "مضلع حر"
+    ShapeKind.ARC -> "قوس"
+}
+
+fun shapeKindNameEn(k: ShapeKind): String = when (k) {
+    ShapeKind.RECT -> "Rectangle"
+    ShapeKind.CIRCLE -> "Circle"
+    ShapeKind.TRIANGLE -> "Triangle"
+    ShapeKind.STEPPED -> "Stepped"
+    ShapeKind.POLY -> "Free polygon"
+    ShapeKind.ARC -> "Arc"
+}
 
 /** One colour per kind of work, so a project of several shapes reads at a glance. */
 fun shapeColor(t: WorkType): Color = when (t) {
@@ -598,10 +618,10 @@ fun EditorScreen(
         val parent = rooms[selected]
         AddShapeSheet(
             title = tr("شكل جوّه ${parent.name.ifBlank { typeName(parent.type) }}", "A shape inside ${parent.name.ifBlank { typeNameEn(parent.type) }}"),
-            onPick = { t ->
+            onPick = { t, kind ->
                 addingInside = false
                 val before = state.working?.rooms?.size ?: 0
-                state.addRoomInside(selected, t)
+                state.addRoomInside(selected, t, kind)
                 if ((state.working?.rooms?.size ?: 0) > before) onEditShape(before)
             },
             onDismiss = { addingInside = false }
@@ -725,10 +745,10 @@ fun EditorScreen(
 
     if (adding) {
         AddShapeSheet(
-            onPick = { t ->
+            onPick = { t, kind ->
                 adding = false
                 val before = state.working?.rooms?.size ?: 0
-                state.addRoom(t)
+                state.addRoom(t, kind)
                 if ((state.working?.rooms?.size ?: 0) > before) onEditShape(before)
             },
             onDismiss = { adding = false }
@@ -758,9 +778,10 @@ private fun ActionChip(label: String, tint: Color, icon: ImageVector, onClick: (
 @Composable
 private fun AddShapeSheet(
     title: String = "",
-    onPick: (WorkType) -> Unit,
+    onPick: (WorkType, ShapeKind) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var kind by remember { androidx.compose.runtime.mutableStateOf(ShapeKind.RECT) }
     Box(
         Modifier
             .fillMaxSize()
@@ -781,17 +802,26 @@ private fun AddShapeSheet(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    tr("اختار نوع الشغل وبعدها المقاسات", "Pick the kind of work, then its size"),
+                    tr("اختار الشكل ونوع الشغل، وبعدها المقاسات", "Pick the geometry and the kind of work, then its size"),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextLow
                 )
                 Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ShapeKind.entries.forEach { k ->
+                        Pill(text = shapeKindName(k), selected = kind == k) { kind = k }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 WorkType.entries.forEach { t ->
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable { onPick(t) }
+                            .clickable { onPick(t, kind) }
                             .padding(vertical = 12.dp, horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
