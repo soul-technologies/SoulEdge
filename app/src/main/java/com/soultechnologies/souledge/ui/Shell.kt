@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.soultechnologies.souledge.AppState
@@ -77,12 +79,39 @@ fun SoulEdgeShell(
         androidx.compose.ui.unit.Density(base.density * 1.18f, base.fontScale * 1.18f)
     } else base
 
+    // Site mode also lifts the contrast of everything drawn: a phone in the sun washes
+    // out the greys first, so the whole screen is pushed apart around the middle.
+    val contrast: androidx.compose.ui.graphics.RenderEffect? = remember(state.siteMode) {
+        if (!state.siteMode || android.os.Build.VERSION.SDK_INT < 31) {
+            null
+        } else {
+            val c = 1.35f
+            val t = (-0.5f * c + 0.5f) * 255f
+            val matrix = android.graphics.ColorMatrix(
+                floatArrayOf(
+                    c, 0f, 0f, 0f, t,
+                    0f, c, 0f, 0f, t,
+                    0f, 0f, c, 0f, t,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            android.graphics.RenderEffect
+                .createColorFilterEffect(android.graphics.ColorMatrixColorFilter(matrix))
+                .asComposeRenderEffect()
+        }
+    }
+
     CompositionLocalProvider(
         LocalLang provides state.lang,
         LocalLayoutDirection provides dir,
         androidx.compose.ui.platform.LocalDensity provides scaled
     ) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Ink)) {
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxSize()
+                .background(Ink)
+                .graphicsLayer { renderEffect = contrast }
+        ) {
             when (val d = dest) {
                 Dest.Home -> HomeScreen(
                     state = state,
