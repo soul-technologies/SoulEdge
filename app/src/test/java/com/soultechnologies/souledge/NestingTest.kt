@@ -150,9 +150,8 @@ class NestingTest {
                 deductFromParent = true
             )
         )
-        close(6.0, Calc.netArea(rooms[1], rooms), 0.001, "the cove keeps its own area")
         close(0.8, Calc.deduction(rooms[1], rooms), 0.001, "the small cove comes off the cove")
-        close(5.2, Calc.netArea(rooms[1], rooms), 0.001, "cove net after its own child")
+        close(5.2, Calc.netArea(rooms[1], rooms), 0.001, "the cove bills 6 minus the 0.8 inside it")
         close(0.8, Calc.netArea(rooms[2], rooms), 0.001, "the grandchild bills itself")
         val project = Project(id = "p", name = "job", rooms = rooms)
         close(20.0, project.areaM2, 0.001, "20 = 14 + 5.2 + 0.8")
