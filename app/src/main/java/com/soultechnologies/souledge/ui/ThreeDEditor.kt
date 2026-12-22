@@ -44,6 +44,7 @@ import com.soultechnologies.souledge.ui.theme.Bad
 import com.soultechnologies.souledge.ui.theme.Ink
 import com.soultechnologies.souledge.ui.theme.Mint
 import com.soultechnologies.souledge.ui.theme.Surface1
+import com.soultechnologies.souledge.ui.theme.Tokens
 import com.soultechnologies.souledge.ui.theme.Surface2
 import com.soultechnologies.souledge.ui.theme.TextHi
 import com.soultechnologies.souledge.ui.theme.TextLow
@@ -583,13 +584,14 @@ private fun SelectedPanel(
 @Composable
 private fun ActionChip(text: String, color: Color, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onClick() },
-        color = Surface2,
-        shape = RoundedCornerShape(12.dp)
+        modifier = Modifier.clip(Tokens.rMd).clickable { onClick() },
+        color = Tokens.s2,
+        shape = Tokens.rMd,
+        border = androidx.compose.foundation.BorderStroke(Tokens.hair, Tokens.line)
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = Tokens.x3, vertical = Tokens.x2 + 1.dp),
             style = MaterialTheme.typography.labelMedium,
             color = color
         )
