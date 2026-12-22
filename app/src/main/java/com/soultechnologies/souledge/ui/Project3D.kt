@@ -171,8 +171,11 @@ fun Project3DView(
             }
         )
     }
-    LaunchedEffect(project, visible, demoDrag) {
-        if (!demoDrag) return@LaunchedEffect
+    // Once only: the drag moves the shape, which changes the project, which would
+    // restart an effect keyed on it - an endless loop of drags that froze the screen.
+    val demoDragDone = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    LaunchedEffect(demoDrag) {
+        if (!demoDrag || demoDragDone.getAndSet(true)) return@LaunchedEffect
         // Posted to the view rather than dispatched from the composition: the drag has
         // to happen on a laid-out view, after its first frame, or the touch lands on
         // nothing. The finger is left down so the screenshot step catches the readout
