@@ -203,6 +203,18 @@ data class Room(
     }
 }
 
+/**
+ * The surface a shape belongs to. It is a property of the shape, not a rule of the
+ * app: the same shape can be hung on a ceiling, laid on the floor or stood on a wall.
+ */
+enum class Surface { FLOOR, CEILING, WALL }
+
+/** Where a kind of work naturally belongs, before he moves it somewhere else. */
+fun surfaceFor(type: WorkType): Surface = when (type) {
+    WorkType.LINING_WALL, WorkType.PARTITION -> Surface.WALL
+    WorkType.FLAT_CEILING, WorkType.LIGHT_COVE, WorkType.CURVE -> Surface.CEILING
+}
+
 /** Prices the contractor types once. Keyed by material key. */
 data class Prices(
     val map: Map<String, Double> = emptyMap(),
