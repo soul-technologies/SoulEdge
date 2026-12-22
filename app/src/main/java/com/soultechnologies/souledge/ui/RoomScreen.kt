@@ -214,6 +214,11 @@ fun RoomScreen(
             }
 
             item {
+                ShapeToolsCard(room = room, onChange = { update(it) })
+                Spacer(Modifier.height(14.dp))
+            }
+
+            item {
                 DimensionsCard(
                     room = room,
                     expanded = expanded,
@@ -1311,6 +1316,76 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
  * and every number in it is his.
  */
 @Composable
+/**
+ * The shape tools: his own outline, changed by arithmetic and nothing else.
+ *
+ * Every button works on the points he drew, so the area and the quantities follow
+ * the new outline straight away. Nothing is a preset and nothing snaps him back to
+ * a box.
+ */
+@Composable
+private fun ShapeToolsCard(room: Room, onChange: (Room) -> Unit) {
+    var radius by remember { mutableStateOf(20) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Surface1,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                tr("أدوات الشكل", "Shape tools"),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextHi
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    "كل أداة هنا بتشتغل على النقط اللي رسمتها، والمساحة بتتغير معاها.",
+                    "Every tool works on the points you drew, and the area follows them."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumField(
+                    tr("نصف قطر الكور", "Corner radius"),
+                    radius,
+                    "سم",
+                    Modifier.weight(1f),
+                    hint = tr("بينقص من غير ما يزوّد", "It only cuts, never adds")
+                ) { radius = it }
+                Pill(text = tr("نوّر الحواف", "Round the corners"), selected = false) {
+                    val pts = com.soultechnologies.souledge.core.Shapes.outline(room)
+                    val round = com.soultechnologies.souledge.core.ShapeOps.rounded(pts, radius.toDouble())
+                    if (round.size >= 3) onChange(room.copy(outline = round))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(text = tr("اعكس يمين/شمال", "Flip left to right"), selected = false) {
+                    val pts = com.soultechnologies.souledge.core.Shapes.outline(room)
+                    onChange(
+                        room.copy(
+                            outline = com.soultechnologies.souledge.core.ShapeOps
+                                .mirror(pts, com.soultechnologies.souledge.core.ShapeOps.Axis.VERTICAL)
+                        )
+                    )
+                }
+                Pill(text = tr("اعكس فوق/تحت", "Flip top to bottom"), selected = false) {
+                    val pts = com.soultechnologies.souledge.core.Shapes.outline(room)
+                    onChange(
+                        room.copy(
+                            outline = com.soultechnologies.souledge.core.ShapeOps
+                                .mirror(pts, com.soultechnologies.souledge.core.ShapeOps.Axis.HORIZONTAL)
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun DetailsCard(room: Room, onChange: (Room) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
