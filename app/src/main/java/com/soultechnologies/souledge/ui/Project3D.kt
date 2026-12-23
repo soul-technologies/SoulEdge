@@ -202,6 +202,7 @@ fun Project3DView(
             )
             return@LaunchedEffect
         }
+        if (DebugScene.delayMs > 0) kotlinx.coroutines.delay(DebugScene.delayMs.toLong())
         scene.value = built
         renderer.setScene(built)
         view.requestRender()

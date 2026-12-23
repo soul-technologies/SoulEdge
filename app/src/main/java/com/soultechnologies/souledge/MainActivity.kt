@@ -101,6 +101,20 @@ class MainActivity : ComponentActivity() {
                     state.working = p
                     state.projects = listOf(p)
                 }
+                // A room with nothing in it yet: the floor must still be drawn.
+                "3dempty" -> {
+                    val bare = Demo.project().copy(rooms = emptyList())
+                    state.working = bare
+                    state.projects = listOf(bare)
+                }
+                // The scene held back five seconds: the screen is up long before the
+                // scene is, and nothing touches it. His phone's case, on purpose.
+                "3dlate" -> {
+                    com.soultechnologies.souledge.ui.DebugScene.delayMs = 5000
+                    val demo = Demo.project()
+                    state.working = demo
+                    state.projects = listOf(demo)
+                }
                 else -> {
                     val demo = Demo.project()
                     state.working = demo

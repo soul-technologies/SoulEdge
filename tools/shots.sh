@@ -86,6 +86,14 @@ capture roomtools
 shot project project
 shot prices prices
 shot 3d 3d
+shot 3dempty 3dempty
+# The scene arriving five seconds after the screen, with no touch at all. If this
+# picture has no floor and no shapes, the hand-off is broken again.
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --es shot 3dlate > /dev/null || true
+wait_for_app 3dlate
+sleep 9
+capture 3dlate
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null || true
 wait_for_app middrag
