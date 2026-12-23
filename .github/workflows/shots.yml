@@ -56,12 +56,8 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash tools/shots.sh
 
-      - name: Dump the device log
-        if: always()
-        run: |
-          adb logcat -d -v brief > shots/logcat.txt 2>/dev/null || true
-          adb shell dumpsys activity activities > shots/activities.txt 2>/dev/null || true
-
+      # The pictures go up first. Everything below is a diagnostic, and a
+      # diagnostic that hangs must never be able to cost the pictures.
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +67,14 @@ jobs:
             shots/*.png
             shots/*.txt
           retention-days: 30
+
+      - name: Dump the device log
+        if: always()
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          timeout 45 adb logcat -d -v brief > shots/logcat.txt 2>/dev/null || true
+          timeout 45 adb shell dumpsys activity activities > shots/activities.txt 2>/dev/null || true
 
   device-tests:
     name: Gesture tests on a real device
@@ -106,11 +110,6 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
 
-      - name: Dump the device log
-        if: always()
-        run: |
-          adb logcat -d -v brief > device-tests-logcat.txt 2>/dev/null || true
-
       - name: Upload the test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -118,5 +117,11 @@ jobs:
           name: SoulEdge-device-test-report
           path: |
             app/build/reports/androidTests/connected/**
-            device-tests-logcat.txt
           retention-days: 30
+
+      - name: Dump the device log
+        if: always()
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          timeout 45 adb logcat -d -v brief > device-tests-logcat.txt 2>/dev/null || true
