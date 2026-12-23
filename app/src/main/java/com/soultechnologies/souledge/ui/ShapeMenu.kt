@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +85,10 @@ fun ShapeMenu(
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.82f)
+                .padding(10.dp),
             color = Surface1,
             shape = RoundedCornerShape(24.dp)
         ) {
@@ -119,7 +123,7 @@ fun ShapeMenu(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(if (items.size > 6) 300.dp else 210.dp)
+                        .weight(1f)
                         .verticalScroll(rememberScrollState())
                 ) {
                     // Where it is: four arrows for a quick move, and the exact spot in
@@ -206,7 +210,7 @@ fun ShapeMenu(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(if (items.size > 6) 360.dp else 300.dp)
+                        .weight(1.4f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
