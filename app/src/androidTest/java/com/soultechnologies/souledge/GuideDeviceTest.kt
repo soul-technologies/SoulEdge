@@ -51,16 +51,21 @@ class GuideDeviceTest {
         state.markGuide(GuideMilestone.ROOM_BY_HAND)
         assertEquals(GuideMilestone.ROOM_BY_WORDS, state.guideStep!!.milestone)
 
-        // A shape from words goes through the app's own path.
-        state.addSpokenRoom(com.soultechnologies.souledge.core.Room(id = "x", name = "سقف"))
-        assertEquals(GuideMilestone.CEILING, state.guideStep!!.milestone)
-
-        // A real ceiling, added the way the button adds it.
-        state.addRoom(WorkType.FLAT_CEILING)
+        // A shape from words: a ceiling he described, so the words step and the
+        // ceiling step are both behind him in one go.
+        state.addSpokenRoom(
+            com.soultechnologies.souledge.core.Room(
+                id = "x",
+                name = "سقف",
+                type = WorkType.FLAT_CEILING
+            )
+        )
         assertTrue(state.working!!.rooms.any { it.type == WorkType.FLAT_CEILING })
+        assertEquals(GuideMilestone.SPOT_LINE, state.guideStep!!.milestone)
 
-        // A real spot line.
+        // A real spot line, added the way the button adds it.
         state.addRoom(WorkType.LIGHT_COVE)
+        assertTrue(state.working!!.rooms.any { it.type == WorkType.LIGHT_COVE })
         assertEquals(GuideMilestone.PRICES, state.guideStep!!.milestone)
 
         // A real price change.
