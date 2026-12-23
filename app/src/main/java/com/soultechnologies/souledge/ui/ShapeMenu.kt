@@ -124,7 +124,8 @@ fun ShapeMenu(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     // Where it is: four arrows for a quick move, and the exact spot in
                     // numbers when he wants it there to the centimetre.
@@ -206,14 +207,7 @@ fun ShapeMenu(
                         color = TextMid
                     )
                     Spacer(Modifier.height(6.dp))
-                }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1.4f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                    Spacer(Modifier.height(6.dp))
                     items.forEach { item ->
                         Row(
                             Modifier
