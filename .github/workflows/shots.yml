@@ -76,6 +76,19 @@ jobs:
           timeout 45 adb logcat -d -v brief > shots/logcat.txt 2>/dev/null || true
           timeout 45 adb shell dumpsys activity activities > shots/activities.txt 2>/dev/null || true
 
+      # The crash logs are the only thing that explains a missing screen, so they
+      # get their own upload: the pictures are already up by now, whatever happens here.
+      - name: Upload the device logs
+        if: always()
+        timeout-minutes: 3
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulEdge-device-logs
+          path: |
+            shots/*.txt
+          retention-days: 30
+
   device-tests:
     name: Gesture tests on a real device
     runs-on: ubuntu-latest

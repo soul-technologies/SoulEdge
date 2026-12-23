@@ -231,6 +231,7 @@ fun ThreeDEditorScreen(
                 onAddShape(WorkType.LINING_WALL)
             }
             Pill(text = tr("قول المقاس", "Say the size"), selected = speaking) { speaking = true }
+        }
 
         // Layers: what the picture shows, never what the job costs. The line beside
         // the chips says so, because a hidden shape must never look like a deleted one.
@@ -263,7 +264,6 @@ fun ThreeDEditorScreen(
                     color = Tokens.quiet
                 )
             }
-        }
         }
 
         if (speaking) {
