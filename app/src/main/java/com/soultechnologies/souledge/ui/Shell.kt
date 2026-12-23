@@ -49,14 +49,14 @@ fun SoulEdgeShell(
         shot == "quote" -> Dest.Quote
         shot == "editor" || shot == "nested" || shot == "nestedoff" || shot == "grid" ||
             shot == "history" || shot == "columns" || shot == "photo" || shot == "scale" ||
-            shot == "shapes" || shot == "editorfull" -> Dest.Editor
+            shot == "shapes" || shot == "editorfull" || shot == "menu" -> Dest.Editor
         shot == "projects" -> Dest.Projects
         shot == "templates" -> Dest.Templates
         shot == "photoview" -> Dest.PhotoView
         shot == "cutting" -> Dest.Cutting
         shot == "client" -> Dest.Client
         shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" ||
-            shot == "draw3d" || shot == "3ddrag" || shot == "3dfull" -> Dest.ThreeD
+            shot == "draw3d" || shot == "3ddrag" || shot == "3dfull" || shot == "menu3d" -> Dest.ThreeD
         shot == "about" -> Dest.About
         else -> Dest.Home
     }
@@ -217,7 +217,8 @@ fun SoulEdgeShell(
                         dest = Dest.Projects
                     },
                     startFull = shot == "editorfull",
-                    selectFirst = shot == "editor" || shot == "nested" || shot == "nestedoff" ||
+                    startMenu = shot == "menu",
+                    selectFirst = shot == "editor" || shot == "menu" || shot == "nested" || shot == "nestedoff" ||
                         shot == "columns" || shot == "grid" || shot == "history" || shot == "photo" ||
                         shot == "scale" || shot == "shapesroom" || shot == "details"
                 )
@@ -237,6 +238,7 @@ fun SoulEdgeShell(
                     drawingId = state.drawRoomId,
                     demoDrag = shot == "3ddrag" || shot == "3dfull",
                     startFull = shot == "3dfull",
+                    startMenu = shot == "menu3d",
                     onStartDraw = { t, parent -> state.startDraw3D(t, parent) },
                     onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },
                     onUndoPoint = { state.undoDrawPoint() },

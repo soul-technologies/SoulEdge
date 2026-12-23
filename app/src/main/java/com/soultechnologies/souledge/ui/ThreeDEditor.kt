@@ -120,7 +120,8 @@ fun ThreeDEditorScreen(
     onBringToFront: (Int) -> Unit = {},
     /** His order: this shape counts as inside the one it sits on. */
     onNestInside: (Int) -> Unit = {},
-    startFull: Boolean = false
+    startFull: Boolean = false,
+    startMenu: Boolean = false
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     // Where the camera settles: above the job, or under it looking up the way the
@@ -179,7 +180,9 @@ fun ThreeDEditorScreen(
     // default; the tools are one pull away.
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     // A long press on a shape opens everything about it in one place.
-    var menuFor by remember { mutableStateOf<String?>(null) }
+    var menuFor by remember {
+        mutableStateOf(if (startMenu) project.rooms.firstOrNull()?.id else null)
+    }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     BackHandler(enabled = full) { full = false }
 

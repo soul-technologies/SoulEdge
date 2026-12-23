@@ -100,4 +100,7 @@ shot learn learn
 # The model and the plan with the bars gone: the two full-screen modes he asked for.
 shot 3dfull 3dfull
 shot editorfull editorfull
+# The control sheet he asked for, on a shape, in both editors.
+shot menu menu
+shot menu3d menu3d
 echo "all shots captured"

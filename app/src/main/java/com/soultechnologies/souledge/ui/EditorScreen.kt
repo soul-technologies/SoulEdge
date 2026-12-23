@@ -167,7 +167,9 @@ fun EditorScreen(
     onCutting: (Int) -> Unit = {},
     onDeleted: () -> Unit = onBack,
     selectFirst: Boolean = false,
-    startFull: Boolean = false
+    startFull: Boolean = false,
+    /** The screenshot build opens the shape's control sheet on arrival. */
+    startMenu: Boolean = false
 ) {
     val project = state.working ?: return
     val rooms = project.rooms
@@ -201,7 +203,7 @@ fun EditorScreen(
     // phone, the bars go, and a slim strip keeps his numbers and a way back.
     var full by rememberSaveable { mutableStateOf(startFull) }
     // A long press on a shape opens everything about it in one place.
-    var menuFor by remember { mutableIntStateOf(-1) }
+    var menuFor by remember { mutableIntStateOf(if (startMenu && rooms.isNotEmpty()) 0 else -1) }
     // Corners are edited only when he says so: a tap selects, it does not redraw.
     var pointEdit by remember { mutableStateOf(false) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
