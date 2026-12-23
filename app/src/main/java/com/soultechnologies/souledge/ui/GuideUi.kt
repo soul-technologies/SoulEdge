@@ -233,8 +233,11 @@ fun LearnOverlay(
         }
 
         Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp, start = 24.dp, end = 24.dp),
-            color = Ink.copy(alpha = 0.95f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 96.dp, start = 18.dp, end = 18.dp)
+                .fillMaxWidth(0.92f),
+            color = Ink,
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(
