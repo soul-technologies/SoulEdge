@@ -3,6 +3,11 @@ name: Shots
 # Screenshots for checking the work before the single release goes out.
 # It builds a debug APK inside the job, runs it on an emulator, and uploads the
 # pictures only: no APK artifact, no tag, no release, nothing published.
+#
+# The two emulator jobs are split on purpose. One emulator doing the screenshots
+# and the device tests in the same step runs past the runner's time limit, and a
+# job that hits that limit loses its uploads too. Each job now has its own
+# emulator and its own clock.
 
 on:
   workflow_dispatch:
@@ -49,23 +54,13 @@ jobs:
           profile: pixel_5
           disable-animations: false
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            bash tools/shots.sh
-            bash ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
+          script: bash tools/shots.sh
 
       - name: Dump the device log
         if: always()
         run: |
           adb logcat -d -v brief > shots/logcat.txt 2>/dev/null || true
           adb shell dumpsys activity activities > shots/activities.txt 2>/dev/null || true
-
-      - name: Upload the test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SoulEdge-device-test-report
-          path: app/build/reports/androidTests/connected/**
-          retention-days: 30
 
       - name: Upload the screenshots
         if: always()
@@ -75,4 +70,53 @@ jobs:
           path: |
             shots/*.png
             shots/*.txt
+          retention-days: 30
+
+  device-tests:
+    name: Gesture tests on a real device
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the device tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: false
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
+
+      - name: Dump the device log
+        if: always()
+        run: |
+          adb logcat -d -v brief > device-tests-logcat.txt 2>/dev/null || true
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulEdge-device-test-report
+          path: |
+            app/build/reports/androidTests/connected/**
+            device-tests-logcat.txt
           retention-days: 30

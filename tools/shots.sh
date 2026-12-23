@@ -33,16 +33,6 @@ fi
 
 adb install -r "$APK"
 
-# 2) the build animation: one frame per second of a slowed build
-adb shell am force-stop $PKG
-adb shell am start -n $PKG/.MainActivity --es shot motion > /dev/null
-sleep 4
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  adb exec-out screencap -p > "shots/motion-$i.png"
-  sleep 0.4
-done
-echo "captured motion frames"
-
 # A short, curated pass. The emulator on this runner becomes unstable after about
 # twenty screens (its GL driver starts failing), and a frozen emulator costs more
 # than the pictures of screens nobody is looking at right now.
