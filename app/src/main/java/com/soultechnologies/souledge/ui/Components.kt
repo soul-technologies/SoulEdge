@@ -391,6 +391,11 @@ fun TopBar(
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TextLow)
             }
         }
+        val learn = LocalLearn.current
+        if (learn != null) {
+            LearnChip(onClick = learn)
+            Spacer(Modifier.width(8.dp))
+        }
         if (action != null) action()
     }
 }

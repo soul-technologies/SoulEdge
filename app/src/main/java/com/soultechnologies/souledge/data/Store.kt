@@ -186,6 +186,40 @@ class Store(private val context: Context) {
         prefs.edit().putBoolean(KEY_SITE_MODE, on).apply()
     }
 
+    // ---------- the guide ----------
+
+    /** Whether the walkthrough is running. Off until it is started on purpose. */
+    fun loadGuideOn(): Boolean = prefs.getBoolean(KEY_GUIDE_ON, false)
+
+    fun saveGuideOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_GUIDE_ON, on).apply()
+    }
+
+    /** The phone's voice reading one short line. On by default, and he can mute it. */
+    fun loadGuideSound(): Boolean = prefs.getBoolean(KEY_GUIDE_SOUND, true)
+
+    fun saveGuideSound(on: Boolean) {
+        prefs.edit().putBoolean(KEY_GUIDE_SOUND, on).apply()
+    }
+
+    /** The steps he has actually done, by name, so the guide never repeats one. */
+    fun loadGuideDone(): Set<String> =
+        prefs.getStringSet(KEY_GUIDE_DONE, emptySet())?.toSet() ?: emptySet()
+
+    fun saveGuideDone(done: Set<String>) {
+        prefs.edit().putStringSet(KEY_GUIDE_DONE, done).apply()
+    }
+
+    /**
+     * True once the app has introduced itself with the guide. It introduces itself
+     * exactly once in its life: after that the guide is a button, never a wall.
+     */
+    fun hasShownGuide(): Boolean = prefs.getBoolean(KEY_GUIDE_SHOWN, false)
+
+    fun markGuideShown() {
+        prefs.edit().putBoolean(KEY_GUIDE_SHOWN, true).apply()
+    }
+
     fun loadLang(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"
 
     fun saveLang(lang: String) {
@@ -569,5 +603,9 @@ class Store(private val context: Context) {
         private const val KEY_SITE_MODE = "siteMode"
         private const val KEY_LANG = "lang"
         private const val KEY_CUSTOM_MATERIALS = "custom_materials"
+        private const val KEY_GUIDE_ON = "guide_on"
+        private const val KEY_GUIDE_SOUND = "guide_sound"
+        private const val KEY_GUIDE_DONE = "guide_done"
+        private const val KEY_GUIDE_SHOWN = "guide_shown"
     }
 }

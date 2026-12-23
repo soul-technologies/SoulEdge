@@ -398,7 +398,10 @@ fun ProjectScreen(
                             // Drawings only: the plan, its dimensions and the shape
                             // names. No prices and no quantities on this sheet.
                             val f = DrawingSheet.build(context, project)
-                            if (f != null) Snapshot3D.share(context, f, "application/pdf")
+                            if (f != null) {
+                                Snapshot3D.share(context, f, "application/pdf")
+                                state.markGuide(com.soultechnologies.souledge.core.GuideMilestone.EXPORT)
+                            }
                         },
                     color = Surface2,
                     shape = RoundedCornerShape(16.dp)

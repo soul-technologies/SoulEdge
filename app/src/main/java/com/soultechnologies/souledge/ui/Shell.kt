@@ -5,18 +5,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.AppState
 import com.soultechnologies.souledge.Dest
+import com.soultechnologies.souledge.core.Guide
+import com.soultechnologies.souledge.core.GuideMilestone
 import com.soultechnologies.souledge.ui.theme.Ink
 
 /** Navigation shell: one back stack, RTL when the language is Arabic. */
@@ -57,6 +64,35 @@ fun SoulEdgeShell(
     var stack by remember { mutableStateOf(listOf<Dest>()) }
     var drawRoom by remember { mutableStateOf(0) }
     var cuttingRoom by remember { mutableIntStateOf(0) }
+
+    // The guide: the phone's own Arabic voice, the step in front of him, and the
+    // "show me" overlay for the screen he is standing on.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val speaker = remember { Speaker(context) }
+    DisposableEffect(Unit) { onDispose { speaker.close() } }
+    var learning by remember { mutableStateOf(shot == "learn") }
+    val guideStepNow = state.guideStep
+    LaunchedEffect(state.guideOn, guideStepNow?.milestone, state.guideSound, state.lang) {
+        if (state.guideOn && state.guideSound && guideStepNow != null) {
+            speaker.say(if (state.lang == Lang.AR) guideStepNow.ar else guideStepNow.en)
+        }
+    }
+    val learnKey = when (dest) {
+        Dest.Home -> "home"
+        Dest.Projects -> "projects"
+        Dest.Templates -> "templates"
+        Dest.PhotoView -> "photoview"
+        Dest.Editor -> "editor"
+        Dest.Cutting -> "cutting"
+        Dest.Client -> "client"
+        Dest.ThreeD -> "threed"
+        is Dest.Room -> "room"
+        Dest.Draw -> "draw"
+        Dest.Project -> "project"
+        Dest.Quote -> "quote"
+        Dest.Prices -> "prices"
+        Dest.About -> "about"
+    }
 
     fun go(d: Dest) {
         stack = stack + dest
@@ -112,6 +148,16 @@ fun SoulEdgeShell(
                 .background(Ink)
                 .graphicsLayer { renderEffect = contrast }
         ) {
+            // The guide takes a strip of its own at the top and the screen moves down
+            // under it, so a step line can never sit on top of the button it asks for.
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = if (state.guideOn) 68.dp else 0.dp)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalLearn provides { learning = true }
+                ) {
             when (val d = dest) {
                 Dest.Home -> HomeScreen(
                     state = state,
@@ -156,7 +202,10 @@ fun SoulEdgeShell(
                     onEditShape = { go(Dest.Room(it)) },
                     onQuantities = { go(Dest.Project) },
                     onQuote = { go(Dest.Quote) },
-                    onThreeD = { go(Dest.ThreeD) },
+                    onThreeD = {
+                        state.markGuide(GuideMilestone.THREE_D)
+                        go(Dest.ThreeD)
+                    },
                     onPhotoView = { go(Dest.PhotoView) },
                     onCutting = { i ->
                         cuttingRoom = i
@@ -312,6 +361,7 @@ fun SoulEdgeShell(
                                 )
                             )
                         }
+                        if (poly.size >= 3) state.markGuide(GuideMilestone.ROOM_BY_HAND)
                         back()
                     }
                 )
@@ -441,6 +491,10 @@ fun SoulEdgeShell(
                     onBack = { back() },
                     onOpenRoom = { go(Dest.Room(it)) },
                     onQuote = { go(Dest.Quote) },
+                    onThreeD = {
+                        state.markGuide(GuideMilestone.THREE_D)
+                        go(Dest.ThreeD)
+                    },
                     onEditor = { go(Dest.Editor) },
                     onClient = { go(Dest.Client) },
                     onCutting = {
@@ -450,7 +504,25 @@ fun SoulEdgeShell(
                 )
                 Dest.Quote -> QuoteScreen(state = state, onBack = { back() }, onClient = { go(Dest.Client) })
                 Dest.Prices -> PricesScreen(state = state, onBack = { back() })
-                Dest.About -> AboutScreen(onBack = { back() })
+                Dest.About -> AboutScreen(state = state, onBack = { back() })
+            }
+                }
+            }
+            if (state.guideOn) {
+                GuideStrip(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    step = guideStepNow,
+                    number = state.guideNumber,
+                    total = Guide.steps.size,
+                    onStop = { state.stopGuide() },
+                    onLearn = { learning = true }
+                )
+            }
+            if (learning) {
+                LearnOverlay(
+                    beats = Guide.learn(learnKey),
+                    onClose = { learning = false }
+                )
             }
         }
     }

@@ -84,16 +84,21 @@ fun HomeScreen(
                 }
         ) {
             Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 56.dp, bottom = 18.dp)) {
-                Text(
-                    text = "SOULEDGE",
-                    color = Mint,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = Mono,
-                        letterSpacing = 7.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "SOULEDGE",
+                        color = Mint,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = Mono,
+                            letterSpacing = 7.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
                     )
-                )
+                    Spacer(Modifier.weight(1f))
+                    val learn = LocalLearn.current
+                    if (learn != null) LearnChip(onClick = learn)
+                }
                 Spacer(Modifier.height(14.dp))
                 Text(
                     tr("حاسبة مقاسات الجبس بورد", "Gypsum board takeoff"),

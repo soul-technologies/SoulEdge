@@ -177,11 +177,66 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(state: AppState, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Ink)) {
         val version = com.soultechnologies.souledge.BuildConfig.VERSION_NAME
         TopBar(title = "SoulEdge", subtitle = tr("الإصدار $version", "Version $version"), onBack = onBack)
         Column(Modifier.padding(horizontal = 18.dp)) {
+            // The guide lives here: it opens itself once in the app's life, and after
+            // that this is where he finds it, starts it again, or mutes its voice.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Surface1, RoundedCornerShape(20.dp))
+                    .padding(16.dp)
+            ) {
+                Text(
+                    tr("الدليل التفاعلي", "The interactive guide"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextHi
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "بيمشي معاك خطوة بخطوة على شغل تجريبي، ومش بيفتح لوحده تاني.",
+                        "It walks you through a sample job step by step, and never opens by itself again."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMid
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                Text(
+                    tr(
+                        "خلصت ${com.soultechnologies.souledge.core.Guide.done(state.guideDone).size} من ${com.soultechnologies.souledge.core.Guide.steps.size} خطوة",
+                        "${com.soultechnologies.souledge.core.Guide.done(state.guideDone).size} of ${com.soultechnologies.souledge.core.Guide.steps.size} steps done"
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mint
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                androidx.compose.foundation.layout.Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Pill(
+                        text = if (state.guideOn) tr("وقّف الدليل", "Stop the guide")
+                        else tr("ابدأ الدليل", "Start the guide"),
+                        selected = state.guideOn
+                    ) {
+                        if (state.guideOn) state.stopGuide() else state.startGuide()
+                    }
+                    Pill(text = tr("من الأول", "From the start"), selected = false) {
+                        state.restartGuide()
+                    }
+                    Pill(
+                        text = if (state.guideSound) tr("صوته شغال", "Sound on")
+                        else tr("صوته مقفول", "Sound off"),
+                        selected = state.guideSound
+                    ) {
+                        state.setGuideSound(!state.guideSound)
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(14.dp))
             Column(
                 Modifier
                     .fillMaxWidth()

@@ -111,6 +111,11 @@ class MainActivity : ComponentActivity() {
                     startRoom = 0
                     autoSheet = true
                 }
+                // The walkthrough, on an empty app, exactly as a new man meets it.
+                "guide", "learn" -> {
+                    state.guideDone = emptySet()
+                    state.guideOn = true
+                }
                 else -> {}
             }
         }

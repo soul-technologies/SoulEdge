@@ -94,4 +94,7 @@ capture middrag
 shot draw draw
 shot draw3d draw3d
 shot about about
+# The guide, as a new man meets it, and the "show me" ring on the home screen.
+shot guide guide
+shot learn learn
 echo "all shots captured"

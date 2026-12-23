@@ -64,6 +64,72 @@ class AppState(val store: Store) {
         store.saveSiteMode(on)
     }
 
+    // ---------- the guide ----------
+
+    /**
+     * The walkthrough runs until he stops it, and it is remembered: an app that
+     * covered his screen on every launch would be in the way of the man who already
+     * knows the job.
+     */
+    var guideOn by mutableStateOf(store.loadGuideOn())
+
+    var guideSound by mutableStateOf(store.loadGuideSound())
+
+    /** The steps he has done, by milestone name. */
+    var guideDone by mutableStateOf(store.loadGuideDone())
+
+    val guideStep: com.soultechnologies.souledge.core.GuideStep?
+        get() = com.soultechnologies.souledge.core.Guide.current(guideDone)
+
+    val guideNumber: Int
+        get() = com.soultechnologies.souledge.core.Guide.number(guideDone)
+
+    fun startGuide() {
+        guideOn = true
+        store.saveGuideOn(true)
+    }
+
+    fun stopGuide() {
+        guideOn = false
+        store.saveGuideOn(false)
+    }
+
+    fun setGuideSound(on: Boolean) {
+        guideSound = on
+        store.saveGuideSound(on)
+    }
+
+    /** Start over from an empty screen, on purpose. */
+    fun restartGuide() {
+        guideDone = emptySet()
+        store.saveGuideDone(emptySet())
+        startGuide()
+    }
+
+    /**
+     * Records that he really did the thing. This is the only way a step moves
+     * forward: there is no timer and no "next" button, so the guide cannot tell him
+     * he learned something he did not do.
+     */
+    fun markGuide(m: com.soultechnologies.souledge.core.GuideMilestone) {
+        val next = com.soultechnologies.souledge.core.Guide.mark(guideDone, m)
+        if (next != guideDone) {
+            guideDone = next
+            store.saveGuideDone(next)
+        }
+    }
+
+    init {
+        // The guide introduces itself once in the app's life, on the very first run.
+        // After that it is a button in About, so a man who already knows the app is
+        // never stopped by it again.
+        if (!store.hasShownGuide()) {
+            guideOn = true
+            store.saveGuideOn(true)
+            store.markGuideShown()
+        }
+    }
+
     var working by mutableStateOf<Project?>(null)
 
     /** The changes to the open job, newest last. Not saved to disk: it is a session thing. */
@@ -83,6 +149,7 @@ class AppState(val store: Store) {
     fun updatePrices(p: Prices) {
         prices = p
         store.savePrices(p)
+        markGuide(com.soultechnologies.souledge.core.GuideMilestone.PRICES)
     }
 
     /** His own materials, kept across app updates. */
@@ -205,6 +272,15 @@ class AppState(val store: Store) {
 
     private fun shapeLabel(r: Room): String = r.name.ifBlank { "شكل" }
 
+    /** A ceiling in the job ticks the ceiling step, a cove ticks the spot line. */
+    private fun guideForType(type: WorkType) {
+        when (type) {
+            WorkType.FLAT_CEILING -> markGuide(com.soultechnologies.souledge.core.GuideMilestone.CEILING)
+            WorkType.LIGHT_COVE -> markGuide(com.soultechnologies.souledge.core.GuideMilestone.SPOT_LINE)
+            else -> Unit
+        }
+    }
+
     /** Adds one shape to the project, set down clear of everything already there. */
     fun addRoom(type: WorkType = WorkType.FLAT_CEILING, shape: ShapeKind = ShapeKind.RECT) {
         val p = working ?: return
@@ -217,6 +293,7 @@ class AppState(val store: Store) {
             surface = com.soultechnologies.souledge.core.surfaceFor(type)
         )
         val fresh = base.copy(wastePercent = Room.defaultWaste(type))
+        guideForType(type)
         val spot = Layout.placeNew(p.rooms, Layout.localSize(fresh).first, Layout.localSize(fresh).second)
         val room = fresh.copy(xCm = Math.round(spot.xCm).toInt(), yCm = Math.round(spot.yCm).toInt())
         change("إضافة ${shapeLabel(room)}", "Add a shape") { pr -> pr.copy(rooms = pr.rooms + room) }
@@ -345,6 +422,8 @@ class AppState(val store: Store) {
         )
         change("شكل بالكلام", "A shape from words") { pr -> pr.copy(rooms = pr.rooms + placed) }
         note("اتحط الشكل: " + shapeLabel(placed), "Shape added: " + shapeLabel(placed))
+        markGuide(com.soultechnologies.souledge.core.GuideMilestone.ROOM_BY_WORDS)
+        guideForType(placed.type)
     }
 
     /** Puts a saved shape into the job he is working on, ready to move and edit. */
@@ -1178,6 +1257,7 @@ class AppState(val store: Store) {
         )
         setProject(p)
         history = emptyList()
+        markGuide(com.soultechnologies.souledge.core.GuideMilestone.PROJECT)
         return p
     }
 
