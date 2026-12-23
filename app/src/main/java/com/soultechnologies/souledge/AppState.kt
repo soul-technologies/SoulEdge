@@ -94,7 +94,7 @@ class AppState(val store: Store) {
         store.saveGuideOn(false)
     }
 
-    fun setGuideSound(on: Boolean) {
+    fun turnGuideSound(on: Boolean) {
         guideSound = on
         store.saveGuideSound(on)
     }

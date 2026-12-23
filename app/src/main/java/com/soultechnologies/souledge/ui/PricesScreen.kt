@@ -232,7 +232,7 @@ fun AboutScreen(state: AppState, onBack: () -> Unit) {
                         else tr("صوته مقفول", "Sound off"),
                         selected = state.guideSound
                     ) {
-                        state.setGuideSound(!state.guideSound)
+                        state.turnGuideSound(!state.guideSound)
                     }
                 }
             }
