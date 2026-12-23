@@ -305,11 +305,28 @@ object Guide {
                 2
             )
         )
+        "about" -> listOf(
+            GuideBeat(
+                "هنا إصدار التطبيق، والملاحظات اللي بتفرق في الشغل: مسافة الأوميجا، ونظام التعليق، وإن الحساب مش تسعير سوق.",
+                "This screen holds the app's version and the notes that matter on site: the omega spacing, the suspension system, and that the app is not a market price list.",
+                1
+            ),
+            GuideBeat(
+                "وفيه كمان الدليل التفاعلي: من هنا تبدأه من الأول، توقفه، أو تقفل صوته. مش هيفتح لوحده تاني غير لو انت طلبته.",
+                "The interactive guide lives here too: start it from the beginning, stop it, or mute its voice. It will not open by itself again unless you ask.",
+                2
+            )
+        )
         else -> listOf(
             GuideBeat(
                 "دي شاشة من شغل المشروع. كل رقم فيها محسوب من الرسمة، وكل تعديل بترجع عنه من «السجل».",
                 "This is a screen of the job. Every number on it is counted from the drawing, and every change can be undone from the log.",
                 1
+            ),
+            GuideBeat(
+                "مفيش حاجة بتتغير هنا لوحدها: كل أمر بيطلع من دوسة منك، والتطبيق بيوريك النتيجة قبل ما تحفظ.",
+                "Nothing on this screen changes by itself: every order comes from your tap, and the app shows you the result before it is kept.",
+                2
             )
         )
     }
