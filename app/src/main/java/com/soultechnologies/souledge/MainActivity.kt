@@ -122,6 +122,10 @@ class MainActivity : ComponentActivity() {
                     state.guideDone = emptySet()
                     state.guideOn = true
                 }
+                // The fault screen, once empty and once with a sample entry in it so the
+                // shape of a real one can be seen. The sample says it is a sample.
+                "diag" -> com.soultechnologies.souledge.data.LastFault.clear(this)
+                "diagsample" -> com.soultechnologies.souledge.data.LastFault.writeSample(this)
                 else -> {}
             }
         }

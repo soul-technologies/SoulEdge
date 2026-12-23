@@ -58,6 +58,7 @@ fun SoulEdgeShell(
         shot == "3d" || shot == "3d2" || shot == "nest3d" || shot == "3dsel" ||
             shot == "draw3d" || shot == "3ddrag" || shot == "3dfull" || shot == "menu3d" -> Dest.ThreeD
         shot == "about" -> Dest.About
+        shot == "diag" || shot == "diagsample" -> Dest.Diagnostics
         else -> Dest.Home
     }
     var dest by remember { mutableStateOf(initial) }

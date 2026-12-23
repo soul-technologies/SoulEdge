@@ -129,6 +129,22 @@ object LastFault {
         runCatching { file(context.applicationContext).delete() }
     }
 
+    /** Only used by the screenshot pass, to show the shape of a real entry. */
+    fun writeSample(context: Context) {
+        val app = context.applicationContext
+        save(
+            app,
+            buildString {
+                appendLine("التطبيق اتجمّد (freeze / ANR) · نموذج للشكل")
+                appendLine(facts(app))
+                appendLine("الشاشة: محرر 3D")
+                appendLine("المدة: 5.4 ثانية")
+                appendLine()
+                appendLine("مفيش تفاصيل زيادة: ده تجميد في الخيط الرئيسي، مش عطل.")
+            }
+        )
+    }
+
     @Synchronized
     private fun save(app: Context, text: String) {
         runCatching { file(app).writeText(text) }

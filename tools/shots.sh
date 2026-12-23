@@ -103,4 +103,6 @@ shot editorfull editorfull
 # The control sheet he asked for, on a shape, in both editors.
 shot menu menu
 shot menu3d menu3d
+shot diag diag
+shot diagsample diagsample
 echo "all shots captured"
