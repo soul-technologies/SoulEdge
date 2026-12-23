@@ -129,6 +129,23 @@ object LastFault {
         runCatching { file(context.applicationContext).delete() }
     }
 
+    /** Something that went wrong without killing the app, written where he can send it. */
+    fun record(context: Context, title: String, detail: String) {
+        val app = context.applicationContext
+        runCatching {
+            save(
+                app,
+                buildString {
+                    appendLine(title)
+                    appendLine(facts(app))
+                    appendLine("الشاشة: ${where.get()}")
+                    appendLine()
+                    appendLine(detail)
+                }
+            )
+        }
+    }
+
     /** Only used by the screenshot pass, to show the shape of a real entry. */
     fun writeSample(context: Context) {
         val app = context.applicationContext

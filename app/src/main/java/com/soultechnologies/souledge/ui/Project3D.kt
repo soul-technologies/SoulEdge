@@ -137,6 +137,17 @@ fun Project3DView(
             setEGLContextClientVersion(2)
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+            // The renderer asks for a frame itself; posting keeps the request on the
+            // thread that owns the view.
+            renderer.requestDraw = { post { requestRender() } }
+            addOnAttachStateChangeListener(
+                object : android.view.View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: android.view.View) {
+                        post { requestRender() }
+                    }
+                    override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+                }
+            )
         }
     }
     // The drag rule lives in ShapeDrag, which is unit tested on numbers; the view
@@ -170,15 +181,44 @@ fun Project3DView(
             }
         )
     }
+    // Something he can read when the viewport would otherwise just be black.
+    var sceneProblem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(project, visible) {
         // Building the scene for a big job is real work, and the main thread has a
         // screen to draw. It happens on a worker; only the hand-off is on main.
-        val built = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            SceneBuilder.build(project, visible)
+        val built = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                SceneBuilder.build(project, visible)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failed: Throwable) {
+            val why = failed.javaClass.simpleName + ": " + (failed.message ?: "")
+            sceneProblem = "المشهد مش بيتبني: $why"
+            com.soultechnologies.souledge.data.LastFault.record(
+                ctx,
+                "بناء مشهد 3D فشل",
+                why + "\n" + failed.stackTrace.take(20).joinToString("\n") { "  at $it" }
+            )
+            return@LaunchedEffect
         }
         scene.value = built
         renderer.setScene(built)
         view.requestRender()
+        sceneProblem = null
+    }
+    // If the surface never draws a frame, say so instead of showing a void.
+    LaunchedEffect(project, visible) {
+        kotlinx.coroutines.delay(2500)
+        if (renderer.framesDrawn == 0) {
+            sceneProblem = "الشاشة مش بترسم"
+            com.soultechnologies.souledge.data.LastFault.record(
+                ctx,
+                "محرر 3D لم يرسم أي إطار",
+                "surface never drew a frame; scene=" +
+                    (if (scene.value == null) "none" else scene.value!!.data.size.toString() + " floats")
+            )
+        }
     }
     // The camera glides to a new angle instead of jumping: short, eased, and it
     // never makes him wait for it.
@@ -442,7 +482,28 @@ fun Project3DView(
         view.setOnTouchListener(listener)
         onDispose { view.setOnTouchListener(null) }
     }
-    AndroidView(factory = { view }, modifier = modifier, update = { it.requestRender() })
+    Box(modifier) {
+        AndroidView(
+            factory = { view },
+            modifier = androidx.compose.foundation.layout.fillMaxSize(),
+            update = { it.requestRender() }
+        )
+        val problem = sceneProblem
+        if (problem != null) {
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                color = Ink.copy(alpha = 0.95f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    problem,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextHi
+                )
+            }
+        }
+    }
 }
 
 
@@ -735,6 +796,20 @@ class SceneRenderer : GLSurfaceView.Renderer {
     @Volatile
     private var scene: Scene? = null
 
+    /**
+     * The view's own request for a frame. Without it, a scene that arrives after the
+     * surface's first frame is never drawn: the screen stays black with the tools on
+     * it, which is exactly what his phone showed.
+     */
+    @Volatile
+    var requestDraw: (() -> Unit)? = null
+
+    /** Frames this surface has actually drawn. Zero after a moment means a dead screen. */
+    @Volatile
+    var framesDrawn = 0
+
+    private val delivery = SceneDelivery()
+
     private var program = 0
     private var aPos = 0
     private var aCol = 0
@@ -747,6 +822,8 @@ class SceneRenderer : GLSurfaceView.Renderer {
     fun setScene(s: Scene) {
         scene = s
         buffer = null
+        // If the surface is not up yet, the request is remembered and made when it is.
+        if (delivery.sceneArrived()) requestDraw?.invoke()
     }
 
     override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
@@ -791,9 +868,12 @@ class SceneRenderer : GLSurfaceView.Renderer {
         width = max(1, w)
         height = max(1, h)
         GLES20.glViewport(0, 0, width, height)
+        // A scene may have been handed over before this surface existed.
+        if (delivery.surfaceBecameReady()) requestDraw?.invoke()
     }
 
     override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
+        framesDrawn++
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val s = scene ?: return
         if (program == 0) return
