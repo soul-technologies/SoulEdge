@@ -110,6 +110,7 @@ fun DiagnosticsScreen(state: com.soultechnologies.souledge.AppState, onBack: () 
                     )
                 }
                 Spacer(Modifier.height(10.dp))
+                val chooserTitle = tr("ابعته فين؟", "Send it with")
                 Row {
                     Surface(
                         modifier = Modifier
@@ -124,7 +125,7 @@ fun DiagnosticsScreen(state: com.soultechnologies.souledge.AppState, onBack: () 
                                     )
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(send, tr("ابعته فين؟", "Send it with"))
+                                    Intent.createChooser(send, chooserTitle)
                                 )
                             },
                         color = Mint,
