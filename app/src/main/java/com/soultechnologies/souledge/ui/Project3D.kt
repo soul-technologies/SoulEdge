@@ -486,7 +486,7 @@ fun Project3DView(
     Box(modifier) {
         AndroidView(
             factory = { view },
-            modifier = androidx.compose.foundation.layout.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             update = { it.requestRender() }
         )
         val problem = sceneProblem
