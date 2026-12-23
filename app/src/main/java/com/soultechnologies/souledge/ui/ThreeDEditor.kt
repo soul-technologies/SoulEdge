@@ -493,10 +493,6 @@ fun ThreeDEditorScreen(
                     )
                 }
             }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
             if (full) {
                 // Only three things stay on the model: the way back to the tools, the
                 // shape's name, and the readout that is drawn just below.
@@ -543,6 +539,10 @@ fun ThreeDEditorScreen(
                     }
                 }
             }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
         if (!full) {
             val open = panelOpen || drawing
             PanelHandle(
