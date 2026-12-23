@@ -116,6 +116,10 @@ fun ThreeDEditorScreen(
     onSpokenRoom: (Room) -> Unit = {},
     /** A short line to show him: what just happened. */
     note: String? = null,
+    /** His order: draw this one over the others. */
+    onBringToFront: (Int) -> Unit = {},
+    /** His order: this shape counts as inside the one it sits on. */
+    onNestInside: (Int) -> Unit = {},
     startFull: Boolean = false
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
@@ -654,6 +658,38 @@ fun ThreeDEditorScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    val menuRoom = menuFor?.let { id -> project.rooms.firstOrNull { it.id == id } }
+    if (menuRoom != null) {
+        val idx = project.rooms.indexOfFirst { it.id == menuRoom.id }
+        ShapeMenu(
+            room = menuRoom,
+            items = ShapeMenuBuilder.forPlan(
+                room = menuRoom,
+                hasParent = menuRoom.parentId != null,
+                isOutline = menuRoom.shape == com.soultechnologies.souledge.core.ShapeKind.POLY ||
+                    menuRoom.outline != null,
+                onDuplicate = { onDuplicateRoom(menuRoom.id) },
+                onDelete = {
+                    onDeleteRoom(menuRoom.id)
+                    selected = null
+                },
+                onEdit = { onOpenRoom(menuRoom) },
+                onRename = { onOpenRoom(menuRoom) },
+                onDetails = { onOpenRoom(menuRoom) },
+                onNote = { onOpenRoom(menuRoom) },
+                onLock = { onLockShape(menuRoom.id, !menuRoom.locked) },
+                onFlip = { onFlip(menuRoom.id) },
+                onSplitLength = { onOpenRoom(menuRoom) },
+                onSplitWidth = { onOpenRoom(menuRoom) },
+                onFront = { if (idx >= 0) onBringToFront(idx) },
+                onNest = { if (idx >= 0) onNestInside(idx) },
+                onUnnest = { onSetParent(menuRoom.id, null) },
+                onCorners = { onOpenRoom(menuRoom) }
+            ),
+            onClose = { menuFor = null }
+        )
     }
 }
 

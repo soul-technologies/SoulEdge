@@ -200,6 +200,10 @@ fun EditorScreen(
     // Full screen for the plan, the same idea as the 3D editor: the drawing takes the
     // phone, the bars go, and a slim strip keeps his numbers and a way back.
     var full by rememberSaveable { mutableStateOf(startFull) }
+    // A long press on a shape opens everything about it in one place.
+    var menuFor by remember { mutableIntStateOf(-1) }
+    // Corners are edited only when he says so: a tap selects, it does not redraw.
+    var pointEdit by remember { mutableStateOf(false) }
     BackHandler(enabled = full) { full = false }
     val measure = remember { mutableStateListOf<Pt>() }
 
@@ -209,7 +213,8 @@ fun EditorScreen(
         backdrop?.path?.let { JobPhotos.load(it, 2000)?.asImageBitmap() }
     }
 
-    LaunchedEffect(project.id) { state.arrangeIfStacked() }
+    // His drawing is never rearranged for him. If shapes sit on top of each other,
+    // that is how he left them, and it stays that way until he moves them himself.
 
     val roomsState = rememberUpdatedState(rooms)
     val selectedState = rememberUpdatedState(selected)
@@ -328,7 +333,23 @@ fun EditorScreen(
                     .clip(RoundedCornerShape(20.dp))
                     .background(Surface1)
                     .pointerInput(project.id, scaleMode) {
-                        detectTapGestures { off ->
+                        detectTapGestures(
+                            onLongPress = { off ->
+                                // One long press on a shape opens everything about it.
+                                val r = roomsState.value
+                                val ps = planScale(
+                                    size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
+                                    r, photoState.value, zoomState.value, panXState.value, panYState.value
+                                )
+                                val wx = ((off.x - ps.ox) / ps.scale).toDouble()
+                                val wy = ((off.y - ps.oy) / ps.scale).toDouble()
+                                val hit = Layout.hitTestDeep(r, wx, wy)
+                                if (hit >= 0) {
+                                    selected = hit
+                                    menuFor = hit
+                                }
+                            },
+                            onTap = { off ->
                             val r = roomsState.value
                             val ps = planScale(
                                 size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
@@ -347,7 +368,7 @@ fun EditorScreen(
                                 val tol = 16f / ps.scale
                                 // A drawn outline is his to change: tap a point to take
                                 // it out, tap an edge to put one in, tap it to select it.
-                                if (selRoom != null && (selRoom.shape == ShapeKind.POLY || selRoom.outline != null)) {
+                                if (pointEdit && selRoom != null && (selRoom.shape == ShapeKind.POLY || selRoom.outline != null)) {
                                     val pts = selRoom.outline
                                     val near = pts?.indexOfFirst {
                                         Math.hypot(it.xCm - wx, it.yCm - wy) < tol
@@ -365,7 +386,8 @@ fun EditorScreen(
                                     selected = Layout.hitTestDeep(r, wx, wy)
                                 }
                             }
-                        }
+                            }
+                        )
                     }
                     .pointerInput(project.id, scaleMode) {
                         // One gesture loop: a finger on the selected shape moves it,
@@ -678,6 +700,16 @@ fun EditorScreen(
                 ActionChip(labelInside, Blue, Icons.Filled.Add) { addingInside = true }
                 ActionChip(labelColumn, Warn, Icons.Filled.Add) { state.addObstacle(selected, true) }
                 ActionChip(labelGrid, Blue, Icons.Filled.Add) { gridOpen = true }
+                val selShape = rooms.getOrNull(selected)
+                if (selShape != null && (selShape.shape == ShapeKind.POLY || selShape.outline != null)) {
+                    // Corners change only when he arms this: a tap otherwise just selects.
+                    ActionChip(
+                        if (pointEdit) tr("خلصت النقط", "Done with corners")
+                        else tr("تعديل النقط", "Edit corners"),
+                        if (pointEdit) Mint else TextHi,
+                        Icons.Filled.Edit
+                    ) { pointEdit = !pointEdit }
+                }
                 ActionChip(labelDelete, Bad, Icons.Filled.Delete) {
                     state.removeRoom(selected)
                     selected = -1
@@ -801,6 +833,43 @@ fun EditorScreen(
         }
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (menuFor >= 0 && menuFor < rooms.size) {
+        val r = rooms[menuFor]
+        val idx = menuFor
+        ShapeMenu(
+            room = r,
+            items = ShapeMenuBuilder.forPlan(
+                room = r,
+                hasParent = r.parentId != null,
+                isOutline = r.shape == ShapeKind.POLY || r.outline != null,
+                onDuplicate = {
+                    state.duplicateRoom(idx)
+                    selected = (idx + 1).coerceAtMost((state.working?.rooms?.size ?: 1) - 1)
+                },
+                onDelete = {
+                    state.removeRoom(idx)
+                    selected = -1
+                },
+                onEdit = { onEditShape(idx) },
+                onRename = { renaming = true },
+                onDetails = { onEditShape(idx) },
+                onNote = { onEditShape(idx) },
+                onLock = { state.setLocked(idx, !r.locked) },
+                onFlip = { state.flip(idx) },
+                onSplitLength = { state.splitRoom(idx, true) },
+                onSplitWidth = { state.splitRoom(idx, false) },
+                onFront = { state.moveToFront(idx) },
+                onNest = { state.autoParent(idx) },
+                onUnnest = { state.setParent(idx, null) },
+                onCorners = {
+                    selected = idx
+                    pointEdit = true
+                }
+            ),
+            onClose = { menuFor = -1 }
+        )
     }
 
     if (addingInside && selected >= 0 && selected < rooms.size) {

@@ -72,6 +72,8 @@ fun Project3DView(
     visible: Set<String>? = null,
     /** Called with the shape under his finger, or null when he taps empty space. */
     onPick: (String?) -> Unit = {},
+    /** A finger held on a shape, without moving: he wants everything about it. */
+    onLongPressShape: (String) -> Unit = {},
     /** True while he is drawing in 3D: a tap lands on the floor instead of picking. */
     drawMode: Boolean = false,
     /** The plane he draws on: the floor, or the ceiling he chose, in cm. */
@@ -101,6 +103,7 @@ fun Project3DView(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scene = remember { androidx.compose.runtime.mutableStateOf<Scene?>(null) }
     val pickState = rememberUpdatedState(onPick)
+    val longPressState = rememberUpdatedState(onLongPressShape)
     val groundState = rememberUpdatedState(onGround)
     val drawState = rememberUpdatedState(drawMode)
     val planeState = rememberUpdatedState(drawPlaneZ)
@@ -123,6 +126,9 @@ fun Project3DView(
     // frame can compound into a shape that runs away.
     var downGround by remember { mutableStateOf<Pt?>(null) }
     var slopPassed by remember { mutableStateOf(false) }
+    var heldFrom by remember { mutableStateOf(0L) }
+    var heldX by remember { mutableStateOf(0f) }
+    var heldY by remember { mutableStateOf(0f) }
     var appliedX by remember { mutableStateOf(0.0) }
     var appliedY by remember { mutableStateOf(0.0) }
     var bendSide by remember { mutableStateOf(-1) }
@@ -196,6 +202,9 @@ fun Project3DView(
                     cornerIndex = -1
                     bendSide = -1
                     slopPassed = false
+                    heldFrom = android.os.SystemClock.uptimeMillis()
+                    heldX = e.x
+                    heldY = e.y
                     dragScene = scene.value
                     dragSceneRef.set(scene.value)
                     dragTouch.onTouch(v, e)
@@ -332,6 +341,21 @@ fun Project3DView(
                     if (last != null) {
                         val moved = Math.abs(e.x - last[2]) + Math.abs(e.y - last[3])
                         val dragged = last[4] > 0f
+                        val held = android.os.SystemClock.uptimeMillis() - heldFrom
+                        val still = Math.abs(e.x - heldX) + Math.abs(e.y - heldY) < 24f
+                        if (!dragged && moved < 18f && held >= 520L && still) {
+                            val sc = scene.value
+                            if (sc != null && v.width > 0 && v.height > 0) {
+                                val picked = Pick3D.pick(
+                                    sc, renderer.yaw, renderer.pitch, renderer.zoom,
+                                    v.width, v.height, e.x, e.y
+                                )
+                                if (picked != null) {
+                                    longPressState.value(picked)
+                                    return@OnTouchListener true
+                                }
+                            }
+                        }
                         if (!dragged && moved < 18f && !scaleDetector.isInProgress) {
                             val sc = scene.value
                             // Even with a building tool in his hand, a tap on a shape

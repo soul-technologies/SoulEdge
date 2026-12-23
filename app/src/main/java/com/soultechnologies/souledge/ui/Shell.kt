@@ -330,7 +330,9 @@ fun SoulEdgeShell(
                     onAddInside = { id ->
                         val i = state.working?.rooms?.indexOfFirst { it.id == id } ?: -1
                         if (i >= 0) state.addRoomInside(i, com.soultechnologies.souledge.core.WorkType.FLAT_CEILING)
-                    }
+                    },
+                    onBringToFront = { i -> state.moveToFront(i) },
+                    onNestInside = { i -> state.autoParent(i) }
                 )
                 is Dest.Room -> RoomScreen(
                     state = state,

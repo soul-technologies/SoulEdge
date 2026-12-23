@@ -644,7 +644,8 @@ class AppState(val store: Store) {
                 }
             }
         }
-        autoParent(index)
+        // Nesting is his order, never a side effect of dragging: a shape that lands
+        // on another one stays its own shape until he says otherwise from the menu.
         store.saveProjects(projects)
         val after = working
         if (from != null && after != null && from != after) {
@@ -684,6 +685,17 @@ class AppState(val store: Store) {
     }
 
     /** Puts a shape inside another, or takes it out when [parentId] is null. */
+    /** Draws this shape over the others. The order on the plan is the order in the list. */
+    fun moveToFront(index: Int) {
+        val p = working ?: return
+        if (index !in p.rooms.indices) return
+        val room = p.rooms[index]
+        val rest = p.rooms.filterIndexed { i, _ -> i != index }
+        change("قدّمت ${shapeLabel(room)}", "Bring to front") { pr ->
+            pr.copy(rooms = rest + room)
+        }
+    }
+
     fun setParent(index: Int, parentId: String?) {
         val p = working ?: return
         val room = p.rooms.getOrNull(index) ?: return
