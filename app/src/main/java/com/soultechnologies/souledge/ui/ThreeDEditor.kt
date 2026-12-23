@@ -115,8 +115,8 @@ fun ThreeDEditorScreen(
     /** A shape he described in words, once he has seen it and confirmed it. */
     onSpokenRoom: (Room) -> Unit = {},
     /** A short line to show him: what just happened. */
-    note: String? = null
-    startFull: Boolean = false,
+    note: String? = null,
+    startFull: Boolean = false
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     // Where the camera settles: above the job, or under it looking up the way the

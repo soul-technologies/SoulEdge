@@ -166,8 +166,8 @@ fun EditorScreen(
     onPhotoView: () -> Unit = {},
     onCutting: (Int) -> Unit = {},
     onDeleted: () -> Unit = onBack,
-    selectFirst: Boolean = false
-    startFull: Boolean = false,
+    selectFirst: Boolean = false,
+    startFull: Boolean = false
 ) {
     val project = state.working ?: return
     val rooms = project.rooms
