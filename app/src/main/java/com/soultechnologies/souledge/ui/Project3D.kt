@@ -171,7 +171,11 @@ fun Project3DView(
         )
     }
     LaunchedEffect(project, visible) {
-        val built = SceneBuilder.build(project, visible)
+        // Building the scene for a big job is real work, and the main thread has a
+        // screen to draw. It happens on a worker; only the hand-off is on main.
+        val built = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            SceneBuilder.build(project, visible)
+        }
         scene.value = built
         renderer.setScene(built)
         view.requestRender()

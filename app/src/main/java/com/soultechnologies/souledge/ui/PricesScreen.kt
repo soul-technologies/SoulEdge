@@ -177,7 +177,11 @@ fun PricesScreen(state: AppState, onBack: () -> Unit) {
 }
 
 @Composable
-fun AboutScreen(state: AppState, onBack: () -> Unit) {
+fun AboutScreen(
+    state: AppState,
+    onBack: () -> Unit,
+    onDiagnostics: () -> Unit = {}
+) {
     Column(Modifier.fillMaxSize().background(Ink)) {
         val version = com.soultechnologies.souledge.BuildConfig.VERSION_NAME
         TopBar(title = "SoulEdge", subtitle = tr("الإصدار $version", "Version $version"), onBack = onBack)
@@ -217,6 +221,7 @@ fun AboutScreen(state: AppState, onBack: () -> Unit) {
                 androidx.compose.foundation.layout.Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Pill(text = tr("آخر عطل", "Last fault"), selected = false) { onDiagnostics() }
                     Pill(
                         text = if (state.guideOn) tr("وقّف الدليل", "Stop the guide")
                         else tr("ابدأ الدليل", "Start the guide"),

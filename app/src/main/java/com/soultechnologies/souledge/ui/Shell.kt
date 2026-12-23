@@ -73,6 +73,7 @@ fun SoulEdgeShell(
     var learning by remember { mutableStateOf(shot == "learn") }
     val guideStepNow = state.guideStep
     LaunchedEffect(state.guideOn, guideStepNow?.milestone, state.guideSound, state.lang) {
+        // Speaking is one background thread's job; this effect only asks for it.
         if (state.guideOn && state.guideSound && guideStepNow != null) {
             speaker.say(if (state.lang == Lang.AR) guideStepNow.ar else guideStepNow.en)
         }
@@ -92,6 +93,7 @@ fun SoulEdgeShell(
         Dest.Quote -> "quote"
         Dest.Prices -> "prices"
         Dest.About -> "about"
+        Dest.Diagnostics -> "about"
     }
 
     fun go(d: Dest) {
@@ -105,6 +107,29 @@ fun SoulEdgeShell(
     }
 
     BackHandler(enabled = dest != Dest.Home) { back() }
+
+    // If the app freezes, «آخر عطل» should say where.
+    LaunchedEffect(dest) {
+        com.soultechnologies.souledge.data.LastFault.setWhere(
+            when (dest) {
+                Dest.Home -> "الرئيسية"
+                is Dest.Room -> "صفحة الشكل"
+                Dest.Editor -> "الرسمة 2D"
+                Dest.ThreeD -> "محرر 3D"
+                Dest.Project -> "المشروع"
+                Dest.Prices -> "الأسعار"
+                Dest.Quote -> "العرض"
+                Dest.Draw -> "الرسم بالإيد"
+                Dest.Projects -> "الشغل المحفوظ"
+                Dest.Templates -> "القوالب"
+                Dest.Cutting -> "القص"
+                Dest.Client -> "بيانات العميل"
+                Dest.PhotoView -> "الخطة على الصورة"
+                Dest.About -> "عن التطبيق"
+                Dest.Diagnostics -> "آخر عطل"
+            }
+        )
+    }
 
     val dir = if (state.lang == Lang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -510,7 +535,12 @@ fun SoulEdgeShell(
                 )
                 Dest.Quote -> QuoteScreen(state = state, onBack = { back() }, onClient = { go(Dest.Client) })
                 Dest.Prices -> PricesScreen(state = state, onBack = { back() })
-                Dest.About -> AboutScreen(state = state, onBack = { back() })
+                Dest.About -> AboutScreen(
+                    state = state,
+                    onBack = { back() },
+                    onDiagnostics = { go(Dest.Diagnostics) }
+                )
+                Dest.Diagnostics -> DiagnosticsScreen(state = state, onBack = { back() })
             }
                 }
             }

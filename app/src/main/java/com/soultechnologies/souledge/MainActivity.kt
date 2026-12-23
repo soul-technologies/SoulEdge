@@ -18,6 +18,9 @@ class MainActivity : ComponentActivity() {
         // Screenshot mode: the CI emulator launches the app with an extra so the
         // screens can be captured without tapping through the UI. Nothing here
         // runs from the launcher.
+        // Before the first screen draws: keep the reason for the next crash or freeze.
+        com.soultechnologies.souledge.data.LastFault.install(this)
+
         val shot = intent?.getStringExtra("shot")
         var startRoom = -1
         var autoSheet = false

@@ -455,7 +455,10 @@ fun ThreeDEditorScreen(
                     )
                 }
             }
-            val readout = buildReadout(selRoom, movedX, movedY, dragging, drawing)
+            // Only recomputed when one of its own inputs changes, never per frame.
+            val readout = androidx.compose.runtime.remember(
+                selRoom, movedX, movedY, dragging, drawing
+            ) { buildReadout(selRoom, movedX, movedY, dragging, drawing) }
             if (readout != null) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
