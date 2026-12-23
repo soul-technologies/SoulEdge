@@ -1,8 +1,12 @@
 name: Release
 
-# Publishing a release is the only thing this workflow does: push a tag like v1.0.0
+# Publishing a release is the only thing this workflow does: push a tag like v2.3.0
 # and the signed APK lands on the release by itself, with the repository's own
 # GITHUB_TOKEN. No personal token is involved.
+#
+# The release is checked before it goes out, not after: the APK's own numbers are
+# read from the APK, and its signing key is compared with the previous release's,
+# because a different key means the phone refuses the update instead of taking it.
 
 on:
   push:
@@ -53,13 +57,46 @@ jobs:
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASS"
 
-      - name: Verify the APK is signed
+      - name: Check the APK before it goes out
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
           APK=app/build/outputs/apk/release/app-release.apk
+
           "$BT/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee certs.txt
           grep -q "CN=SoulEdge" certs.txt || { echo "APK is not signed with the SoulEdge key"; exit 1; }
+
+          "$BT/aapt" dump badging "$APK" | head -1 | tee badging.txt
+          VERSION_NAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" badging.txt)
+          VERSION_CODE=$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" badging.txt)
+          test "$VERSION_NAME" = "${GITHUB_REF_NAME#v}" || {
+            echo "the APK says $VERSION_NAME but the tag says ${GITHUB_REF_NAME#v}"; exit 1; }
+
+          NEW_CERT=$(grep -m1 "SHA-256 digest" certs.txt | awk '{print $NF}')
+          gh release download v2.2.0 --pattern '*.apk' --dir previous || true
+          OLD_APK=$(ls previous/*.apk 2>/dev/null | head -1 || true)
+          test -n "$OLD_APK" || { echo "could not fetch the 2.2.0 APK to compare keys"; exit 1; }
+          OLD_CERT=$("$BT/apksigner" verify --print-certs "$OLD_APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          echo "key of 2.2.0: $OLD_CERT"
+          echo "key of this : $NEW_CERT"
+          test "$NEW_CERT" = "$OLD_CERT" || { echo "this APK is signed with a different key than 2.2.0, so a phone would refuse it"; exit 1; }
+
+          OLD_CODE=$("$BT/aapt" dump badging "$OLD_APK" | head -1 | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+          echo "2.2.0 was versionCode $OLD_CODE, this is $VERSION_CODE"
+          test "$VERSION_CODE" -gt "$OLD_CODE" || { echo "versionCode did not go up"; exit 1; }
+
+          {
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "SIZE_BYTES=$(stat -c%s "$APK")"
+            echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)"
+            echo "CERT=$NEW_CERT"
+            echo "OLD_CODE=$OLD_CODE"
+          } > facts.env
+          cat facts.env
 
       - name: Publish the release
         env:
@@ -68,11 +105,48 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
+          set -a; . ./facts.env; set +a
           APK="SoulEdge-${VERSION}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           ls -l "$APK"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-          else
-            gh release create "$TAG" "$APK" --title "SoulEdge ${TAG}" --generate-notes
-          fi
+          MEGA=$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.1f", b/1048576 }')
+
+          cat > RELEASE_NOTES.md <<NOTES
+          ## إيه اللي في التحديث ده
+
+          - مكتبة أشكال: مستطيل، دايرة، مثلث، مضلع حر، منحني، درجات، وأشكال مركّبة.
+          - رسم بإيدك على الصورة، وعلى الأرضية في 3D، مع مسك النقط وتحريكها.
+          - المقاسات بالكتابة: تكتب الضلع أو الزاوية والتطبيق يعدّل الشكل، والأرقام كلها من الشكل نفسه مش من صندوق تقريبي.
+          - محرر 3D للشغل كله: السقف والحيطة والقاطع والنور مجسّمين قبل التسعير.
+          - تحريك أي شكل في 3D بالإصبع، وقبل ما تسيبه بيوريك اتحرّك كام سم وبأي زاوية.
+          - أدوات الشكل: تكرار صفوف وأعمدة، وزّع بالتساوي، أقرب شكل على بُعد كام، ضم وطرح، قص نصفين، عكس، تقريب الحواف.
+          - طبقات: تشوف السقوف لوحدها أو الحيطة أو النقط، والعرض بس مش الحساب.
+          - قوالب: تحفظ أي شكل كقالب وتستخدمه تاني.
+          - ملاحظة صوتية على كل شكل.
+          - قول المقاس بصوتك، والتطبيق يرسمه.
+          - بيانات العميل على كل شغل، وبحث بالاسم.
+          - نسخ احتياطي تلقائي كل ساعة، مع استرجاع.
+          - وضع الموقع: يزوّد التباين والحجم للشغل على الأرض.
+          - خاماتك انت: تضيف خامة بسعرها ووحدتها لو مش موجودة في القايمة.
+
+          ## اللي اتأكد إزاي
+
+          - التطبيق بيتبني، واختبارات الوحدة كلها بتعدّي.
+          - اختبارات اللمس بتشتغل على إموليتور حقيقي: بتدوس على الشكل، وتتأكد إنه اتحرك بالمقدار اللي مكتوب، وإن الرقم اللي على الشاشة هو نفس مقاس الشكل بعد الحركة.
+          - كل شاشة في التطبيق اتاخدت لها صورة من إموليتور حقيقي واتشافت قبل ما التحديث ينزل.
+
+          ## اللي لسه محتاج جهازك
+
+          - ده متأكد منه على إموليتور نضيف، مش على موبايلك. أول تشغيل عندك هو الاختبار الحقيقي.
+          - التطبيق مش بيطلب أي صلاحية أول ما تفتحه. الميكروفون بيتطلب بس لما تدوس «سجّل»، ولو رفضته بيقولك تسمحه إزاي من الإعدادات.
+
+          ## أرقام الملف
+
+          - الإصدار: ${VERSION_NAME} (versionCode ${VERSION_CODE})
+          - الحجم: ${MEGA} ميجا (${SIZE_BYTES} بايت)
+          - sha256: ${SHA256}
+          - التوقيع: نفس مفتاح 2.2.0 (${CERT})
+          - الترقية: بينزل فوق 2.2.0 (versionCode ${OLD_CODE}) من غير مسح.
+          NOTES
+
+          gh release create "$TAG" "$APK" --title "SoulEdge ${VERSION}" --notes-file RELEASE_NOTES.md
