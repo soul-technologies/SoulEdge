@@ -233,9 +233,9 @@ fun SoulEdgeShell(
                         name = ""
                     ),
                     onBack = { back() },
-                    initialSelected = if (shot == "3dsel" || shot == "3ddrag") state.working?.rooms?.firstOrNull()?.id else null,
+                    initialSelected = if (shot == "3dsel" || shot == "3ddrag" || shot == "3dfull") state.working?.rooms?.firstOrNull()?.id else null,
                     drawingId = state.drawRoomId,
-                    demoDrag = shot == "3ddrag",
+                    demoDrag = shot == "3ddrag" || shot == "3dfull",
                     startFull = shot == "3dfull",
                     onStartDraw = { t, parent -> state.startDraw3D(t, parent) },
                     onAddPoint = { p -> state.addDrawPoint(p.xCm, p.yCm) },

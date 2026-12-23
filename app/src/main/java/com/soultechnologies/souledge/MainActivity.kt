@@ -22,6 +22,9 @@ class MainActivity : ComponentActivity() {
         var startRoom = -1
         var autoSheet = false
         if (shot != null) {
+            // The walkthrough has its own two pictures; every other picture is of the
+            // app without the strip, so nothing is judged through a banner.
+            if (shot != "guide" && shot != "learn") state.guideOn = false
             // The prices screen shows the starter list he will see on first run;
             // every other screen shows his own numbers.
             state.prices = if (shot == "prices") StarterPrices.prices() else Demo.prices()

@@ -357,52 +357,6 @@ fun ThreeDEditorScreen(
         }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (full) 0.dp else 12.dp).clip(RoundedCornerShape(if (full) 0.dp else 20.dp))) {
-            if (full) {
-                // Only three things stay on the model: the way back to the tools, the
-                // shape's name, and the readout that is drawn just below.
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { full = false },
-                    color = Ink.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Filled.FullscreenExit,
-                            contentDescription = null,
-                            tint = TextHi,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            tr("رجّع الأدوات", "Back to tools"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextHi
-                        )
-                    }
-                }
-                val shownName = selRoom?.name?.takeIf { it.isNotBlank() }
-                if (shownName != null) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-                        color = Ink.copy(alpha = 0.9f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            shownName,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Mint
-                        )
-                    }
-                }
-            }
             Project3DView(
                 project = project,
                 modifier = Modifier.fillMaxSize(),
@@ -543,6 +497,52 @@ fun ThreeDEditorScreen(
 
         Spacer(Modifier.height(6.dp))
 
+            if (full) {
+                // Only three things stay on the model: the way back to the tools, the
+                // shape's name, and the readout that is drawn just below.
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { full = false },
+                    color = Ink.copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.FullscreenExit,
+                            contentDescription = null,
+                            tint = TextHi,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            tr("رجّع الأدوات", "Back to tools"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextHi
+                        )
+                    }
+                }
+                val shownName = selRoom?.name?.takeIf { it.isNotBlank() }
+                if (shownName != null) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                        color = Ink.copy(alpha = 0.9f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            shownName,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Mint
+                        )
+                    }
+                }
+            }
         if (!full) {
             val open = panelOpen || drawing
             PanelHandle(
