@@ -1,5 +1,6 @@
 package com.soultechnologies.souledge.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +43,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,6 +167,7 @@ fun EditorScreen(
     onCutting: (Int) -> Unit = {},
     onDeleted: () -> Unit = onBack,
     selectFirst: Boolean = false
+    startFull: Boolean = false,
 ) {
     val project = state.working ?: return
     val rooms = project.rooms
@@ -192,6 +197,10 @@ fun EditorScreen(
     // The shape that will receive the one he is dragging, shown before he lets go.
     var dropInto by remember { mutableStateOf(-1) }
     var measuring by remember { mutableStateOf(false) }
+    // Full screen for the plan, the same idea as the 3D editor: the drawing takes the
+    // phone, the bars go, and a slim strip keeps his numbers and a way back.
+    var full by rememberSaveable { mutableStateOf(startFull) }
+    BackHandler(enabled = full) { full = false }
     val measure = remember { mutableStateListOf<Pt>() }
 
     val backdrop = project.backdrop
@@ -253,6 +262,7 @@ fun EditorScreen(
     val labelCut = tr("القص", "Cut")
 
     Column(Modifier.fillMaxSize().background(Ink)) {
+        if (!full) {
         TopBar(
             title = project.name,
             subtitle = tr(
@@ -262,6 +272,22 @@ fun EditorScreen(
             onBack = onBack,
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Surface2)
+                            .clickable { full = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Fullscreen,
+                            contentDescription = tr("شاشة كاملة", "Full screen"),
+                            tint = TextHi,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Surface(
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onThreeD() },
                         color = Mint.copy(alpha = 0.16f),
@@ -288,8 +314,14 @@ fun EditorScreen(
                 }
             }
         )
+        } else {
+            PlanTopStrip(
+                name = rooms.getOrNull(selected)?.name?.takeIf { it.isNotBlank() },
+                onExit = { full = false }
+            )
+        }
 
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (full) 0.dp else 12.dp)) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -687,6 +719,10 @@ fun EditorScreen(
             Spacer(Modifier.height(6.dp))
         }
 
+        if (full) {
+            PlanBottomStrip(area = area, quote = quote)
+        }
+        if (!full) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -762,6 +798,7 @@ fun EditorScreen(
                     Text(labelQuote, color = TextHi, style = MaterialTheme.typography.titleSmall)
                 }
             }
+        }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -1657,4 +1694,67 @@ private fun addPointNear(room: Room, wx: Double, wy: Double, tolCm: Float): Room
     val next = pts.toMutableList()
     next.add(best + 1, Pt(wx - ox, wy - oy))
     return room.copy(outline = next)
+}
+
+/** In full screen the plan keeps a name and a way back, and nothing else up top. */
+@Composable
+private fun PlanTopStrip(name: String?, onExit: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onExit() },
+            color = Surface2,
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.FullscreenExit,
+                    contentDescription = null,
+                    tint = TextHi,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    tr("رجّع الأدوات", "Back to tools"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextHi
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (name != null) {
+            Text(
+                name,
+                style = MaterialTheme.typography.labelMedium,
+                color = Mint,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** In full screen the two numbers he works by stay at the bottom, small. */
+@Composable
+private fun PlanBottomStrip(area: Double, quote: Double) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "${Fmt.n1(area)} م²",
+            style = MaterialTheme.typography.labelMedium,
+            color = TextMid
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (quote > 0) Fmt.egp(quote) + " ج.م" else "-",
+            style = MaterialTheme.typography.labelMedium,
+            color = Mint
+        )
+    }
 }

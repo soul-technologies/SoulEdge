@@ -97,4 +97,7 @@ shot about about
 # The guide, as a new man meets it, and the "show me" ring on the home screen.
 shot guide guide
 shot learn learn
+# The model and the plan with the bars gone: the two full-screen modes he asked for.
+shot 3dfull 3dfull
+shot editorfull editorfull
 echo "all shots captured"

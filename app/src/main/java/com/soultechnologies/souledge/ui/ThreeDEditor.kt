@@ -1,8 +1,15 @@
 package com.soultechnologies.souledge.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +35,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.soultechnologies.souledge.core.Calc
 import com.soultechnologies.souledge.core.Fmt
@@ -107,6 +116,7 @@ fun ThreeDEditorScreen(
     onSpokenRoom: (Room) -> Unit = {},
     /** A short line to show him: what just happened. */
     note: String? = null
+    startFull: Boolean = false,
 ) {
     var resetKey by remember { mutableIntStateOf(0) }
     // Where the camera settles: above the job, or under it looking up the way the
@@ -158,6 +168,14 @@ fun ThreeDEditorScreen(
 
     // The plane follows the surface of the shape being drawn: a ceiling piece is
     // drawn on its ceiling, a floor piece on the floor, a wall's run on the floor.
+    // Full screen: the model takes the phone, and only what he still needs stays on
+    // top of it. One tap in, one tap out, and the back button is always a way out.
+    var full by rememberSaveable { mutableStateOf(startFull) }
+    // The tool panel starts as a handle at the bottom. The model gets the phone by
+    // default; the tools are one pull away.
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = full) { full = false }
+
     val drawnRoom = project.rooms.firstOrNull { it.id == drawingId }
     // Drawn inside a shape, the corners land on that shape's top face, exactly the
     // face the scene draws for it. Otherwise they land on the surface he chose.
@@ -172,6 +190,7 @@ fun ThreeDEditorScreen(
     if (drawing && tool == 0) tool = 2
 
     Column(Modifier.fillMaxSize().background(Ink)) {
+        if (!full) {
         TopBar(
             title = tr("محرر 3D", "3D editor"),
             subtitle = tr(
@@ -180,24 +199,44 @@ fun ThreeDEditorScreen(
             ),
             onBack = onBack,
             action = {
-                Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
-                        pitch = 28f
-                        resetKey++
-                    },
-                    color = Surface2,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        tr("زاوية تانية", "Reset view"),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        color = TextHi,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Surface2)
+                            .clickable { full = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Fullscreen,
+                            contentDescription = tr("شاشة كاملة", "Full screen"),
+                            tint = TextHi,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                            pitch = 28f
+                            resetKey++
+                        },
+                        color = Surface2,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            tr("زاوية تانية", "Reset view"),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = TextHi,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
         )
+        }
 
+        if (!full) {
         // The tools: one for choosing, the rest for building. Only one is armed.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
@@ -316,7 +355,54 @@ fun ThreeDEditorScreen(
                 color = Tokens.quiet
             )
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp))) {
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (full) 0.dp else 12.dp).clip(RoundedCornerShape(if (full) 0.dp else 20.dp))) {
+            if (full) {
+                // Only three things stay on the model: the way back to the tools, the
+                // shape's name, and the readout that is drawn just below.
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { full = false },
+                    color = Ink.copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.FullscreenExit,
+                            contentDescription = null,
+                            tint = TextHi,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            tr("رجّع الأدوات", "Back to tools"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextHi
+                        )
+                    }
+                }
+                val shownName = selRoom?.name?.takeIf { it.isNotBlank() }
+                if (shownName != null) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                        color = Ink.copy(alpha = 0.9f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            shownName,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Mint
+                        )
+                    }
+                }
+            }
             Project3DView(
                 project = project,
                 modifier = Modifier.fillMaxSize(),
@@ -457,6 +543,14 @@ fun ThreeDEditorScreen(
 
         Spacer(Modifier.height(6.dp))
 
+        if (!full) {
+            val open = panelOpen || drawing
+            PanelHandle(
+                open = open,
+                onToggle = { panelOpen = !panelOpen },
+                onPull = { up -> if (up) panelOpen = true else panelOpen = false }
+            )
+            if (open) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 330.dp).padding(horizontal = 12.dp)
         ) {
@@ -552,7 +646,66 @@ fun ThreeDEditorScreen(
                 }
             }
         }
+            } else {
+                PanelPeek(
+                    name = selRoom?.name?.takeIf { it.isNotBlank() },
+                    hint = tr("اسحب لفوق تفتح الأدوات", "Pull up to open the tools")
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/**
+ * The strip that opens the tool panel. It is the whole bottom of the screen when the
+ * panel is shut, and the first thing a finger finds when it wants the tools.
+ */
+@Composable
+private fun PanelHandle(open: Boolean, onToggle: () -> Unit, onPull: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(open) {
+                detectVerticalDragGestures { _, dy ->
+                    if (dy < -6f) onPull(true) else if (dy > 6f) onPull(false)
+                }
+            }
+            .clickable { onToggle() }
+            .padding(vertical = 9.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(width = 46.dp, height = 5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Tokens.quiet.copy(alpha = 0.55f))
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (open) tr("اسحب لتحت", "Pull down") else tr("اسحب لفوق للأدوات", "Pull up for the tools"),
+            style = MaterialTheme.typography.labelSmall,
+            color = Tokens.quiet
+        )
+    }
+}
+
+/** What is left of the panel when it is shut: the shape he picked, and how to open it. */
+@Composable
+private fun PanelPeek(name: String?, hint: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            name ?: tr("مفيش حاجة مختارة", "Nothing is selected"),
+            style = MaterialTheme.typography.titleSmall,
+            color = TextHi,
+            modifier = Modifier.weight(1f),
+            maxLines = 1
+        )
+        Text(hint, style = MaterialTheme.typography.labelSmall, color = Tokens.quiet)
     }
 }
 
