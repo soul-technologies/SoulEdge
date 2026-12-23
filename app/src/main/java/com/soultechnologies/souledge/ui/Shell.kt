@@ -153,7 +153,7 @@ fun SoulEdgeShell(
             androidx.compose.foundation.layout.Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = if (state.guideOn) 68.dp else 0.dp)
+                    .padding(top = if (state.guideOn) 96.dp else 0.dp)
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalLearn provides { learning = true }

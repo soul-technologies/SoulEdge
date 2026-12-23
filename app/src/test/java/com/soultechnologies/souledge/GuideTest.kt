@@ -108,13 +108,18 @@ class GuideTest {
             assertTrue("empty arabic line for ${s.milestone}", s.ar.isNotBlank())
             assertTrue("empty english line for ${s.milestone}", s.en.isNotBlank())
             assertTrue(
-                "the arabic line for ${s.milestone} is too long to read at a glance: ${s.ar.length}",
-                s.ar.length <= 60
+                "the arabic order for ${s.milestone} is a label, not an instruction: ${s.ar.length}",
+                s.ar.length <= 90
             )
             assertTrue(
                 "the arabic line for ${s.milestone} has no arabic in it",
                 s.ar.any { it in '\u0600'..'\u06FF' }
             )
+            // A step has to teach: why it matters, and what he should see.
+            assertTrue("no reason given for ${s.milestone}", s.whyAr.length >= 30)
+            assertTrue("no expected result for ${s.milestone}", s.seeAr.length >= 30)
+            assertTrue("no english reason for ${s.milestone}", s.whyEn.length >= 30)
+            assertTrue("no english result for ${s.milestone}", s.seeEn.length >= 30)
         }
     }
 
@@ -130,7 +135,10 @@ class GuideTest {
             for (b in beats) {
                 assertTrue("beat without arabic on $k", b.ar.any { it in '\u0600'..'\u06FF' })
                 assertTrue("beat zone out of range on $k", b.zone in 0..2)
-                assertTrue("beat is too long on $k: ${b.ar}", b.ar.length <= 40)
+                // Two or three real sentences, not two words.
+                assertTrue("beat on $k is too thin: ${b.ar}", b.ar.length >= 60)
+                assertTrue("beat on $k is too long: ${b.ar.length}", b.ar.length <= 260)
+                assertTrue("beat on $k has no english", b.en.length >= 40)
             }
         }
     }

@@ -105,7 +105,7 @@ fun GuideStrip(
 ) {
     val ar = LocalLang.current == Lang.AR
     Surface(
-        modifier = modifier.fillMaxWidth().height(68.dp),
+        modifier = modifier.fillMaxWidth().height(96.dp),
         color = Surface1,
         shadowElevation = 10.dp
     ) {
@@ -140,6 +140,15 @@ fun GuideStrip(
                         color = TextHi,
                         maxLines = 2
                     )
+                    val see = if (ar) step.seeAr else step.seeEn
+                    if (see.isNotBlank()) {
+                        Text(
+                            (if (ar) "هتشوف: " else "You should see: ") + see,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Mint,
+                            maxLines = 2
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -232,11 +241,19 @@ fun LearnOverlay(
             )
         }
 
+        // The card sits away from the ring, so it never covers the thing it is
+        // pointing at: under a high ring, over a low one.
+        val cardAtTop = beat.zone == 2
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp, start = 18.dp, end = 18.dp)
-                .fillMaxWidth(0.92f),
+                .align(if (cardAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                .padding(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = if (cardAtTop) 112.dp else 0.dp,
+                    bottom = if (cardAtTop) 0.dp else 96.dp
+                )
+                .fillMaxWidth(0.94f),
             color = Ink,
             shape = RoundedCornerShape(18.dp)
         ) {
@@ -246,8 +263,9 @@ fun LearnOverlay(
             ) {
                 Text(
                     if (ar) beat.ar else beat.en,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = TextHi
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = TextHi,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
