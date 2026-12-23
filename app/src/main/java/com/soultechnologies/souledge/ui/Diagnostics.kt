@@ -124,7 +124,7 @@ fun DiagnosticsScreen(state: com.soultechnologies.souledge.AppState, onBack: () 
                                     )
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(send, context.getString(android.R.string.copy))
+                                    Intent.createChooser(send, tr("ابعته فين؟", "Send it with"))
                                 )
                             },
                         color = Mint,
@@ -185,9 +185,9 @@ fun DiagnosticsScreen(state: com.soultechnologies.souledge.AppState, onBack: () 
                         }
                     )
                     val runtime = Runtime.getRuntime()
-                    val freeMb = (runtime.freeMemory() / (1024 * 1024))
-                    val totalMb = (runtime.totalMemory() / (1024 * 1024))
-                    append("ذاكرة التطبيق: $freeMb ميجا فاضية من $totalMb")
+                    val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
+                    val totalMb = runtime.totalMemory() / (1024 * 1024)
+                    append("ذاكرة التطبيق: $usedMb ميجا مستخدمة من $totalMb")
                 }
                 Text(
                     facts,
