@@ -1060,7 +1060,7 @@ private fun NestingCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 tr(
-                    "حط الشكل فوق شكل تاني على الرسمة، وهيقرا لوحده إنه جوّه.",
+                    "حط الشكل فوق شكل تاني على الرسمة، وهيتحسب لوحده إنه جوّه.",
                     "Put this shape over another one on the plan and it reads that it is inside it."
                 ),
                 style = MaterialTheme.typography.labelSmall,

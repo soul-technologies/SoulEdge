@@ -1163,7 +1163,7 @@ private fun ShapeCard(room: Room, onChange: (Room) -> Unit) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Text(
-                tr("شكل الشكل", "The geometry"),
+                tr("الشكل والمقاسات", "Shape and sizes"),
                 style = MaterialTheme.typography.titleMedium,
                 color = TextHi
             )

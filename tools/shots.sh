@@ -28,13 +28,32 @@ wait_for_app() {  # $1 = shot name, for the log file
   return 0
 }
 
+# A window can be in front before it has drawn anything, and a black picture of a
+# black app looks like a real screen. So a picture that comes back nearly empty is
+# taken again, twice, before it is believed.
+capture() {  # $1 = file name
+  local tries=0 size=0
+  while [ "$tries" -lt 4 ]; do
+    adb exec-out screencap -p > "shots/$1.png"
+    size=$(stat -c%s "shots/$1.png" 2>/dev/null || echo 0)
+    if [ "$size" -ge 40000 ]; then
+      echo "captured $1 ($size bytes)"
+      return 0
+    fi
+    tries=$((tries + 1))
+    echo ".. $1 came back empty ($size bytes), waiting and taking it again"
+    sleep 3
+  done
+  echo "!! $1 stayed empty ($size bytes)"
+  return 0
+}
+
 shot() {  # $1 = shot extra, $2 = file name
   adb shell am force-stop $PKG
   adb shell am start -W -n $PKG/.MainActivity --es shot "$1" > /dev/null || true
   wait_for_app "$2"
-  sleep 1
-  adb exec-out screencap -p > "shots/$2.png"
-  echo "captured $2"
+  sleep 2
+  capture "$2"
 }
 
 # 1) the release APK, on a device that has never had the app
@@ -43,8 +62,7 @@ if [ -f release/app-release.apk ]; then
   adb shell pm list packages | grep -q "$PKG" && echo "release APK installed"
   adb shell am start -W -n $PKG/.MainActivity > /dev/null
   sleep 5
-  adb exec-out screencap -p > shots/installed.png
-  echo "captured installed"
+  capture installed
   adb shell am force-stop $PKG
   adb uninstall $PKG
 fi
@@ -61,21 +79,18 @@ shot photoview photoview
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es shot takeoff > /dev/null || true
 wait_for_app roomtools
-sleep 1
+sleep 2
 adb shell input swipe 540 1700 540 600 300
 sleep 2
-adb exec-out screencap -p > shots/roomtools.png
-echo "captured roomtools"
+capture roomtools
 shot project project
 shot prices prices
 shot 3d 3d
-shot 3d2 3d2
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es shot 3ddrag > /dev/null || true
 wait_for_app middrag
 sleep 2
-adb exec-out screencap -p > shots/middrag.png
-echo "captured middrag"
+capture middrag
 shot draw draw
 shot draw3d draw3d
 shot about about
