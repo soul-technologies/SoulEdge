@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,13 +61,23 @@ data class ShapeMenuItem(
  * puzzle. Every line is his order - nothing here runs by itself, and closing the menu
  * without picking anything changes nothing.
  */
+/** The orders that change the shape itself: where it is, how big, which way round. */
+class ShapeControls(
+    val onNudge: (Int, Int) -> Unit,
+    val onMoveTo: (Int, Int) -> Unit,
+    val onResize: (Int, Int) -> Unit,
+    val onTurn: (Int) -> Unit
+)
+
 @Composable
 fun ShapeMenu(
     room: Room,
+    controls: ShapeControls,
     items: List<ShapeMenuItem>,
     onClose: () -> Unit
 ) {
     val ar = LocalLang.current == Lang.AR
+    var stepCm by remember { mutableStateOf(5) }
     val name = room.name.ifBlank { if (ar) "شكل" else "Shape" }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable { onClose() },
@@ -102,6 +116,93 @@ fun ShapeMenu(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (items.size > 6) 300.dp else 210.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    // Where it is: four arrows for a quick move, and the exact spot in
+                    // numbers when he wants it there to the centimetre.
+                    Text(
+                        if (ar) "حرّكه" else "Move it",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMid
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1 to "١ سم", 5 to "٥ سم", 10 to "١٠ سم").forEach { (step, label) ->
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { stepCm = step },
+                                color = if (stepCm == step) Mint.copy(alpha = 0.2f) else Surface2,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    label,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (stepCm == step) Mint else TextMid
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        NudgeButton("→", if (ar) "يمين" else "right") { controls.onNudge(stepCm, 0) }
+                        NudgeButton("←", if (ar) "شمال" else "left") { controls.onNudge(-stepCm, 0) }
+                        NudgeButton("↑", if (ar) "فوق" else "up") { controls.onNudge(0, -stepCm) }
+                        NudgeButton("↓", if (ar) "تحت" else "down") { controls.onNudge(0, stepCm) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumField(
+                            if (ar) "الموضع أفقي" else "X position",
+                            room.xCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { v -> controls.onMoveTo(v, room.yCm) }
+                        NumField(
+                            if (ar) "الموضع رأسي" else "Y position",
+                            room.yCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { v -> controls.onMoveTo(room.xCm, v) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (ar) "مقاسه واتجاهه" else "Its size and way round",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMid
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumField(
+                            if (ar) "الطول" else "Length",
+                            room.lengthCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { v -> controls.onResize(v.coerceAtLeast(10), room.widthCm) }
+                        NumField(
+                            if (ar) "العرض" else "Width",
+                            room.widthCm,
+                            "سم",
+                            Modifier.weight(1f)
+                        ) { v -> controls.onResize(room.lengthCm, v.coerceAtLeast(10)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NudgeButton(if (ar) "لف ١٥° يمين" else "Turn 15° right", null) { controls.onTurn(15) }
+                        NudgeButton(if (ar) "لف ١٥° شمال" else "Turn 15° left", null) { controls.onTurn(-15) }
+                        NudgeButton(if (ar) "لف ٩٠°" else "Turn 90°", null) { controls.onTurn(90) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (ar) "أوامر على الشكل" else "Orders for this shape",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMid
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -234,5 +335,22 @@ object ShapeMenuBuilder {
             ShapeMenuItem("امسحه", "Delete it", "يمشي من الرسمة خالص", "It leaves the drawing", Bad) { onDelete() }
         )
         return out
+    }
+}
+
+/** One arrow of the move pad, or one turn. */
+@Composable
+private fun NudgeButton(label: String, description: String?, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onClick() },
+        color = Surface2,
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextHi
+        )
     }
 }

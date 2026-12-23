@@ -178,6 +178,9 @@ fun ThreeDEditorScreen(
     // The tool panel starts as a handle at the bottom. The model gets the phone by
     // default; the tools are one pull away.
     var panelOpen by rememberSaveable { mutableStateOf(false) }
+    // A long press on a shape opens everything about it in one place.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     BackHandler(enabled = full) { full = false }
 
     val drawnRoom = project.rooms.firstOrNull { it.id == drawingId }
@@ -367,6 +370,14 @@ fun ThreeDEditorScreen(
                 resetKey = resetKey,
                 initialPitch = pitch,
                 visible = visible,
+                onLongPressShape = { id ->
+                    // Held still on a shape: a short buzz he can feel, then everything
+                    // about that shape in one place.
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    selected = id
+                    if (tool != 0) tool = 0
+                    menuFor = id
+                },
                 onPick = { id ->
                     // A tap on a shape selects it, whatever tool is in his hand.
                     if (id != null) {
@@ -594,6 +605,10 @@ fun ThreeDEditorScreen(
                     onAddInside = { onAddInside(selRoom.id) },
                     onLock = { locked -> onLockShape(selRoom.id, locked) },
                     onNudge = { dx, dy -> onNudgeShape(selRoom.id, dx, dy) },
+                    onMenu = {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        menuFor = selRoom.id
+                    },
                     onRepeatGrid = { rows, cols, gap -> onRepeatGrid(selRoom.id, rows, cols, gap) },
                     onRepeatEvenly = { count, span -> onRepeatEvenly(selRoom.id, count, span) },
                     onCombine = { subtract -> onCombine(selRoom.id, subtract) }
@@ -665,6 +680,14 @@ fun ThreeDEditorScreen(
         val idx = project.rooms.indexOfFirst { it.id == menuRoom.id }
         ShapeMenu(
             room = menuRoom,
+            controls = ShapeControls(
+                onNudge = { dx, dy -> if (idx >= 0) onNudgeShape(menuRoom.id, dx, dy) },
+                onMoveTo = { x, y ->
+                    onUpdateRoom(menuRoom.copy(xCm = x, yCm = y))
+                },
+                onResize = { l, w -> onUpdateRoom(menuRoom.copy(lengthCm = l, widthCm = w)) },
+                onTurn = { d -> onTurn(menuRoom.id, d) }
+            ),
             items = ShapeMenuBuilder.forPlan(
                 room = menuRoom,
                 hasParent = menuRoom.parentId != null,
@@ -860,6 +883,7 @@ private fun SelectedPanel(
     onOffset: (Int) -> Unit,
     onTurn: (Int) -> Unit,
     onFlip: () -> Unit,
+    onMenu: () -> Unit = {},
     onRepeatGrid: (Int, Int, Int) -> Unit = { _, _, _ -> },
     onRepeatEvenly: (Int, Int) -> Unit = { _, _ -> },
     onCombine: (Boolean) -> Unit = {}
@@ -909,6 +933,7 @@ private fun SelectedPanel(
         Spacer(Modifier.height(8.dp))
         // Actions first: what he does to the whole object.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionChip(tr("كل حاجة", "Everything"), Mint, onMenu)
             ActionChip(tr("نسخة", "Duplicate"), Mint, onDuplicate)
             ActionChip(if (hidden) tr("رجّعه", "Show it") else tr("شيله", "Hide it"), TextHi, onHide)
             ActionChip(if (isolated) tr("ورّي الكل", "Show all") else tr("لوحده", "Alone"), TextHi, onIsolate)

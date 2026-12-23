@@ -204,6 +204,7 @@ fun EditorScreen(
     var menuFor by remember { mutableIntStateOf(-1) }
     // Corners are edited only when he says so: a tap selects, it does not redraw.
     var pointEdit by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     BackHandler(enabled = full) { full = false }
     val measure = remember { mutableStateListOf<Pt>() }
 
@@ -335,7 +336,9 @@ fun EditorScreen(
                     .pointerInput(project.id, scaleMode) {
                         detectTapGestures(
                             onLongPress = { off ->
-                                // One long press on a shape opens everything about it.
+                                // One long press on a shape opens everything about it,
+                                // and a short buzz says it registered.
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 val r = roomsState.value
                                 val ps = planScale(
                                     size.width.toFloat(), size.height.toFloat(), 18.dp.toPx(),
@@ -840,6 +843,12 @@ fun EditorScreen(
         val idx = menuFor
         ShapeMenu(
             room = r,
+            controls = ShapeControls(
+                onNudge = { dx, dy -> state.nudge(idx, dx, dy) },
+                onMoveTo = { x, y -> state.updateRoom(idx, r.copy(xCm = x, yCm = y)) },
+                onResize = { l, w -> state.updateRoom(idx, r.copy(lengthCm = l, widthCm = w)) },
+                onTurn = { d -> state.turn(idx, d) }
+            ),
             items = ShapeMenuBuilder.forPlan(
                 room = r,
                 hasParent = r.parentId != null,
