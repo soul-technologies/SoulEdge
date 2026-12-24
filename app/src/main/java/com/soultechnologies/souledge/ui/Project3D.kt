@@ -804,10 +804,10 @@ class SceneRenderer {
     @Volatile var pitch: Float = 28f
     /** How close the camera stands: pinch moves this, nothing about the geometry. */
     @Volatile var zoom: Float = 1f
-    @Volatile var scene: Scene? = null
+    @Volatile var sceneNow: Scene? = null
 
     fun setScene(s: Scene) {
-        scene = s
+        sceneNow = s
     }
 }
 
