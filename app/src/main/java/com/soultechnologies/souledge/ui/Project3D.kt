@@ -1,7 +1,5 @@
 package com.soultechnologies.souledge.ui
 
-import android.opengl.GLES20
-import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -132,24 +130,10 @@ fun Project3DView(
     var appliedX by remember { mutableStateOf(0.0) }
     var appliedY by remember { mutableStateOf(0.0) }
     var bendSide by remember { mutableStateOf(-1) }
-    val view = remember {
-        GLSurfaceView(ctx).apply {
-            setEGLContextClientVersion(2)
-            setRenderer(renderer)
-            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-            // The renderer asks for a frame itself; posting keeps the request on the
-            // thread that owns the view.
-            renderer.requestDraw = { post { requestRender() } }
-            addOnAttachStateChangeListener(
-                object : android.view.View.OnAttachStateChangeListener {
-                    override fun onViewAttachedToWindow(v: android.view.View) {
-                        post { requestRender() }
-                    }
-                    override fun onViewDetachedFromWindow(v: android.view.View) = Unit
-                }
-            )
-        }
-    }
+    // A bare view that carries his finger and nothing else. The picture is drawn by
+    // Compose, so a phone whose GL driver refuses a context still shows the model.
+    var frameTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val view = remember { android.view.View(ctx) }
     // The drag rule lives in ShapeDrag, which is unit tested on numbers; the view
     // only feeds it his finger.
     val dragSceneRef = remember { java.util.concurrent.atomic.AtomicReference<Scene?>(null) }
@@ -175,7 +159,7 @@ fun Project3DView(
             object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
                     renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.35f, 6f)
-                    view.requestRender()
+                    frameTick++
                     return true
                 }
             }
@@ -205,19 +189,18 @@ fun Project3DView(
         if (DebugScene.delayMs > 0) kotlinx.coroutines.delay(DebugScene.delayMs.toLong())
         scene.value = built
         renderer.setScene(built)
-        view.requestRender()
+        frameTick++
         sceneProblem = null
     }
-    // If the surface never draws a frame, say so instead of showing a void.
+    // If no scene ever arrives, say so instead of showing a void.
     LaunchedEffect(project, visible) {
-        kotlinx.coroutines.delay(2500)
-        if (renderer.framesDrawn == 0) {
-            sceneProblem = "الشاشة مش بترسم"
+        kotlinx.coroutines.delay(3000)
+        if (scene.value == null) {
+            sceneProblem = "المشهد مش بيتبني"
             com.soultechnologies.souledge.data.LastFault.record(
                 ctx,
-                "محرر 3D لم يرسم أي إطار",
-                "surface never drew a frame; scene=" +
-                    (if (scene.value == null) "none" else scene.value!!.data.size.toString() + " floats")
+                "محرر 3D: المشهد مش بيتبني",
+                "no scene after 3s; shapes=" + project.rooms.size
             )
         }
     }
@@ -234,7 +217,7 @@ fun Project3DView(
             renderer.yaw = fromYaw + (initialYaw - fromYaw) * e
             renderer.pitch = fromPitch + (initialPitch - fromPitch) * e
             renderer.zoom = fromZoom + (1f - fromZoom) * e
-            view.requestRender()
+            frameTick++
             kotlinx.coroutines.delay(18)
         }
     }
@@ -362,7 +345,7 @@ fun Project3DView(
                         renderer.yaw += (e.x - last[0]) * 0.35f
                         renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
                         v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
-                        (v as? GLSurfaceView)?.requestRender()
+                        frameTick++
                     }
                     true
                 }
@@ -484,10 +467,17 @@ fun Project3DView(
         onDispose { view.setOnTouchListener(null) }
     }
     Box(modifier) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            // Reading these makes the picture redraw when the camera or scene changes.
+            frameTick
+            val sc = scene.value
+            drawRect(androidx.compose.ui.graphics.Color(0xFF0E0F12))
+            if (sc != null) drawScene(this, sc, renderer.yaw, renderer.pitch, renderer.zoom)
+        }
         AndroidView(
             factory = { view },
             modifier = Modifier.fillMaxSize(),
-            update = { it.requestRender() }
+            update = { it.requestLayout() }
         )
         val problem = sceneProblem
         if (problem != null) {
@@ -508,8 +498,17 @@ fun Project3DView(
 }
 
 
-/** One triangle of the scene, with the shape it belongs to: this is what a tap hits. */
-class Tri(val roomId: String, val p: FloatArray)
+/**
+ * One triangle of the scene, with the shape it belongs to and the colour it is
+ * painted: this is what a tap hits and what the 2D viewport fills.
+ */
+class Tri(
+    val roomId: String,
+    val p: FloatArray,
+    val r: Float = 1f,
+    val g: Float = 1f,
+    val b: Float = 1f
+)
 
 /** One triangle list, built once per project: position + colour, nothing else. */
 class Scene(
@@ -653,7 +652,8 @@ object SceneBuilder {
                         t[0].xCm.toFloat(), t[0].yCm.toFloat(), z.toFloat(),
                         t[1].xCm.toFloat(), t[1].yCm.toFloat(), z.toFloat(),
                         t[2].xCm.toFloat(), t[2].yCm.toFloat(), z.toFloat()
-                    )
+                    ),
+                    r, g, b
                 )
             )
         }
@@ -765,8 +765,20 @@ object SceneBuilder {
                 c.xCm.toFloat(), c.yCm.toFloat(), z1.toFloat(),
                 a.xCm.toFloat(), a.yCm.toFloat(), z1.toFloat()
             )
-            tris.add(Tri(roomId, floatArrayOf(quad[0], quad[1], quad[2], quad[3], quad[4], quad[5], quad[6], quad[7], quad[8])))
-            tris.add(Tri(roomId, floatArrayOf(quad[0], quad[1], quad[2], quad[6], quad[7], quad[8], quad[9], quad[10], quad[11])))
+            tris.add(
+                Tri(
+                    roomId,
+                    floatArrayOf(quad[0], quad[1], quad[2], quad[3], quad[4], quad[5], quad[6], quad[7], quad[8]),
+                    rr, gg, bb
+                )
+            )
+            tris.add(
+                Tri(
+                    roomId,
+                    floatArrayOf(quad[0], quad[1], quad[2], quad[6], quad[7], quad[8], quad[9], quad[10], quad[11]),
+                    rr, gg, bb
+                )
+            )
         }
     }
 
@@ -781,194 +793,80 @@ object SceneBuilder {
 
 }
 
-/** Draws one [Scene] with OpenGL ES 2.0 and nothing else. */
-class SceneRenderer : GLSurfaceView.Renderer {
-
-    @Volatile
-    var yaw: Float = 40f
-
-    @Volatile
-    var pitch: Float = 28f
-
+/**
+ * Where the camera stands and what it looks at. Nothing here touches OpenGL: the
+ * viewport is drawn by Compose itself, so there is no surface to negotiate with, no
+ * driver that can refuse a context, and no hand-shake that can arrive in the wrong
+ * order. It draws on the frame it is composed.
+ */
+class SceneRenderer {
+    @Volatile var yaw: Float = 40f
+    @Volatile var pitch: Float = 28f
     /** How close the camera stands: pinch moves this, nothing about the geometry. */
-    @Volatile
-    var zoom: Float = 1f
-
-    @Volatile
-    private var scene: Scene? = null
-
-    /**
-     * The view's own request for a frame. Without it, a scene that arrives after the
-     * surface's first frame is never drawn: the screen stays black with the tools on
-     * it, which is exactly what his phone showed.
-     */
-    @Volatile
-    var requestDraw: (() -> Unit)? = null
-
-    /** Frames this surface has actually drawn. Zero after a moment means a dead screen. */
-    @Volatile
-    var framesDrawn = 0
-
-    private val delivery = SceneDelivery()
-
-    private var program = 0
-    private var aPos = 0
-    private var aCol = 0
-    private var uMvp = 0
-    private var buffer: FloatBuffer? = null
-    private var count = 0
-    private var width = 1
-    private var height = 1
+    @Volatile var zoom: Float = 1f
+    @Volatile var scene: Scene? = null
 
     fun setScene(s: Scene) {
         scene = s
-        buffer = null
-        // If the surface is not up yet, the request is remembered and made when it is.
-        if (delivery.sceneArrived()) requestDraw?.invoke()
     }
+}
 
-    override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
-        val vs = """
-            uniform mat4 uMvp;
-            attribute vec3 aPos;
-            attribute vec3 aCol;
-            varying vec3 vCol;
-            void main() {
-                vCol = aCol;
-                gl_Position = uMvp * vec4(aPos, 1.0);
-            }
-        """.trimIndent()
-        val fs = """
-            precision mediump float;
-            varying vec3 vCol;
-            void main() {
-                gl_FragColor = vec4(vCol, 1.0);
-            }
-        """.trimIndent()
-        val v = compile(GLES20.GL_VERTEX_SHADER, vs)
-        val f = compile(GLES20.GL_FRAGMENT_SHADER, fs)
-        program = GLES20.glCreateProgram()
-        GLES20.glAttachShader(program, v)
-        GLES20.glAttachShader(program, f)
-        GLES20.glLinkProgram(program)
-        aPos = GLES20.glGetAttribLocation(program, "aPos")
-        aCol = GLES20.glGetAttribLocation(program, "aCol")
-        uMvp = GLES20.glGetUniformLocation(program, "uMvp")
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glClearColor(0.055f, 0.059f, 0.071f, 1f)
+/** One triangle of the scene, projected onto the screen, with the depth that orders it. */
+private class ScreenTri(
+    val x0: Float, val y0: Float,
+    val x1: Float, val y1: Float,
+    val x2: Float, val y2: Float,
+    val depth: Float,
+    val r: Float, val g: Float, val b: Float
+)
+
+/**
+ * The model as flat triangles, the far ones first so the near ones cover them. The
+ * camera is the same one the finger picks with, so what he sees and what he touches
+ * can never disagree.
+ */
+fun drawScene(
+    scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+    scene: Scene,
+    yaw: Float,
+    pitch: Float,
+    zoom: Float
+) {
+    val w = scope.size.width.toInt()
+    val h = scope.size.height.toInt()
+    if (w <= 0 || h <= 0) return
+    val tris = ArrayList<ScreenTri>(scene.tris.size)
+    for (t in scene.tris) {
+        val a = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[0], t.p[1], t.p[2]) ?: continue
+        val b = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[3], t.p[4], t.p[5]) ?: continue
+        val c = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[6], t.p[7], t.p[8]) ?: continue
+        // Entirely off the screen: nothing to fill.
+        if (maxOf(a[0], b[0], c[0]) < 0f || minOf(a[0], b[0], c[0]) > w) continue
+        if (maxOf(a[1], b[1], c[1]) < 0f || minOf(a[1], b[1], c[1]) > h) continue
+        tris.add(
+            ScreenTri(
+                a[0], a[1], b[0], b[1], c[0], c[1],
+                (a[2] + b[2] + c[2]) / 3f,
+                t.r, t.g, t.b
+            )
+        )
     }
-
-    private fun compile(type: Int, src: String): Int {
-        val s = GLES20.glCreateShader(type)
-        GLES20.glShaderSource(s, src)
-        GLES20.glCompileShader(s)
-        return s
-    }
-
-    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, w: Int, h: Int) {
-        width = max(1, w)
-        height = max(1, h)
-        GLES20.glViewport(0, 0, width, height)
-        // A scene may have been handed over before this surface existed.
-        if (delivery.surfaceBecameReady()) requestDraw?.invoke()
-    }
-
-    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
-        framesDrawn++
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val s = scene ?: return
-        if (program == 0) return
-        if (buffer == null) {
-            val fb = ByteBuffer.allocateDirect(s.data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            fb.put(s.data)
-            fb.position(0)
-            buffer = fb
-            count = s.data.size / 6
-        }
-        val yawR = Math.toRadians(yaw.toDouble())
-        val pitchR = Math.toRadians(pitch.toDouble())
-        val dist = s.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
-        val ex = s.centerX + (dist * cos(pitchR) * cos(yawR)).toFloat()
-        val ey = s.centerY + (dist * cos(pitchR) * sin(yawR)).toFloat()
-        val ez = s.centerZ + (dist * sin(pitchR)).toFloat()
-        val view = lookAt(ex, ey, ez, s.centerX, s.centerY, s.centerZ)
-        val proj = perspective(42f, width.toFloat() / height.toFloat(), max(10f, dist * 0.05f), dist * 6f)
-        val mvp = multiply(proj, view)
-
-        GLES20.glUseProgram(program)
-        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
-        val fb = buffer ?: return
-        fb.position(0)
-        GLES20.glEnableVertexAttribArray(aPos)
-        GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 24, fb)
-        fb.position(3)
-        GLES20.glEnableVertexAttribArray(aCol)
-        GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_FLOAT, false, 24, fb)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
-        GLES20.glDisableVertexAttribArray(aPos)
-        GLES20.glDisableVertexAttribArray(aCol)
-    }
-
-    private fun perspective(fovY: Float, aspect: Float, near: Float, far: Float): FloatArray {
-        val f = 1.0f / tan(Math.toRadians(fovY / 2.0).toFloat())
-        val m = FloatArray(16)
-        m[0] = f / aspect
-        m[5] = f
-        m[10] = (far + near) / (near - far)
-        m[11] = -1f
-        m[14] = 2f * far * near / (near - far)
-        return m
-    }
-
-    private fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float): FloatArray {
-        var fx = cx - ex
-        var fy = cy - ey
-        var fz = cz - ez
-        val fl = sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-4f)
-        fx /= fl
-        fy /= fl
-        fz /= fl
-        // Up is Z: the plan lies on the floor and height goes up.
-        var ux = 0f
-        var uy = 0f
-        var uz = 1f
-        var sx = fy * uz - fz * uy
-        var sy = fz * ux - fx * uz
-        var sz = fx * uy - fy * ux
-        val sl = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1e-4f)
-        sx /= sl
-        sy /= sl
-        sz /= sl
-        ux = sy * fz - sz * fy
-        uy = sz * fx - sx * fz
-        uz = sx * fy - sy * fx
-        val m = FloatArray(16)
-        m[0] = sx
-        m[4] = sy
-        m[8] = sz
-        m[1] = ux
-        m[5] = uy
-        m[9] = uz
-        m[2] = -fx
-        m[6] = -fy
-        m[10] = -fz
-        m[12] = -(sx * ex + sy * ey + sz * ez)
-        m[13] = -(ux * ex + uy * ey + uz * ez)
-        m[14] = (fx * ex + fy * ey + fz * ez)
-        m[15] = 1f
-        return m
-    }
-
-    private fun multiply(a: FloatArray, b: FloatArray): FloatArray {
-        val r = FloatArray(16)
-        for (c in 0 until 4) {
-            for (row in 0 until 4) {
-                var sum = 0f
-                for (k in 0 until 4) sum += a[k * 4 + row] * b[c * 4 + k]
-                r[c * 4 + row] = sum
-            }
-        }
-        return r
+    tris.sortByDescending { it.depth }
+    val path = androidx.compose.ui.graphics.Path()
+    for (t in tris) {
+        path.reset()
+        path.moveTo(t.x0, t.y0)
+        path.lineTo(t.x1, t.y1)
+        path.lineTo(t.x2, t.y2)
+        path.close()
+        val colour = androidx.compose.ui.graphics.Color(t.r, t.g, t.b)
+        scope.drawPath(path, colour)
+        // A hairline of the same colour closes the seams between neighbours.
+        scope.drawPath(
+            path,
+            colour,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f)
+        )
     }
 }
 

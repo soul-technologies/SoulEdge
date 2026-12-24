@@ -203,10 +203,12 @@ fun ThreeDEditorScreen(
         if (!full) {
         TopBar(
             title = tr("محرر 3D", "3D editor"),
+            // The build he is running is written on the screen, so a picture of a
+            // problem names the version it came from.
             subtitle = tr(
                 "دوس على أي حاجة تختارها، والأدوات تحت",
                 "Tap anything to select it; the tools are below"
-            ),
+            ) + " · " + com.soultechnologies.souledge.BuildConfig.VERSION_NAME,
             onBack = onBack,
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

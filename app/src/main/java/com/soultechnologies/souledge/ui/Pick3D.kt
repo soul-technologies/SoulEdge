@@ -107,6 +107,30 @@ object Pick3D {
         h: Int,
         p: Pt
     ): Pair<Float, Float>? {
+        val r = project3(
+            scene, yawDeg, pitchDeg, zoom, w, h,
+            p.xCm.toFloat(), p.yCm.toFloat(), 0f
+        ) ?: return null
+        return r[0] to r[1]
+    }
+
+    /**
+     * The same camera as [project], for a point at any height: screen x, screen y,
+     * and how far in front of the camera it is. The 2D viewport draws with this, so
+     * the picture and the picking are the same geometry.
+     */
+    fun project3(
+        scene: Scene,
+        yawDeg: Float,
+        pitchDeg: Float,
+        zoom: Float,
+        w: Int,
+        h: Int,
+        xCm: Float,
+        yCm: Float,
+        zCm: Float
+    ): FloatArray? {
+        if (w <= 0 || h <= 0) return null
         val yaw = Math.toRadians(yawDeg.toDouble())
         val pitch = Math.toRadians(pitchDeg.toDouble())
         val dist = scene.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
@@ -127,9 +151,9 @@ object Pick3D {
         val uy = rz * fx - rx * fz
         val uz = rx * fy - ry * fx
         // The point in the camera's own axes.
-        val px = p.xCm.toFloat() - ex
-        val py = p.yCm.toFloat() - ey
-        val pz = 0f - ez
+        val px = xCm - ex
+        val py = yCm - ey
+        val pz = zCm - ez
         val cx = px * rx + py * ry + pz * rz
         val cy = px * ux + py * uy + pz * uz
         val cz = px * fx + py * fy + pz * fz
@@ -138,7 +162,7 @@ object Pick3D {
         val aspect = w.toFloat() / h.toFloat()
         val ndcX = (cx / cz) / (tanHalf * aspect)
         val ndcY = (cy / cz) / tanHalf
-        return ((ndcX + 1f) / 2f * w) to ((1f - ndcY) / 2f * h)
+        return floatArrayOf((ndcX + 1f) / 2f * w, (1f - ndcY) / 2f * h, cz)
     }
 
     fun pick(
