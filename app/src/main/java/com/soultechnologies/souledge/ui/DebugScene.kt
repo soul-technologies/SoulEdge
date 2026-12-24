@@ -9,4 +9,8 @@ package com.soultechnologies.souledge.ui
 object DebugScene {
     @Volatile
     var delayMs: Int = 0
+
+    /** Only the screenshot pass sets this: start the 3D editor looking up from below. */
+    @Volatile
+    var startPitch: Float = 0f
 }

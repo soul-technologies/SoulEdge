@@ -126,7 +126,11 @@ fun ThreeDEditorScreen(
     var resetKey by remember { mutableIntStateOf(0) }
     // Where the camera settles: above the job, or under it looking up the way the
     // customer standing in the room looks at the ceiling.
-    var pitch by remember { mutableFloatStateOf(28f) }
+    var pitch by remember {
+        mutableFloatStateOf(
+            if (DebugScene.startPitch != 0f) DebugScene.startPitch else 28f
+        )
+    }
     var speaking by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(initialSelected) }
     var isolated by remember { mutableStateOf<String?>(null) }

@@ -102,6 +102,13 @@ class MainActivity : ComponentActivity() {
                     state.projects = listOf(p)
                 }
                 // A room with nothing in it yet: the floor must still be drawn.
+                // The view he complained about: standing under the room looking up.
+                "3dbelow" -> {
+                    com.soultechnologies.souledge.ui.DebugScene.startPitch = -34f
+                    val demo = Demo.project()
+                    state.working = demo
+                    state.projects = listOf(demo)
+                }
                 "3dempty" -> {
                     val bare = Demo.project().copy(rooms = emptyList())
                     state.working = bare

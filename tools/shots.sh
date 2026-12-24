@@ -87,6 +87,7 @@ shot project project
 shot prices prices
 shot 3d 3d
 shot 3dempty 3dempty
+shot 3dbelow 3dbelow
 # The scene arriving five seconds after the screen, with no touch at all. If this
 # picture has no floor and no shapes, the hand-off is broken again.
 adb shell am force-stop $PKG

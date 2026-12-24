@@ -517,7 +517,9 @@ class Scene(
     val centerY: Float,
     val centerZ: Float,
     val radius: Float,
-    val tris: List<Tri> = emptyList()
+    val tris: List<Tri> = emptyList(),
+    /** The floor's four corners at z = 0: x, y, x, y, ... Only for the outline. */
+    val floorOutline: FloatArray? = null
 )
 
 object SceneBuilder {
@@ -625,7 +627,13 @@ object SceneBuilder {
             centerY = b.centerY.toFloat(),
             centerZ = (topZ * 0.5).toFloat(),
             radius = radius.toFloat(),
-            tris = tris
+            tris = tris,
+            floorOutline = floatArrayOf(
+                floor[0].xCm.toFloat(), floor[0].yCm.toFloat(),
+                floor[1].xCm.toFloat(), floor[1].yCm.toFloat(),
+                floor[2].xCm.toFloat(), floor[2].yCm.toFloat(),
+                floor[3].xCm.toFloat(), floor[3].yCm.toFloat()
+            )
         )
     }
 
@@ -835,8 +843,16 @@ fun drawScene(
     val w = scope.size.width.toInt()
     val h = scope.size.height.toInt()
     if (w <= 0 || h <= 0) return
+    // Looking up from under the room, the floor slab sits between his eye and the
+    // work and would hide it. Then the floor is drawn as its footprint outline: he
+    // still sees where the room is, and he sees his shapes.
+    val dist = scene.radius * 3.4f / zoom.coerceIn(0.35f, 6f)
+    val eyeZ = scene.centerZ + (dist * sin(Math.toRadians(pitch.toDouble()))).toFloat()
+    val eyeBelowFloor = eyeZ < 0f
+
     val tris = ArrayList<ScreenTri>(scene.tris.size)
     for (t in scene.tris) {
+        if (eyeBelowFloor && t.roomId.isEmpty()) continue
         val a = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[0], t.p[1], t.p[2]) ?: continue
         val b = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[3], t.p[4], t.p[5]) ?: continue
         val c = Pick3D.project3(scene, yaw, pitch, zoom, w, h, t.p[6], t.p[7], t.p[8]) ?: continue
@@ -853,6 +869,33 @@ fun drawScene(
     }
     tris.sortByDescending { it.depth }
     val path = androidx.compose.ui.graphics.Path()
+    if (eyeBelowFloor) {
+        val outline = scene.floorOutline
+        if (outline != null && outline.size >= 6) {
+            var started = false
+            path.reset()
+            var i = 0
+            while (i + 1 < outline.size) {
+                val p = Pick3D.project3(scene, yaw, pitch, zoom, w, h, outline[i], outline[i + 1], 0f)
+                i += 2
+                if (p == null) continue
+                if (!started) {
+                    path.moveTo(p[0], p[1])
+                    started = true
+                } else {
+                    path.lineTo(p[0], p[1])
+                }
+            }
+            if (started) {
+                path.close()
+                scope.drawPath(
+                    path,
+                    androidx.compose.ui.graphics.Color(0.34f, 0.37f, 0.43f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+                )
+            }
+        }
+    }
     for (t in tris) {
         path.reset()
         path.moveTo(t.x0, t.y0)
