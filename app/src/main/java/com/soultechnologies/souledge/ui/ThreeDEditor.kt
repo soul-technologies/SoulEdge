@@ -153,6 +153,8 @@ fun ThreeDEditorScreen(
     val visible: Set<String> =
         (if (isolated != null) setOf(isolated!!) else all - hidden) intersect inLayer
     val selRoom = project.rooms.firstOrNull { it.id == selected }
+    // The shape the current press landed on: the only one a drag may move.
+    var pressedId by remember { mutableStateOf<String?>(null) }
     val drawing = drawingId != null
     // Screenshot builds only: the readout is filled by running the real drag rule on
     // three samples, so the numbers in the picture are the numbers the rule produces.
@@ -387,6 +389,13 @@ fun ThreeDEditorScreen(
                     if (tool != 0) tool = 0
                     menuFor = id
                 },
+                onPressShape = { id ->
+                    if (id != null) {
+                        pressedId = id
+                        selected = id
+                        if (tool != 0) tool = 0
+                    }
+                },
                 onPick = { id ->
                     // A tap on a shape selects it, whatever tool is in his hand.
                     if (id != null) {
@@ -400,10 +409,10 @@ fun ThreeDEditorScreen(
                 drawPlaneZ = drawnPlaneZ,
                 onGround = { p -> onAddPoint(p) },
                 lastCorner = drawnRoom?.outline?.lastOrNull(),
-                moveMode = !drawing && tool == 0 && selRoom != null,
+                moveMode = !drawing && tool == 0,
                 onAngleLock = { angleLocked = it },
                 onMoveBy = { dx, dy ->
-                    val id = selRoom?.id
+                    val id = pressedId ?: selRoom?.id
                     if (id != null) {
                         // The shape moves in whole centimetres, so the readout counts the
                         // whole centimetres it actually moved. Adding the finger's raw
@@ -417,14 +426,14 @@ fun ThreeDEditorScreen(
                 },
                 grips = selRoom?.let { com.soultechnologies.souledge.core.Layout.footprint(it) } ?: emptyList(),
                 onCornerDrag = { corner, at ->
-                    val id = selRoom?.id
+                    val id = pressedId ?: selRoom?.id
                     if (id != null) {
                         dragging = true
                         onPullCorner(id, corner, at)
                     }
                 },
                 onBend = { side, delta ->
-                    val id = selRoom?.id
+                    val id = pressedId ?: selRoom?.id
                     if (id != null) {
                         dragging = true
                         onBendSide(id, side, delta)

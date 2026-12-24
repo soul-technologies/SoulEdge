@@ -90,6 +90,11 @@ fun Project3DView(
     onAngleLock: (Boolean) -> Unit = {},
     /** A side is being bent with two fingers: its index, and how far it bows. */
     onBend: (Int, Double) -> Unit = { _, _ -> },
+    /**
+     * A finger went down on a shape (or on nothing). The screen uses it to select the
+     * shape it is about to move, so one drag can never carry a different one.
+     */
+    onPressShape: (String?) -> Unit = {},
     /** Called when a corner pull or a bend ends. */
     onEditEnd: () -> Unit = {},
     /** The last corner of the shape being drawn, so the next one can be squared. */
@@ -101,6 +106,9 @@ fun Project3DView(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scene = remember { androidx.compose.runtime.mutableStateOf<Scene?>(null) }
     val pickState = rememberUpdatedState(onPick)
+    val pressState = rememberUpdatedState(onPressShape)
+    // The shape this press landed on. A drag moves this one and nothing else.
+    val pressedOn = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val longPressState = rememberUpdatedState(onLongPressShape)
     val groundState = rememberUpdatedState(onGround)
     val drawState = rememberUpdatedState(drawMode)
@@ -235,6 +243,19 @@ fun Project3DView(
                     heldY = e.y
                     dragScene = scene.value
                     dragSceneRef.set(scene.value)
+                    val scDown = scene.value
+                    val onShape = if (scDown != null && v.width > 0 && v.height > 0 &&
+                        !drawState.value
+                    ) {
+                        Pick3D.pick(
+                            scDown, renderer.yaw, renderer.pitch, renderer.zoom,
+                            v.width, v.height, e.x, e.y
+                        )
+                    } else null
+                    pressedOn.value = onShape
+                    // Pressing a shape selects it at once, so his drag has an owner from
+                    // the first pixel, and the other shapes are left alone.
+                    if (onShape != null) pressState.value(onShape)
                     dragTouch.onTouch(v, e)
                     appliedX = 0.0
                     appliedY = 0.0
@@ -274,8 +295,8 @@ fun Project3DView(
                 MotionEvent.ACTION_MOVE -> {
                     val last = v.tag as? FloatArray
                     val sc0 = dragScene ?: scene.value
-                    if (moveState.value && e.pointerCount == 1 && !drawState.value &&
-                        !scaleDetector.isInProgress
+                    if (moveState.value && pressedOn.value != null && e.pointerCount == 1 &&
+                        !drawState.value && !scaleDetector.isInProgress
                     ) {
                         if (dragTouch.onTouch(v, e)) {
                             v.tag = floatArrayOf(e.x, e.y, last?.get(2) ?: e.x, last?.get(3) ?: e.y, 1f)
@@ -341,7 +362,9 @@ fun Project3DView(
                         v.tag = floatArrayOf(mx, my, last?.get(2) ?: mx, last?.get(3) ?: my, 1f)
                         return@OnTouchListener true
                     }
-                    if (last != null && e.pointerCount == 1 && !scaleDetector.isInProgress) {
+                    if (last != null && e.pointerCount == 1 && !scaleDetector.isInProgress &&
+                        pressedOn.value == null
+                    ) {
                         renderer.yaw += (e.x - last[0]) * 0.35f
                         renderer.pitch = (renderer.pitch - (e.y - last[1]) * 0.3f).coerceIn(4f, 86f)
                         v.tag = floatArrayOf(e.x, e.y, last[2], last[3], last[4] + 1f)
@@ -359,9 +382,10 @@ fun Project3DView(
                         return@OnTouchListener true
                     }
                     val last = v.tag as? FloatArray
-                    if (dragger.dragging && moveState.value) {
+                    if (dragger.dragging) {
                         moveEndState.value()
                     }
+                    pressedOn.value = null
                     dragTouch.onTouch(v, e)
                     dragSceneRef.set(null)
                     dragScene = null
